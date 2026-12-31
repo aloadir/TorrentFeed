@@ -14,6 +14,7 @@ typedef NS_ENUM(NSInteger, AFPieceKind) {
 
 // Common result for every source. sourceID is stable across app versions.
 @interface AFItem : NSObject
+@property (nonatomic, copy) NSString *languageTag;
 @property (nonatomic, copy) NSArray *sourceIDs;
 - (NSArray *)providersForItem;
 @property (nonatomic, copy) NSString *sourceID, *originalMagnet;
@@ -43,11 +44,13 @@ typedef NS_ENUM(NSInteger, AFOrder) { AFOrderNewest, AFOrderOldest, AFOrderSeede
 #define AFOrderCount 5
 #define AFSpanCount 6
 @interface AFItemFilter : NSObject
+@property (nonatomic, copy) NSDictionary *advanced;
 @property (nonatomic) NSInteger order;      // AFOrder
 @property (nonatomic) NSInteger span;       // 0 any time, 1 day, 2 week, 3 thirty days, 4 three months, 5 a year
 @property (nonatomic) BOOL hideDead;        // results with 0 seeders
 - (NSInteger)count;                         // options switched on, for the button
 @end
+NSString *TFAdvancedReport(void);
 NSString *AFOrderName(NSInteger order), *AFSpanName(NSInteger span);
 NSArray  *AFFilterItems(NSArray *items, AFItemFilter *f, NSDate *now);
 NSString *AFCountText(NSInteger total, NSInteger shown, BOOL full);     // full: the feed reached Nyaa's limit

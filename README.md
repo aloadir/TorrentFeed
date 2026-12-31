@@ -1,10 +1,10 @@
 # TorrentFeed
 
-TorrentFeed 1.0.9 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## EXT access diagnostics
+## Stage 8 — Advanced filters
 
-Install 1.0.9 over 1.0.8 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.0 over 1.0.9 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 | Source | Search behavior |
 |---|---|
@@ -24,7 +24,7 @@ Each selected source receives the search terms needed for its lookup. EZTV title
 
 Open Settings → Source diagnostics → Run all. Keep the screen open during testing. Each enabled provider runs its built-in search in sequence, independent of the Search tab selection. Disabled providers are skipped. Cancel keeps partial results. Export opens the iPad share sheet. Copy puts the report on the clipboard. Each run replaces Documents/TorrentFeed-diagnostics.txt.
 
-Run all checks only EXT after the nine existing providers. This access check uses the fixed term Sintel on the browse page. It distinguishes a Cloudflare challenge header from a possible challenge in HTML, a plain denial and a network failure. EXT is excluded from normal searches, saved searches, provider totals and Retry failed. No other candidate sites are contacted.
+EXT is suspended. Run all contacts only enabled providers and their normal lookup services. It also runs 21 local checks on built-in sample records, reported as Advanced filters. The checks do not change preferences or send search history.
 
 Retry failed reruns only enabled sources whose latest result was FAIL, including after restart. It appends to the report. Each summary covers its own batch. Run all starts a new report. A source may pass after an automatic retry. Review the individual attempts for the host, elapsed time, HTTP status (0 means none) and URL error (0 means none). A timeout alone leaves the phase unknown. For transport failures the diagnostic screen separately samples DNS and TCP port 443 on the affected host. This later check can differ from the original request. The last TLS observation can come from a previous connection.
 
@@ -38,6 +38,17 @@ Batch merge checks the combined records from the built-in queries. Duplicate con
 Search shows results after each response and counts completed sources, including failures. Records with the same valid 40-character hexadecimal info hash share one row with all source names. The first provider in registry order supplies the title and magnet. Peer counts use the maximum reported values. Equal titles with different hashes stay separate. Following stores merged rows and retains source labels during partial refreshes.
 
 Catalogue searches use a single page, so older episodes can be missing. Availability and playback depend on the network, peers and codecs.
+
+### Filtering results
+
+Open Filter in Search or a followed search. Advanced filters update the current results locally as sources finish. Search remembers one set and Following shares another set across followed searches. They do not change saved queries or refresh notifications. Clear all resets the current set, sorting, seeders and upload age. In Search it also resets the Nyaa category.
+
+- Choose one resolution (480p, 720p, 1080p or 2160p), codec (H.264, H.265 or AV1), content type (Movies, Series or Anime) and language tag, or leave each at Any.
+- PT-BR looks for explicit Brazilian tags. Portuguese includes broader labels. Language tags can refer to subtitles. Dual audio only looks for explicit dual-audio labels.
+- Enter whole numbers for season, episode, size in MiB or minimum seeders. The limits are inclusive. Blank clears a limit. A size filter excludes unknown sizes. A GiB is 1024 MiB.
+- The iPad 2 compatibility option hides likely unsupported formats such as HEVC, AV1, VP9, 10-bit and 4K. Unmarked results can still appear. The app does not inspect media streams during search.
+
+All active filters must match. Missing metadata can exclude relevant releases. A movie and an anime tag can describe the same release. Season and episode matching uses common title patterns such as S02E03 and 2x03.
 
 ### Choosing sources
 
@@ -70,7 +81,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.9 in Settings.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.1.0 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

@@ -40,6 +40,7 @@ NSString *TFSearchCategory(void) {
         NSInteger o = [u integerForKey:[name stringByAppendingString:@"Order"]];
         f.order = o >= 0 && o < AFOrderCount ? o : AFOrderNewest;
         f.hideDead = [u boolForKey:[name stringByAppendingString:@"HideDead"]];
+        f.advanced = [u dictionaryForKey:[name stringByAppendingString:@"Advanced"]];
         all[name] = f;
     }
     return f;
@@ -62,39 +63,126 @@ NSString *TFSearchCategory(void) {
     NSUserDefaults *u = [NSUserDefaults standardUserDefaults];
     [u setInteger:_f.order forKey:[_name stringByAppendingString:@"Order"]];
     [u setBool:_f.hideDead forKey:[_name stringByAppendingString:@"HideDead"]];
+    [u setObject:_f.advanced ?: @{} forKey:[_name stringByAppendingString:@"Advanced"]];
     _changed();
 }
 - (void)flipped { _f.hideDead = _dead.on; [self save]; }
 - (void)clear {
     if ([_name isEqualToString:@"search"]) [[NSUserDefaults standardUserDefaults] removeObjectForKey:CategoryKey];
-    _f.order = AFOrderNewest; _f.span = 0; _f.hideDead = NO;
+    _f.order = AFOrderNewest; _f.span = 0; _f.hideDead = NO; _f.advanced = nil;
     [_dead setOn:NO animated:YES]; [self marks]; [self save];
 }
-- (BOOL)on:(NSIndexPath *)p { return p.section == 0 ? _f.order == p.row : p.section == 2 ? _f.span == p.row : p.section == 3 && [TFSearchCategory() isEqualToString:AFCategoryCodes()[p.row]]; }
-- (void)marks {
-    for (NSIndexPath *p in self.tableView.indexPathsForVisibleRows)
-        [self.tableView cellForRowAtIndexPath:p].accessoryType = [self on:p] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+- (NSArray *)fields {
+    return @[@"resolution",@"codec",@"type",@"language",@"dual",@"compatible",@"season",@"episode",@"min",@"max",@"seeders"];
 }
+- (NSString *)label:(NSString *)key {
+    return @{@"resolution":@"Resolution",@"codec":@"Video codec",@"type":@"Content",
+        @"language":@"Language tag",@"dual":@"Dual audio only",@"compatible":@"iPad 2 compatibility",
+        @"season":@"Season",@"episode":@"Episode",@"min":@"Minimum size",@"max":@"Maximum size",
+        @"seeders":@"Minimum seeders"}[key];
+}
+- (NSArray *)choices:(NSString *)key {
+    return @{@"resolution":@[@"480p",@"720p",@"1080p",@"2160p"],
+        @"codec":@[@"H.264",@"H.265",@"AV1"], @"type":@[@"Movies",@"Series",@"Anime"],
+        @"language":@[@"PT-BR",@"Portuguese",@"English",@"Spanish",@"French",@"Italian",@"Japanese",@"Russian",@"German"]}[key];
+}
+- (void)setValueForFilter:(NSString *)key value:(id)value {
+    NSMutableDictionary *d = [_f.advanced mutableCopy] ?: [NSMutableDictionary new];
+    if (value) d[key] = value;
+    else [d removeObjectForKey:key];
+    _f.advanced = d;
+    [self.tableView reloadData];
+    [self save];
+}
+- (void)numberFor:(NSString *)key {
+    BOOL size = [key isEqual:@"min"] || [key isEqual:@"max"];
+    NSInteger low = [key isEqual:@"season"] || [key isEqual:@"episode"] ? 0 : 1;
+    NSInteger high = size ? 10000000 : 999999;
+    if ([key isEqual:@"min"] && _f.advanced[@"max"]) high = [_f.advanced[@"max"] integerValue];
+    if ([key isEqual:@"max"] && _f.advanced[@"min"]) low = [_f.advanced[@"min"] integerValue];
+    NSString *note = [NSString stringWithFormat:@"Whole number from %ld to %ld%@. Leave blank for Any.",
+        (long)low, (long)high, size ? @" MiB (1024 MiB = 1 GiB)" : @""];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:[self label:key] message:note preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.keyboardType = UIKeyboardTypeNumberPad;
+        field.placeholder = @"Any";
+        field.text = [self->_f.advanced[key] stringValue];
+        field.clearButtonMode = UITextFieldViewModeAlways;
+    }];
+    UITextField *field = a.textFields.firstObject;
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Apply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *s = [field.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (s.length && (s.length > 8 || [s rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location != NSNotFound ||
+            s.integerValue < low || s.integerValue > high)) {
+            AFToast(note); return;
+        }
+        [self setValueForFilter:key value:s.length ? @(s.integerValue) : nil];
+    }]];
+    AFPresent(self,a);
+}
+- (BOOL)on:(NSIndexPath *)p {
+    if (!p.section) return _f.order == p.row;
+    if (p.section == 2) return _f.span == p.row;
+    return p.section == 3 && [TFSearchCategory() isEqualToString:AFCategoryCodes()[p.row]];
+}
+- (void)marks { [self.tableView reloadData]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return [_name isEqualToString:@"search"] ? 4 : 3; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? AFOrderCount : s == 1 ? 1 : s == 2 ? AFSpanCount : AFCategoryCodes().count; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Order", @"Seeders", @"Uploaded", @"Nyaa category" ][s]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    return s == 0 ? AFOrderCount : s == 1 ? self.fields.count+1 : s == 2 ? AFSpanCount : AFCategoryCodes().count;
+}
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
+    return @[ @"Order", @"Advanced filters", @"Uploaded", @"Nyaa category" ][s];
+}
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    if (s == 1) return @"Title and source tags can be incomplete. Languages may describe subtitles. The iPad 2 filter hides likely incompatible formats but cannot guarantee playback. Sizes use 1024 MiB per GiB.";
     return s == 2 ? @"These options apply to the results returned by the selected sources." : nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
-    UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"f"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"f"];
+    UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
     AFStyleCell(c);
     c.tintColor = AFTint();
-    c.textLabel.text = p.section == 0 ? AFOrderName(p.row) : p.section == 1 ? @"Hide 0 seeders" : p.section == 2 ? AFSpanName(p.row) : AFCategoryName(AFCategoryCodes()[p.row]);
-    c.accessoryView = p.section == 1 ? _dead : nil;
-    c.selectionStyle = p.section == 1 ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
+    if (p.section == 1) {
+        if (p.row == (NSInteger)self.fields.count) {
+            c.textLabel.text = @"Hide 0 seeders";
+            c.accessoryView = _dead;
+            c.selectionStyle = UITableViewCellSelectionStyleNone;
+            return c;
+        }
+        NSString *key = self.fields[p.row];
+        id value = _f.advanced[key];
+        c.textLabel.text = [self label:key];
+        if ([key isEqual:@"dual"] || [key isEqual:@"compatible"]) {
+            c.accessoryType = value ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+            c.detailTextLabel.text = value ? @"On" : @"Off";
+        } else {
+            c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            NSString *units = [key isEqual:@"min"] || [key isEqual:@"max"] ? @" MiB" : @"";
+            c.detailTextLabel.text = value ? [NSString stringWithFormat:@"%@%@", value, units] : @"Any";
+        }
+        if (value) c.detailTextLabel.textColor = AFTint();
+        return c;
+    }
+    c.textLabel.text = p.section == 0 ? AFOrderName(p.row) : p.section == 2 ? AFSpanName(p.row) : AFCategoryName(AFCategoryCodes()[p.row]);
     c.accessoryType = [self on:p] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
-    if (p.section == 1) return;
-    if (p.section == 0) _f.order = p.row;
+    if (p.section == 1) {
+        if (p.row == (NSInteger)self.fields.count) return;
+        NSString *key = self.fields[p.row];
+        NSArray *values = [self choices:key];
+        if (values) {
+            AFSheet(self,[t cellForRowAtIndexPath:p],[self label:key],[@[@"Any"] arrayByAddingObjectsFromArray:values],^(NSInteger i) {
+                [self setValueForFilter:key value:i ? values[i-1] : nil];
+            });
+        } else if ([key isEqual:@"dual"] || [key isEqual:@"compatible"]) {
+            [self setValueForFilter:key value:_f.advanced[key] ? nil : ([key isEqual:@"dual"] ? @"Dual audio" : @"On")];
+        } else [self numberFor:key];
+        return;
+    }
+    if (!p.section) _f.order = p.row;
     else if (p.section == 2) _f.span = p.row;
     else [[NSUserDefaults standardUserDefaults] setObject:AFCategoryCodes()[p.row] forKey:CategoryKey];
     [self marks]; [self save];

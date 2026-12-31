@@ -215,7 +215,7 @@ NSString *AFFullQuery(NSString *query, NSString *exclude) {
 @implementation AFItem
 - (NSArray *)providersForItem { return self.sourceIDs.count ? self.sourceIDs : (self.sourceID.length ? @[self.sourceID] : @[]); }
 - (NSDictionary *)dictionary {
-    return @{ @"sources": self.providersForItem, @"source": self.sourceID ?: @"", @"magnet": self.originalMagnet ?: @"",
+    return @{ @"language": self.languageTag ?: @"", @"sources": self.providersForItem, @"source": self.sourceID ?: @"", @"magnet": self.originalMagnet ?: @"",
               @"t": self.title ?: @"", @"h": self.infoHash ?: @"", @"u": self.torrentURL ?: @"", @"p": self.pageURL ?: @"",
               @"z": self.sizeText ?: @"", @"c": self.category ?: @"", @"d": self.date ?: [NSDate dateWithTimeIntervalSince1970:0],
               @"s": @(self.seeders), @"l": @(self.leechers), @"r": @(self.trusted), @"k": @(self.remake) };
@@ -228,6 +228,7 @@ NSString *AFFullQuery(NSString *query, NSString *exclude) {
     // 1.0.0 stored only Nyaa items without a source or magnet.
     i.sourceID = [d objectForKey:@"source"] ?: @"nyaa";
     i.sourceIDs = [d objectForKey:@"sources"];
+    i.languageTag = [d objectForKey:@"language"];
     i.originalMagnet = [d objectForKey:@"magnet"];
     if (!i.originalMagnet.length && [i.sourceID isEqualToString:@"nyaa"]) i.originalMagnet = TFNyaaMagnet(i);
     return i;
@@ -269,7 +270,7 @@ NSArray *AFNewItems(NSArray *items, NSArray *seen, NSDate *baseline) {
 #pragma mark - Order and filters
 
 @implementation AFItemFilter
-- (NSInteger)count { return (self.order != AFOrderNewest ? 1 : 0) + (self.span ? 1 : 0) + (self.hideDead ? 1 : 0); }
+- (NSInteger)count { return (NSInteger)self.advanced.count + (self.order != AFOrderNewest ? 1 : 0) + (self.span ? 1 : 0) + (self.hideDead ? 1 : 0); }
 @end
 NSString *AFOrderName(NSInteger o) {
     return [[NSArray arrayWithObjects:@"Newest", @"Oldest", @"Most seeders", @"Largest", @"Smallest", nil] objectAtIndex:o];
@@ -289,7 +290,90 @@ static NSInteger ItemOrder(id p, id q, void *c) {
     r = Compare([a.date timeIntervalSince1970], [b.date timeIntervalSince1970]);
     return o == AFOrderOldest ? -r : r;                 // equal ones: newest first
 }
+// Compile only selected patterns, once per result batch. Never interpolate user
+// input into a pattern except after conversion to an integer.
+static NSArray *TFPatterns(NSDictionary *options) {
+    if (!options.count) return nil;
+    NSMutableArray *patterns = [NSMutableArray array];
+    NSDictionary *formats = @{
+        @"480p":@"480p|(?:720|854)x480", @"720p":@"720p|1280x720",
+        @"1080p":@"1080p|1920x1080|full[ ._-]?hd|fhd", @"2160p":@"2160p|4k|3840x2160",
+        @"H.264":@"[xh][ ._-]?264|avc1?", @"H.265":@"[xh][ ._-]?265|hevc", @"AV1":@"av1|av01",
+        @"Dual audio":@"dual[ ._-]?(?:[áa]udio|aud)|audio[ ._-]?dual|2[ ._-]?audios?"
+    };
+    for (NSString *key in @[@"resolution",@"codec",@"dual"]) {
+        NSString *value = [options objectForKey:key];
+        NSString *body = value ? [formats objectForKey:value] : nil;
+        if (body) [patterns addObject:[NSString stringWithFormat:@"(?<![a-z0-9])(?:%@)(?![a-z0-9])",body]];
+    }
+    NSNumber *season = [options objectForKey:@"season"], *episode = [options objectForKey:@"episode"];
+    if (season) [patterns addObject:[NSString stringWithFormat:
+        @"(?<![a-z0-9])(?:(?:s|season|temporada)[ ._-]*0*%ld(?![0-9])|0*%ldx[0-9])",
+        (long)season.integerValue,(long)season.integerValue]];
+    if (episode) [patterns addObject:[NSString stringWithFormat:
+        @"(?:(?<![a-z])(?:e|ep|episode|episódio|episodio)[ ._-]*|(?<![a-z0-9])[0-9]{1,2}x| - )0*%ld(?![0-9p])",
+        (long)episode.integerValue]];
+    if ([options objectForKey:@"compatible"])
+        [patterns addObject:@"(?i)^(?!.*(?:hevc|(?<![a-z0-9])(?:[xh][. _-]?265|av0?1|4k|8k|vp9|hi10p?|(?:10|12)[ ._-]?bits?|(?:1440|2160|4320)p|3840x2160)(?![a-z0-9]))).*"];
+    NSString *lang = [options objectForKey:@"language"];
+    if (lang) {
+        // Short country/language codes such as IT and DE are common title words.
+        // Match them only in explicit tag positions or provider metadata.
+        NSDictionary *tokens = @{
+            @"PT-BR":@"pt[ ._-]?br|por[ ._-]?br|brazilian[ ._-]?portuguese|português[ ._-]?(?:br|brasil)|dublad[oa][ ._-]?br",
+            @"Portuguese":@"pt[ ._-]?(?:pt|br)|portugu[eê]s(?:e)?|dublad[oa]|por[ ._-]?br",
+            @"English":@"eng|english", @"Spanish":@"spa|esp|spanish|español|castellano|latino",
+            @"French":@"fra|fre|french|français", @"Italian":@"ita|italian[oa]?",
+            @"Japanese":@"jpn|japanese", @"Russian":@"rus|russian|русский",
+            @"German":@"ger|deu|german|deutsch"
+        };
+        NSDictionary *codes = @{@"English":@"en", @"Portuguese":@"pt|por", @"Spanish":@"es",
+            @"French":@"fr", @"Italian":@"it", @"Japanese":@"ja", @"Russian":@"ru", @"German":@"de"};
+        NSString *body = [tokens objectForKey:lang], *code = [codes objectForKey:lang];
+        if (body) {
+            NSString *pattern = [NSString stringWithFormat:@"(?<![a-z0-9])(?:%@)(?![a-z0-9])",body];
+            if (code) pattern = [pattern stringByAppendingFormat:@"|(?:\\[|\\(|A=|,|\\+)(?:%@)(?=[,;\\]\\)+])",code];
+            [patterns addObject:pattern];
+        }
+    }
+    NSMutableArray *compiled = [NSMutableArray array];
+    for (NSString *p in patterns) {
+        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:p
+            options:NSRegularExpressionCaseInsensitive error:NULL];
+        if (re) [compiled addObject:re];
+    }
+    return compiled;
+}
+
+static BOOL TFMatchesAdvanced(AFItem *item, NSDictionary *options, NSArray *patterns) {
+    if (!options.count) return YES;
+    if ([options objectForKey:@"seeders"] && item.seeders < [[options objectForKey:@"seeders"] integerValue]) return NO;
+    NSNumber *lo = [options objectForKey:@"min"], *hi = [options objectForKey:@"max"];
+    if (lo || hi) {
+        double size = item.sizeBytes / 1048576.0;
+        if (size <= 0 || size < lo.doubleValue || (hi && size > hi.doubleValue)) return NO;
+    }
+    NSString *title = item.title ?: @"";
+    if (item.languageTag.length && [options objectForKey:@"language"])
+        title = [title stringByAppendingFormat:@" [%@]",item.languageTag];
+    for (NSRegularExpression *re in patterns)
+        if (![re firstMatchInString:title options:0 range:NSMakeRange(0,title.length)]) return NO;
+    NSString *kind = [options objectForKey:@"type"];
+    if (!kind) return YES;
+    NSString *category = item.category ?: @"";
+    NSArray *ids = item.providersForItem;
+    if ([kind isEqual:@"Anime"])
+        return [ids containsObject:@"tosho"] || [ids containsObject:@"neko"] || Match(category,@"^anime") ||
+            Match(title,@"\\banime\\b");
+    if ([kind isEqual:@"Series"])
+        return [ids containsObject:@"eztv"] || Match(category,@"^(?:tv|series)\\b|^(?:205|208)$") ||
+            Match(title,@"(?<![a-z0-9])(?:s[0-9]{1,2}(?:e[0-9]+)?|[0-9]{1,2}x[0-9]{1,3}|season[ ._-]*[0-9]+|temporada[ ._-]*[0-9]+)(?![0-9])");
+    return [ids containsObject:@"yts"] || Match(category,@"^movies?\\b|^(?:201|202|207)$") ||
+        Match(title,@"\\b(?:movie|film|filme)\\b");
+}
+
 NSArray *AFFilterItems(NSArray *items, AFItemFilter *f, NSDate *now) {
+    NSArray *patterns = TFPatterns(f.advanced);
     static const double days[AFSpanCount] = { 0, 1, 7, 30, 91, 365 };
     // If the iPad's clock runs behind, count back from the newest upload instead.
     NSTimeInterval end = [now timeIntervalSince1970];
@@ -298,6 +382,7 @@ NSArray *AFFilterItems(NSArray *items, AFItemFilter *f, NSDate *now) {
     NSMutableArray *out = [NSMutableArray array];
     for (AFItem *i in items) {
         if (f.hideDead && i.seeders <= 0) continue;
+        if (!TFMatchesAdvanced(i, f.advanced, patterns)) continue;
         if (from > 0 && (!i.date || [i.date timeIntervalSince1970] < from)) continue;
         [out addObject:i];
     }
@@ -318,4 +403,43 @@ NSInteger AFFixedOffset(NSString *name, NSInteger offset, NSInteger dst, NSDate 
 NSTimeZone *AFFixedZone(NSTimeZone *z, NSDate *d) {
     NSInteger o = [z secondsFromGMTForDate:d], f = AFFixedOffset(z.name, o, (NSInteger)[z daylightSavingTimeOffsetForDate:d], d);
     return f == o ? z : [NSTimeZone timeZoneForSecondsFromGMT:f];
+}
+
+// Run the same local filtering path as Search without using saved preferences.
+NSString *TFAdvancedReport(void) {
+    AFItem *a = [AFItem new], *b = [AFItem new], *c = [AFItem new];
+    a.title = @"Sample.S02E03.720p.x264.PT-BR.Dual.Audio";
+    a.seeders = 8; a.sizeText = @"1 GiB"; a.category = @"TV";
+    b.title = @"Sample 2160p HEVC"; b.sizeText = @"4 GiB";
+    b.sourceID = @"yts"; b.languageTag = @"en";
+    c.title = @"[Group] Sample - 03 [1080p] AV1"; c.sourceID = @"neko";
+    NSArray *rows = @[a,b,c];
+    NSDictionary *all = @{@"type":@"Series", @"resolution":@"720p", @"codec":@"H.264",
+        @"language":@"PT-BR", @"dual":@"Dual audio", @"season":@2, @"episode":@3,
+        @"min":@1024, @"max":@1024, @"seeders":@8, @"compatible":@"On"};
+    NSArray *cases = @[
+        @[all,@[a]], @[@{@"season":@1},@[]], @[@{@"episode":@3},@[a,c]],
+        @[@{@"episode":@30},@[]], @[@{@"language":@"PT-BR"},@[a]],
+        @[@{@"language":@"English"},@[b]], @[@{@"dual":@"Dual audio"},@[a]],
+        @[@{@"type":@"Movies"},@[b]], @[@{@"type":@"Anime"},@[c]],
+        @[@{@"resolution":@"2160p"},@[b]], @[@{@"codec":@"H.265"},@[b]],
+        @[@{@"codec":@"AV1"},@[c]], @[@{@"compatible":@"On"},@[a]],
+        @[@{@"min":@1025},@[b]], @[@{@"max":@1023},@[]], @[@{@"seeders":@9},@[]],
+        @[@{@"resolution":@"480p"},@[]], @[@{@"type":@"Series"},@[a]],
+        @[@{@"codec":@"H.264"},@[a]], @[@{@"language":@"Portuguese"},@[a]],
+        @[@{},rows]
+    ];
+    AFItemFilter *filter = [AFItemFilter new];
+    NSMutableArray *failed = [NSMutableArray array];
+    for (NSArray *pair in cases) {
+        filter.advanced = [pair firstObject];
+        NSArray *actual = AFFilterItems(rows, filter, [NSDate date]);
+        NSArray *expected = [pair lastObject];
+        if (actual.count != expected.count || ![[NSSet setWithArray:actual] isEqual:[NSSet setWithArray:expected]] ||
+            filter.count != (NSInteger)filter.advanced.count)
+            [failed addObject:[filter.advanced.allKeys componentsJoinedByString:@"+"]];
+    }
+    return [NSString stringWithFormat:@"Advanced filters %@ | %@/%@ local checks%@\n",
+        failed.count ? @"FAIL" : @"PASS", @(cases.count-failed.count), @(cases.count),
+        failed.count ? [@" | Check " stringByAppendingString:[failed componentsJoinedByString:@", "]] : @""];
 }

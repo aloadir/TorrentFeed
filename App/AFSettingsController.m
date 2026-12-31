@@ -70,7 +70,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
               @"What the Stream tab did, in this session and the one before. It helps to find out why a video stopped or didn't open.",
               @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
-              @"Run all tests enabled sources and checks EXT access separately with the built-in query Sintel. No video downloads or playback.",
+              @"Run all tests enabled sources, duplicate handling and advanced filters. No video downloads or playback.",
               @"If something doesn't load, run the test and copy the report.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }

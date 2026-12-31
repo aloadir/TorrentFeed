@@ -11,7 +11,6 @@
     NSMutableString *_log;
     NSMutableDictionary *_counts;
     id<TFCancellable> _task;
-    BOOL _checkEXT;
     NSUInteger _next, _generation;
     BOOL _running, _heldAwake, _saved;
 }
@@ -66,7 +65,7 @@
     _running = NO;
     [self releaseScreen];
     _run.title = @"Run all";
-    if ([state isEqual:@"Finished"]) [_log appendString:TFMergeReport(_raw)];
+    if ([state isEqual:@"Finished"]) { [_log appendString:TFMergeReport(_raw)]; [_log appendString:TFAdvancedReport()]; }
     _raw = nil;
     [self show:[NSString stringWithFormat:@"%@ | PASS %@ | PARTIAL %@ | EMPTY %@ | FAIL %@ | SKIP %@",
         state, _counts[@"PASS"] ?: @0, _counts[@"PARTIAL"] ?: @0, _counts[@"EMPTY"] ?: @0,
@@ -90,7 +89,6 @@
 }
 - (void)beginBatch:(NSArray *)batch retry:(BOOL)retry {
     _batch = batch;
-    _checkEXT = !retry;
     _raw = [NSMutableArray new];
     _running = YES;
     _heldAwake = !UIApplication.sharedApplication.idleTimerDisabled;
@@ -107,35 +105,9 @@
 - (void)countOutcome:(NSString *)outcome {
     _counts[outcome] = @([_counts[outcome] integerValue] + 1);
 }
-// Access only. Never send user search terms or include this in provider totals.
-- (void)checkEXTAccess {
-    if (!_checkEXT) { [self finish:@"Finished"]; return; }
-    [self show:@"Checking EXT access…"];
-    NSUInteger token = ++_generation;
-    NSURL *url = [NSURL URLWithString:@"https://ext.to/browse/?q=Sintel"];
-    __weak TFDiagnosticsController *weakSelf = self;
-    _task = [[AFClient shared] get:url headers:@{@"Accept":@"text/html"}
-        completion:^(NSData *data, NSInteger status, NSString *type, NSError *error, NSArray *attempts) {
-        BOOL challenge = [attempts.lastObject[@"challenge"] boolValue];
-        NSString *html = !challenge && data.length && data.length < 4*1024*1024 ?
-            [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
-        NSString *note = TFEXTAccessStatus(status, challenge, html);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            TFDiagnosticsController *vc = weakSelf;
-            if (!vc || token != vc->_generation) return;
-            vc->_task = nil;
-            [vc->_log appendFormat:@"EXT access only • Sintel • excluded from totals\next.to | HTTP %@ | %@ | %@ bytes | URL error %@ | %@\n",
-                @(status), type ?: @"unknown", @(data.length), @(error.code), note];
-            for (NSDictionary *a in attempts)
-                [vc->_log appendFormat:@"Attempt %@ | %.2f s | %@ | HTTP %@\n",
-                    a[@"host"], [a[@"seconds"] doubleValue], a[@"stage"], a[@"status"]];
-            [vc finish:@"Finished"];
-        });
-    }];
-}
 - (void)nextSource {
     TFProviderManager *manager = [TFProviderManager shared];
-    if (_next >= _batch.count) { [self checkEXTAccess]; return; }
+    if (_next >= _batch.count) { [self finish:@"Finished"]; return; }
     id<TFProvider> p = _batch[_next++];
     if (![manager.sources.enabledIDs containsObject:p.identifier]) {
         [self countOutcome:@"SKIP"];

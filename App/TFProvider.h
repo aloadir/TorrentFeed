@@ -63,5 +63,3 @@ typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary 
 NSString *TFNetworkStage(NSError *error, NSInteger status);
 NSString *TFRetryAddress(NSString *address, NSError *error, NSInteger status, NSUInteger attempt);
 BOOL TFLastTestFailed(NSString *report, NSString *name);
-
-NSString *TFEXTAccessStatus(NSInteger status, BOOL challenge, NSString *html);

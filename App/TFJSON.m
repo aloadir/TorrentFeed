@@ -110,6 +110,7 @@ static AFItem *Release(NSDictionary *row, NSString *source, NSDictionary *movie,
         if (Text(row,@"bit_depth").integerValue >= 10) [parts addObject:@"10-bit"];
         item.title = [parts componentsJoinedByString:@" "];
         item.category = @"Movies";
+        item.languageTag = Text(movie, @"language");
         item.pageURL = Web(Text(movie, @"url"));
         item.torrentURL = Web(Text(row, @"url"));
         if (!item.sizeText.length) item.sizeText = Text(row, @"size");

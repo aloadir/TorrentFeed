@@ -43,6 +43,9 @@ NSArray *TFMergeItems(NSArray *items) {
         AFItem *first = [out objectAtIndex:index.unsignedIntegerValue];
         AFItem *row = [AFItem itemWithDictionary:first.dictionary];
         row.date = first.date ?: item.date;
+        if (!row.languageTag.length) row.languageTag = item.languageTag;
+        if (!row.category.length) row.category = item.category;
+        if (!row.sizeText.length) row.sizeText = item.sizeText;
         NSMutableOrderedSet *ids = [NSMutableOrderedSet orderedSetWithArray:first.providersForItem];
         [ids addObjectsFromArray:item.providersForItem];
         row.sourceIDs = ids.array;
@@ -227,18 +230,4 @@ NSString *TFMergeReport(NSArray *items) {
     return [NSString stringWithFormat:@"Batch merge %@ | raw %@ | unique %@ | duplicates removed %@ | multiple sources %@\nDuplicate control %@ | 4 rows, 2 hashes, 2 sources\n",
         !items.count ? @"SKIP" : (valid && !expected.count ? @"PASS" : @"FAIL"), @(items.count), @(merged.count),
         @(items.count - merged.count), @(shared), pass ? @"PASS" : @"FAIL"];
-}
-
-NSString *TFEXTAccessStatus(NSInteger status, BOOL challenge, NSString *html) {
-    if (challenge) return @"Cloudflare browser challenge (cf-mitigated)";
-    if (!status) return @"no HTTP response";
-    if (html.length && ([html rangeOfString:@"Just a moment..."].location != NSNotFound ||
-        [html rangeOfString:@"/cdn-cgi/challenge-platform"].location != NSNotFound))
-        return @"possible browser challenge (HTML)";
-    if (status == 403) return @"access denied";
-    if (status == 429) return @"rate limited";
-    if (status != 200) return @"unavailable";
-    if (!html.length) return @"no readable page";
-    return [html rangeOfString:@"magnet:?xt=urn:btih:" options:NSCaseInsensitiveSearch].location != NSNotFound ?
-        @"magnet link detected, results unverified" : @"page received without direct magnets";
 }

@@ -304,12 +304,34 @@ static void testStageSeven(void) {
     if (r && n) OK(TFMergeItems((@[r,n])).count==1);
 }
 
-static void testEXTAccess(void) {
-    EQ(TFEXTAccessStatus(403, YES, nil), @"Cloudflare browser challenge (cf-mitigated)");
-    EQ(TFEXTAccessStatus(403, NO, @"Forbidden"), @"access denied");
-    EQ(TFEXTAccessStatus(403, NO, @"<title>Just a moment...</title>"), @"possible browser challenge (HTML)");
-    EQ(TFEXTAccessStatus(0, NO, nil), @"no HTTP response");
-    EQ(TFEXTAccessStatus(429, NO, nil), @"rate limited");
-    EQ(TFEXTAccessStatus(200, NO, @"<html/>"), @"page received without direct magnets");
-    EQ(TFEXTAccessStatus(200, NO, @"magnet:?xt=urn:btih:example"), @"magnet link detected, results unverified");
+static void testAdvancedFilters(void) {
+    NSString *report = TFAdvancedReport();
+    printf("%s",report.UTF8String);
+    OK([report hasPrefix:@"Advanced filters PASS"]);
+    AFItem *i = [AFItem new];
+    i.title = @"It.2x07.4K.H.265.Dual.Áudio.PTBR";
+    i.languageTag = @"en";
+    AFItemFilter *f = [AFItemFilter new];
+    NSArray *items = @[[AFItem itemWithDictionary:i.dictionary]];
+    f.advanced = @{@"season":@2,@"episode":@7,@"resolution":@"2160p",@"dual":@"Dual audio",
+        @"language":@"PT-BR",@"codec":@"H.265",@"type":@"Series"};
+    OK(AFFilterItems(items,f,[NSDate date]).count==1);
+    f.advanced = @{@"language":@"English"};
+    OK(AFFilterItems(items,f,[NSDate date]).count==1);
+    f.advanced = @{@"language":@"Italian"};
+    OK(!AFFilterItems(items,f,[NSDate date]).count);
+    f.advanced = @{@"compatible":@"On"};
+    for (NSString *t in @[@"4K",@"x265",@"AV1",@"1080p Hi10P",@"10-bit",@"VP9",@"HEVC"]) {
+        i.title = t;
+        OK(!AFFilterItems(@[i],f,[NSDate date]).count);
+    }
+    i.title = @"Example.S02E030.480p.AVC";
+    f.advanced = @{@"episode":@3};
+    OK(!AFFilterItems(@[i],f,[NSDate date]).count);
+    f.advanced = @{@"resolution":@"480p",@"codec":@"H.264"};
+    OK(AFFilterItems(@[i],f,[NSDate date]).count==1);
+    f.advanced = @{@"max":@100};
+    OK(!AFFilterItems(@[i],f,[NSDate date]).count);
+    f.advanced = nil;
+    OK(f.count==0 && AFFilterItems(@[i],f,[NSDate date]).count==1);
 }

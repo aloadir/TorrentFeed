@@ -37,7 +37,7 @@ NSString *AFExplain(NSError *e) {
         c.timeoutIntervalForResource = 8;
         c.HTTPMaximumConnectionsPerHost = 3;
         c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0.9 (iPad; iOS 9)" };
+        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.1.0 (iPad; iOS 9)" };
         _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:nil];
     }
     return self;
@@ -112,13 +112,7 @@ static BOOL Trusted(SecTrustRef t) {
     self.task = [self.session dataTaskWithRequest:q completionHandler:^(NSData *data, NSURLResponse *r, NSError *error) {
         NSInteger status = [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0;
         NSString *stage = TFNetworkStage(error, status);
-        BOOL challenge = NO;
-        NSDictionary *headers = status ? [(NSHTTPURLResponse *)r allHeaderFields] : nil;
-        for (NSString *key in headers) {
-            if ([key caseInsensitiveCompare:@"cf-mitigated"] == NSOrderedSame)
-                challenge = [[headers[key] description].lowercaseString isEqual:@"challenge"];
-        }
-        [self.attempts addObject:@{@"host":url.host, @"stage":stage, @"status":@(status), @"challenge":@(challenge),
+        [self.attempts addObject:@{@"host":url.host, @"stage":stage, @"status":@(status),
             @"code":@(error.code), @"seconds":@(NSProcessInfo.processInfo.systemUptime-start)}];
         NSString *retry = TFRetryAddress(url.absoluteString, error, status, self.attempts.count);
         if (retry) {
