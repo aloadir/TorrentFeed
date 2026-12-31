@@ -54,7 +54,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         [l addObject:items ? @"Connection and search succeeded." : [@"It failed: " stringByAppendingString:AFExplain(e)]];
         [l addObject:[@"Certificate: " stringByAppendingString:[c certificateNoteFor:result.host ?: provider.host]]];
         [l addObject:result.status ? [NSString stringWithFormat:@"Answer: HTTP %ld, %@, %lu bytes", (long)result.status, result.mimeType ?: @"no type", (unsigned long)result.bytes] : @"Answer: none"];
-        if (items) [l addObject:[NSString stringWithFormat:@"Entries read: %lu, newest %@", (unsigned long)items.count, AFDateText([items.firstObject date])]];
+        if (items) [l addObject:[NSString stringWithFormat:@"Entries read: %lu, newest %@", (unsigned long)result.items.count, AFDateText([items.firstObject date])]];
         [self finish:l start:start error:e];
     }];
 }

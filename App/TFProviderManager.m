@@ -21,13 +21,17 @@
 }
 - (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options
                      completion:(TFSearchCompletion)done {
+    return [self search:query sourceIDs:ids options:options progress:nil completion:done];
+}
+- (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options
+                     progress:(TFSearchCompletion)progress completion:(TFSearchCompletion)done {
     NSMutableArray *selected = [NSMutableArray array];
     NSArray *enabled = self.sources.enabledIDs;
     for (id<TFProvider> p in self.providers) {
         if ([enabled containsObject:p.identifier] && (!ids || [ids containsObject:p.identifier])) [selected addObject:p];
     }
     TFSearchCoordinator *search = [[TFSearchCoordinator alloc] initWithProviders:selected];
-    [search start:query options:options completion:done];
+    [search start:query options:options progress:progress completion:done];
     return search;
 }
 - (TFSearchCoordinator *)fetchQuery:(NSString *)q sourceIDs:(NSArray *)ids category:(NSString *)category filter:(NSString *)filter

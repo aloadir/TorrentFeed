@@ -14,6 +14,8 @@ typedef NS_ENUM(NSInteger, AFPieceKind) {
 
 // Common result for every source. sourceID is stable across app versions.
 @interface AFItem : NSObject
+@property (nonatomic, copy) NSArray *sourceIDs;
+- (NSArray *)providersForItem;
 @property (nonatomic, copy) NSString *sourceID, *originalMagnet;
 @property (nonatomic, copy) NSString *title, *infoHash, *torrentURL, *pageURL, *sizeText, *category;
 @property (nonatomic, strong) NSDate *date;

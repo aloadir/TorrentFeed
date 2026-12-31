@@ -26,6 +26,8 @@ typedef void (^TFProviderCompletion)(TFResponse *response);
 - (id<TFCancellable>)search:(NSString *)query options:(NSDictionary *)options completion:(TFProviderCompletion)done;
 @end
 
+NSArray *TFMergeItems(NSArray *items);
+NSString *TFMergeReport(NSArray *items);
 NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *responses);
 
 // Responses are indexed by stable provider ID, including individual failures.
@@ -40,6 +42,7 @@ typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary 
 }
 - (instancetype)initWithProviders:(NSArray *)providers;
 - (void)start:(NSString *)query options:(NSDictionary *)options completion:(TFSearchCompletion)done;
+- (void)start:(NSString *)query options:(NSDictionary *)options progress:(TFSearchCompletion)progress completion:(TFSearchCompletion)done;
 @end
 
 @interface TFProviderManager : NSObject
@@ -50,6 +53,8 @@ typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary 
 // nil IDs means all providers. An empty or unknown selection never widens a search.
 - (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options
                      completion:(TFSearchCompletion)done;
+- (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options
+                     progress:(TFSearchCompletion)progress completion:(TFSearchCompletion)done;
 - (TFSearchCoordinator *)fetchQuery:(NSString *)q sourceIDs:(NSArray *)ids category:(NSString *)category filter:(NSString *)filter
                          completion:(void (^)(NSArray *, NSError *))done;
 @end

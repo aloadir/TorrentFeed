@@ -11,6 +11,7 @@ static NSString *item(int id,NSString*t,NSString*date,NSString*size,int s,int l,
 #import "providers.h"
 int main(){@autoreleasepool{
  testProviders();
+ testProgress();
  testDiagnostics();
  testNetworkPolicy();
  testAdapters();

@@ -22,15 +22,53 @@
 }
 @end
 
-// Successful empty responses clear old results. A disabled or failed source
-// cannot tell us whether its old releases are still available.
+// Keep a stable representative in provider order. Never change a raw response
+// or a previously emitted snapshot when another provider joins a group.
+NSArray *TFMergeItems(NSArray *items) {
+    NSMutableDictionary *positions = [NSMutableDictionary dictionary];
+    NSMutableArray *out = [NSMutableArray array];
+    NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"] invertedSet];
+    for (AFItem *item in items) {
+        NSString *hash = item.infoHash.lowercaseString;
+        if (hash.length != 40 || [hash rangeOfCharacterFromSet:invalid].location != NSNotFound) {
+            [out addObject:item];
+            continue;
+        }
+        NSNumber *index = [positions objectForKey:hash];
+        if (!index) {
+            [positions setObject:@(out.count) forKey:hash];
+            [out addObject:item];
+            continue;
+        }
+        AFItem *first = [out objectAtIndex:index.unsignedIntegerValue];
+        AFItem *row = [AFItem itemWithDictionary:first.dictionary];
+        row.date = first.date ?: item.date;
+        NSMutableOrderedSet *ids = [NSMutableOrderedSet orderedSetWithArray:first.providersForItem];
+        [ids addObjectsFromArray:item.providersForItem];
+        row.sourceIDs = ids.array;
+        row.seeders = MAX(first.seeders, item.seeders);
+        row.leechers = MAX(first.leechers, item.leechers);
+        [out replaceObjectAtIndex:index.unsignedIntegerValue withObject:row];
+    }
+    return out;
+}
+
+// A successful source replaces only its own contribution to a cached row.
 NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *responses) {
     NSMutableArray *merged = [NSMutableArray arrayWithArray:fresh];
     for (AFItem *old in cached) {
-        TFResponse *r = [responses objectForKey:old.sourceID];
-        if (!r.items) [merged addObject:old];
+        NSMutableArray *keep = [NSMutableArray array];
+        for (NSString *key in old.providersForItem) {
+            TFResponse *r = [responses objectForKey:key];
+            if (!r.items) [keep addObject:key];
+        }
+        if (!keep.count) continue;
+        AFItem *remaining = [AFItem itemWithDictionary:old.dictionary];
+        remaining.sourceIDs = keep;
+        remaining.sourceID = keep.firstObject;
+        [merged addObject:remaining];
     }
-    return AFFilterItems(merged, [AFItemFilter new], [NSDate date]);
+    return AFFilterItems(TFMergeItems(merged), [AFItemFilter new], [NSDate date]);
 }
 
 @implementation TFSearchCoordinator
@@ -58,12 +96,15 @@ NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *respons
     for (id<TFCancellable> task in tasks) [task cancel];
 }
 - (void)start:(NSString *)query options:(NSDictionary *)options completion:(TFSearchCompletion)done {
+    [self start:query options:options progress:nil completion:done];
+}
+- (void)start:(NSString *)query options:(NSDictionary *)options progress:(TFSearchCompletion)progress completion:(TFSearchCompletion)done {
     NSAssert([NSThread isMainThread] && !_query && !_finished, @"Start once on main");
     _query = [query copy];
     _options = [options copy];
-    [self pump:done];
+    [self pump:done progress:progress];
 }
-- (void)pump:(TFSearchCompletion)done {
+- (void)pump:(TFSearchCompletion)done progress:(TFSearchCompletion)progress {
     // The provider retains its completion until it finishes. This also keeps
     // a refresh alive if its caller doesn't need the cancellation handle.
     while (!_finished && _running.count < 3 && _next < _providers.count) {
@@ -75,7 +116,7 @@ NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *respons
             [self->_running removeObjectForKey:key];
             for (AFItem *item in response.items) item.sourceID = key;
             [self->_responses setObject:response forKey:key];
-            [self pump:done];
+            [self pump:done progress:progress];
         }];
         if (task) [_running setObject:task forKey:key];
         else {
@@ -85,8 +126,10 @@ NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *respons
             [_responses setObject:failure forKey:key];
         }
     }
-    if (_finished || _running.count) return;
-    _finished = YES;
+    if (_finished) return;
+    BOOL final = !_running.count;
+    if (!final && (!progress || !_responses.count)) return;
+    _finished = final;
     // Stable order regardless of network timing. One success, even empty,
     // is sufficient. Callers can inspect failures in the response map.
     NSMutableArray *items = [NSMutableArray array];
@@ -97,11 +140,13 @@ NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *respons
         if (r.items) { succeeded = YES; [items addObjectsFromArray:r.items]; }
         else if (!error) error = r.error;
     }
+    NSArray *snapshot = TFMergeItems(items);
+    if (!final) { progress(snapshot, nil, [_responses copy]); return; }
     if (!succeeded && !error) error = [NSError errorWithDomain:@"TorrentFeed" code:3
         userInfo:@{NSLocalizedDescriptionKey: @"No search source available."}];
     NSDictionary *responses = [_responses copy];
     [_responses removeAllObjects];
-    done(succeeded ? items : nil, succeeded ? nil : error, responses);
+    done(succeeded ? snapshot : nil, succeeded ? nil : error, responses);
 }
 @end
 
@@ -129,9 +174,9 @@ NSString *TFRetryAddress(NSString *address, NSError *error, NSInteger status, NS
             default: return nil;
         }
     } else if (status != 502 && status != 504) return nil;
-    NSString *prefix = @"https://eztvx.to/api/get-torrents?";
+    NSString *prefix = @"https://eztv.wf/api/get-torrents?";
     if ([address hasPrefix:prefix])
-        return [@"https://eztv.wf/api/get-torrents?" stringByAppendingString:[address substringFromIndex:prefix.length]];
+        return [@"https://eztvx.to/api/get-torrents?" stringByAppendingString:[address substringFromIndex:prefix.length]];
     return address;
 }
 
@@ -143,4 +188,43 @@ BOOL TFLastTestFailed(NSString *report, NSString *name) {
         }
     }
     return NO;
+}
+
+// Check the actual batch against independently collected hash/source sets.
+// A local control exercises duplicate removal even on disjoint live results.
+NSString *TFMergeReport(NSArray *items) {
+    NSMutableDictionary *expected = [NSMutableDictionary dictionary];
+    for (AFItem *i in items) {
+        NSString *key = i.infoHash.lowercaseString;
+        if (!key.length || !i.sourceID.length) continue;
+        NSMutableSet *ids = [expected objectForKey:key];
+        if (!ids) {
+            ids = [NSMutableSet set];
+            [expected setObject:ids forKey:key];
+        }
+        [ids addObject:i.sourceID];
+    }
+    NSArray *merged = TFMergeItems(items);
+    BOOL valid = merged.count == expected.count;
+    NSUInteger shared = 0;
+    for (AFItem *i in merged) {
+        NSString *key = i.infoHash.lowercaseString ?: @"";
+        NSSet *ids = [expected objectForKey:key];
+        if (ids.count > 1) shared++;
+        if (ids.count != i.providersForItem.count || ![ids isEqual:[NSSet setWithArray:i.providersForItem]]) valid = NO;
+        [expected removeObjectForKey:key];
+    }
+    AFItem *a = [AFItem new], *b = [AFItem new], *c = [AFItem new];
+    a.title = b.title = c.title = @"Sample";
+    a.infoHash = @"abcdef0123456789abcdef0123456789abcdef01";
+    b.infoHash = a.infoHash.uppercaseString;
+    c.infoHash = @"abcdef0123456789abcdef0123456789abcdef02";
+    a.sourceID = c.sourceID = @"first";
+    b.sourceID = @"second";
+    NSArray *control = TFMergeItems(@[a,b,b,c]);
+    BOOL pass = control.count == 2 && [[[control firstObject] providersForItem] isEqual:@[@"first",@"second"]]
+        && [control lastObject] == c && a.providersForItem.count == 1;
+    return [NSString stringWithFormat:@"Batch merge %@ | raw %@ | unique %@ | duplicates removed %@ | multiple sources %@\nDuplicate control %@ | 4 rows, 2 hashes, 2 sources\n",
+        !items.count ? @"SKIP" : (valid && !expected.count ? @"PASS" : @"FAIL"), @(items.count), @(merged.count),
+        @(items.count - merged.count), @(shared), pass ? @"PASS" : @"FAIL"];
 }

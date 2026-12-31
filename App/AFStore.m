@@ -67,7 +67,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if (!c) {
         NSMutableArray *a = [NSMutableArray array];
         for (NSDictionary *d in [NSArray arrayWithContentsOfFile:[self itemsPath:s]]) [a addObject:[AFItem itemWithDictionary:d]];
-        _cache[s.ident] = c = a;
+        _cache[s.ident] = c = TFMergeItems(a);
     }
     return c;
 }

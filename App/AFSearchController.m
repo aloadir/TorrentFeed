@@ -5,7 +5,7 @@
 @end
 @implementation AFSearchController {
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
-    NSString *_failed; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
+    NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
 }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = TFSearchCategory(); } return self; }
 - (void)viewDidLoad {
@@ -49,7 +49,7 @@
     _usesAll = manager.sources.usesAll;
     _ids = ids;
     if (!_ids.count) {
-        [_task cancel]; ++_run;
+        [_task cancel]; ++_run; _progress = nil; _failed = nil;
         _all = nil; _items = nil; _follow.enabled = NO;
         [self.tableView reloadData];
         [self status:manager.sources.enabledIDs.count ? @"Choose a source in Sources." : @"No sources enabled. Turn on a source in Settings."];
@@ -62,7 +62,8 @@
     AFShowPanel(self, [[AFItemFilterController alloc] initWithName:@"search" changed:^{ [me apply]; }], _filterButton);
 }
 // Only category changes require a new request.
-- (void)apply {
+- (void)apply { [self applyKeepingPosition:NO]; }
+- (void)applyKeepingPosition:(BOOL)keep {
     AFItemFilter *f = [AFItemFilterController filterNamed:@"search"];
     NSString *category = TFSearchCategory();
     _filterButton.title = AFFilterTitle([f count] + ![category isEqualToString:@"0_0"]);
@@ -71,9 +72,30 @@
         if (_searched && _ids.count) { [self search:_searched]; return; }
     }
     if (!_all.count) return;                    // nothing found yet: the message on screen stays
+    UITableView *table = self.tableView;
+    NSIndexPath *first = keep ? table.indexPathsForVisibleRows.firstObject : nil;
+    NSString *anchor = nil;
+    CGFloat delta = 0;
+    if (first && (NSUInteger)first.row < _items.count && table.contentOffset.y > 52) {
+        anchor = [_items[first.row] infoHash];
+        delta = table.contentOffset.y - [table rectForRowAtIndexPath:first].origin.y;
+    }
     _items = AFFilterItems(_all, f, [NSDate date]);
     [self status:_items.count ? nil : @"Your filters hide every result. Change them in Filter."];
     [self.tableView reloadData];
+    if (keep) {
+        if (anchor.length) {
+            for (NSUInteger n = 0; n < _items.count; n++) {
+                if (![anchor isEqual:[_items[n] infoHash]]) continue;
+                [table layoutIfNeeded];
+                CGFloat y = [table rectForRowAtIndexPath:[NSIndexPath indexPathForRow:n inSection:0]].origin.y + delta;
+                CGFloat end = table.contentSize.height - table.bounds.size.height + table.contentInset.bottom;
+                table.contentOffset = CGPointMake(0, MAX(-table.contentInset.top, MIN(y, end)));
+                break;
+            }
+        }
+        return;
+    }
     [self.tableView setContentOffset:CGPointMake(0, -self.tableView.contentInset.top) animated:NO];
 }
 - (void)status:(NSString *)s { _status.text = s; _status.hidden = !s; }
@@ -90,10 +112,11 @@
     [_task cancel];
     NSInteger run = ++_run;
     _searched = q; _items = nil; _all = nil; _follow.enabled = YES;
+    _failed = nil;
+    _progress = [NSString stringWithFormat:@"0/%@ sources", @(_ids.count)];
     [self.tableView reloadData]; [self status:@"Searching…"];
     NSDictionary *options = @{@"nyaa": @{@"category":_category, @"filter":@"0"}};
-    _task = [[TFProviderManager shared] search:q sourceIDs:_ids options:options
-                                  completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
+    TFSearchCompletion display = ^(NSArray *items, NSError *error, NSDictionary *responses) {
         if (run != self->_run) return;
         NSMutableArray *failed = [NSMutableArray array];
         for (id<TFProvider> provider in [TFProviderManager shared].providers) {
@@ -101,19 +124,27 @@
             if (result.error) [failed addObject:provider.name];
         }
         self->_failed = failed.count ? [@"Unavailable: " stringByAppendingString:[failed componentsJoinedByString:@", "]] : nil;
+        BOOL keep = self->_items.count > 0;
         self->_all = items;
+        BOOL pending = !error && responses.count < self->_ids.count;
+        self->_progress = !error && self->_ids.count > 1 ?
+            [NSString stringWithFormat:@"%@/%@ sources", @(responses.count), @(self->_ids.count)] : nil;
         NSString *message = error ? AFExplain(error) : @"Nothing found. Try fewer words, another spelling or another category.";
+        if (pending) message = @"Searching…";
         if (self->_failed) message = [NSString stringWithFormat:@"%@\n%@", self->_failed, message];
         [self status:items.count ? nil : message];
-        [self apply];
-    }];
+        if (items.count) [self applyKeepingPosition:keep];
+        else [self.tableView reloadData];
+    };
+    _task = [[TFProviderManager shared] search:q sourceIDs:_ids options:options progress:display completion:display];
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _items.count; }
-- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return _all.count ? 34 : 0; }
+- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return (_all.count || _progress) ? 34 : 0; }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
-    if (!_all.count) return nil;
+    if (!_all.count && !_progress) return nil;
     NSString *count = AFCountText(_all.count, _items.count, _ids.count == 1 && [_ids containsObject:@"nyaa"] && _all.count >= 75);
-    if (_failed) count = [NSString stringWithFormat:@"%@ · %@", count, _failed];
+    if (_progress) count = _all.count ? [NSString stringWithFormat:@"%@ · %@", _progress, count] : _progress;
+    if (_failed && _all.count) count = [NSString stringWithFormat:@"%@ · %@", count, _failed];
     return AFCountHeader(count, t.bounds.size.width);
 }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p { return [AFItemCell heightFor:_items[p.row] width:t.bounds.size.width]; }

@@ -137,7 +137,7 @@ static void testAdapters(void) {
     TFResponse *empty = [TFResponse new], *failed = [TFResponse new];
     empty.items = @[];
     NSArray *updated = TFRefreshedItems(@[e],@[y,k],@{@"yts":empty,@"knaben":failed});
-    OK(updated.count==2 && [updated firstObject]==e && [updated lastObject]==k);
+    OK(updated.count==1 && [[[updated firstObject] providersForItem] isEqual:(@[@"eztv",@"knaben"])]);
     OK(TFRefreshedItems(@[],@[y],@{}).count==1);
 }
 
@@ -174,8 +174,8 @@ static void testDiagnostics(void) {
 }
 
 static void testNetworkPolicy(void) {
-    NSString *url = @"https://eztvx.to/api/get-torrents?imdb_id=6048596&limit=100&page=1";
-    NSString *mirror = @"https://eztv.wf/api/get-torrents?imdb_id=6048596&limit=100&page=1";
+    NSString *url = @"https://eztv.wf/api/get-torrents?imdb_id=6048596&limit=100&page=1";
+    NSString *mirror = @"https://eztvx.to/api/get-torrents?imdb_id=6048596&limit=100&page=1";
     NSError *timeout = [NSError errorWithDomain:NSURLErrorDomain code:-1001 userInfo:nil];
     EQ(TFRetryAddress(url, timeout, 0, 1), mirror);
     OK(!TFRetryAddress(mirror, timeout, 0, 2));
@@ -198,4 +198,49 @@ static void testNetworkPolicy(void) {
     OK(!TFLastTestFailed(log, @"YTS"));
     OK(!TFLastTestFailed(log, @"EZ"));
     OK(!TFLastTestFailed([log stringByAppendingString:@"\nPASS EZTV | ok"], @"EZTV"));
+}
+
+static void testProgress(void) {
+    StubSource *a = [[StubSource alloc] initWithKey:@"a"], *b = [[StubSource alloc] initWithKey:@"b"];
+    StubSource *c = [[StubSource alloc] initWithKey:@"c"];
+    AFItem *x = [AFItem new], *y = [AFItem new];
+    x.infoHash = @"abcdef0123456789abcdef0123456789abcdef01";
+    y.infoHash = x.infoHash.uppercaseString;
+    x.title = @"First"; y.title = @"Alternate";
+    y.seeders = 9;
+    __block int partial = 0, finals = 0;
+    __block AFItem *row = nil;
+    TFSearchCoordinator *search = [[TFSearchCoordinator alloc] initWithProviders:@[a,b,c]];
+    TFSearchCompletion progress = ^(NSArray *items, NSError *error, NSDictionary *responses) {
+        partial++;
+        OK(!error && responses.count == partial && items.count == 1);
+        EQ([[items firstObject] title], @"Alternate");
+    };
+    TFSearchCompletion done = ^(NSArray *items, NSError *error, NSDictionary *responses) {
+        finals++;
+        OK(partial == 2 && !error && responses.count == 3 && items.count == 1);
+        row = [items firstObject];
+    };
+    [search start:@"test" options:@{} progress:progress completion:done];
+    [b reply:@[y]]; OK(partial == 1 && !finals);
+    [c reply:nil]; OK(partial == 2 && !finals);
+    [a reply:@[x]]; OK(finals == 1 && row.seeders == 9 && x.seeders == 0);
+    EQ(row.title, @"First");
+    OK([row.providersForItem isEqual:(@[@"a",@"b"])] && y.providersForItem.count==1);
+    AFItem *saved = [AFItem itemWithDictionary:row.dictionary];
+    OK([saved.providersForItem isEqual:row.providersForItem]);
+    TFResponse *empty = [TFResponse new]; empty.items = @[];
+    AFItem *cached = [TFRefreshedItems(@[],@[saved],@{@"a":empty}) firstObject];
+    EQ(cached.sourceID, @"b"); OK(cached.providersForItem.count == 1);
+    OK(!TFRefreshedItems(@[],@[saved],(@{@"a":empty,@"b":empty})).count);
+    OK(TFMergeItems((@[[AFItem new],[AFItem new]])).count == 2);
+    NSString *report = TFMergeReport(@[x,y]);
+    OK([report rangeOfString:@"Batch merge PASS | raw 2 | unique 1 | duplicates removed 1 | multiple sources 1"].location != NSNotFound);
+    OK([report rangeOfString:@"Duplicate control PASS"].location != NSNotFound);
+    OK([report rangeOfString:x.infoHash].location == NSNotFound);
+    search = [[TFSearchCoordinator alloc] initWithProviders:@[a,b]];
+    partial = 0;
+    [search start:@"cancel" options:@{} progress:progress completion:done];
+    [b reply:@[y]]; [search cancel]; [a reply:@[x]];
+    OK(partial == 1 && finals == 1);
 }

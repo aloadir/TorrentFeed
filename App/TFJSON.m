@@ -46,7 +46,7 @@ NSString *TFSearchURL(NSString *source, NSString *query, NSString *imdb) {
     if (!imdb && Matches(name, @"^tt[0-9]{7,10}$")) imdb = name;
     if (!imdb) return [@"https://api.tvmaze.com/search/shows?q=" stringByAppendingString:q];
     if (!Matches(imdb, @"^tt[0-9]{7,10}$")) return nil;
-    return [NSString stringWithFormat:@"https://eztvx.to/api/get-torrents?imdb_id=%@&limit=100&page=1", [imdb substringFromIndex:2]];
+    return [NSString stringWithFormat:@"https://eztv.wf/api/get-torrents?imdb_id=%@&limit=100&page=1", [imdb substringFromIndex:2]];
 }
 
 static NSString *Normalized(NSString *s) {

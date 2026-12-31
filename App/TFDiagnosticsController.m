@@ -6,6 +6,7 @@
     UITextView *_view;
     UIBarButtonItem *_run, *_retry, *_copy, *_export;
     NSArray *_batch;
+    NSMutableArray *_raw;
     NSString *_path;
     NSMutableString *_log;
     NSMutableDictionary *_counts;
@@ -64,6 +65,8 @@
     _running = NO;
     [self releaseScreen];
     _run.title = @"Run all";
+    if ([state isEqual:@"Finished"]) [_log appendString:TFMergeReport(_raw)];
+    _raw = nil;
     [self show:[NSString stringWithFormat:@"%@ | PASS %@ | PARTIAL %@ | EMPTY %@ | FAIL %@ | SKIP %@",
         state, _counts[@"PASS"] ?: @0, _counts[@"PARTIAL"] ?: @0, _counts[@"EMPTY"] ?: @0,
         _counts[@"FAIL"] ?: @0, _counts[@"SKIP"] ?: @0]];
@@ -86,6 +89,7 @@
 }
 - (void)beginBatch:(NSArray *)batch retry:(BOOL)retry {
     _batch = batch;
+    _raw = [NSMutableArray new];
     _running = YES;
     _heldAwake = !UIApplication.sharedApplication.idleTimerDisabled;
     if (_heldAwake) UIApplication.sharedApplication.idleTimerDisabled = YES;
@@ -122,6 +126,7 @@
         if (!vc || token != vc->_generation) return;
         vc->_task = nil;
         TFResponse *r = responses[p.identifier] ?: [TFResponse new];
+        if (r.items) [vc->_raw addObjectsFromArray:r.items];
         NSString *details = nil;
         NSString *outcome = [r diagnosticOutcomeFor:p.identifier details:&details];
         [vc countOutcome:outcome];

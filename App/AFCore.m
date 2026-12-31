@@ -213,8 +213,9 @@ NSString *AFFullQuery(NSString *query, NSString *exclude) {
 #pragma mark - Items
 
 @implementation AFItem
+- (NSArray *)providersForItem { return self.sourceIDs.count ? self.sourceIDs : (self.sourceID.length ? @[self.sourceID] : @[]); }
 - (NSDictionary *)dictionary {
-    return @{ @"source": self.sourceID ?: @"", @"magnet": self.originalMagnet ?: @"",
+    return @{ @"sources": self.providersForItem, @"source": self.sourceID ?: @"", @"magnet": self.originalMagnet ?: @"",
               @"t": self.title ?: @"", @"h": self.infoHash ?: @"", @"u": self.torrentURL ?: @"", @"p": self.pageURL ?: @"",
               @"z": self.sizeText ?: @"", @"c": self.category ?: @"", @"d": self.date ?: [NSDate dateWithTimeIntervalSince1970:0],
               @"s": @(self.seeders), @"l": @(self.leechers), @"r": @(self.trusted), @"k": @(self.remake) };
@@ -226,6 +227,7 @@ NSString *AFFullQuery(NSString *query, NSString *exclude) {
     i.trusted = [[d objectForKey:@"r"] boolValue]; i.remake = [[d objectForKey:@"k"] boolValue];
     // 1.0.0 stored only Nyaa items without a source or magnet.
     i.sourceID = [d objectForKey:@"source"] ?: @"nyaa";
+    i.sourceIDs = [d objectForKey:@"sources"];
     i.originalMagnet = [d objectForKey:@"magnet"];
     if (!i.originalMagnet.length && [i.sourceID isEqualToString:@"nyaa"]) i.originalMagnet = TFNyaaMagnet(i);
     return i;

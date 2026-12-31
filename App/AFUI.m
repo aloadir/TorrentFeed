@@ -231,7 +231,9 @@ static const CGFloat kPad = 16, kButton = 92;
         [m appendAttributedString:[[NSAttributedString alloc] initWithString:t attributes:
             @{ NSForegroundColorAttributeName: c, NSFontAttributeName: bold ? [UIFont boldSystemFontOfSize:14] : [UIFont systemFontOfSize:14] }]];
     };
-    NSString *source = [[TFProviderManager shared] providerWithID:i.sourceID].name ?: i.sourceID;
+    NSMutableArray *labels = [NSMutableArray array];
+    for (NSString *key in i.providersForItem) [labels addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
+    NSString *source = [labels componentsJoinedByString:@" + "];
     if (source.length) put([source stringByAppendingString:@"    "], AFTint(), YES);
     if (isNew) put(@"NEW    ", AFTint(), YES);
     put([NSString stringWithFormat:@"%@    ", i.sizeText.length ? i.sizeText : @"?"], AFInk(), YES);
