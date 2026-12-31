@@ -10,7 +10,8 @@
     NSString *_path;
     NSMutableString *_log;
     NSMutableDictionary *_counts;
-    TFSearchCoordinator *_task;
+    id<TFCancellable> _task;
+    NSArray *_candidates;
     NSUInteger _next, _generation;
     BOOL _running, _heldAwake, _saved;
 }
@@ -89,6 +90,8 @@
 }
 - (void)beginBatch:(NSArray *)batch retry:(BOOL)retry {
     _batch = batch;
+    _candidates = retry ? nil : @[@"https://1337x.to/search/Sintel/1/",
+        @"https://ext.to/search/?q=Sintel", @"https://uindex.org/search.php?search=Sintel&c=0"];
     _raw = [NSMutableArray new];
     _running = YES;
     _heldAwake = !UIApplication.sharedApplication.idleTimerDisabled;
@@ -105,9 +108,43 @@
 - (void)countOutcome:(NSString *)outcome {
     _counts[outcome] = @([_counts[outcome] integerValue] + 1);
 }
+// Keep candidate checks separate from provider status and real searches.
+// Only request fixed public search pages. Do not store page bodies or URLs.
+- (void)checkCandidate:(NSUInteger)index {
+    if (index >= _candidates.count) { [self finish:@"Finished"]; return; }
+    if (!index) [_log appendString:@"Candidate access only • Sintel • excluded from totals\n"];
+    NSURL *url = [NSURL URLWithString:_candidates[index]];
+    [self show:[NSString stringWithFormat:@"Checking access to %@…", url.host]];
+    NSUInteger token = ++_generation;
+    __weak TFDiagnosticsController *weakSelf = self;
+    void (^advance)(NSString *) = ^(NSString *line) {
+        TFDiagnosticsController *vc = weakSelf;
+        if (!vc || token != vc->_generation) return;
+        vc->_generation++;
+        [vc->_task cancel];
+        vc->_task = nil;
+        [vc->_log appendFormat:@"%@ | %@\n", url.host, line];
+        [vc checkCandidate:index+1];
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        advance(@"5 s access check timed out");
+    });
+    _task = [[AFClient shared] get:url headers:@{@"Accept":@"text/html"}
+        completion:^(NSData *data, NSInteger status, NSString *type, NSError *error, NSArray *attempts) {
+        NSString *html = data.length && data.length < 4*1024*1024 ?
+            [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+        BOOL challenge = html && ([html containsString:@"Just a moment..."] || [html containsString:@"challenge-platform"]);
+        BOOL links = html && ([html containsString:@"magnet:?"] || [html containsString:@"/torrent/"] ||
+            [html containsString:@"details.php?id="]);
+        NSString *note = [NSString stringWithFormat:@"HTTP %@ | %@ bytes | URL error %@ | %@",
+            @(status), @(data.length), @(error.code), challenge ? @"browser challenge" :
+            status != 200 ? @"unavailable" : links ? @"result links detected" : @"no recognized links"];
+        dispatch_async(dispatch_get_main_queue(), ^{ advance(note); });
+    }];
+}
 - (void)nextSource {
     TFProviderManager *manager = [TFProviderManager shared];
-    if (_next >= _batch.count) { [self finish:@"Finished"]; return; }
+    if (_next >= _batch.count) { [self checkCandidate:0]; return; }
     id<TFProvider> p = _batch[_next++];
     if (![manager.sources.enabledIDs containsObject:p.identifier]) {
         [self countOutcome:@"SKIP"];

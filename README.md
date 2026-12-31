@@ -1,10 +1,10 @@
 # TorrentFeed
 
-TorrentFeed 1.0.6 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.0.7 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 5
+## Stage 6
 
-Install 1.0.6 over 1.0.5 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.0.7 over 1.0.6 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 | Source | Search behavior |
 |---|---|
@@ -12,12 +12,17 @@ Install 1.0.6 over 1.0.5 to keep your settings, saved searches and history. Each
 | EZTV | Looks up one show via [TVmaze](https://www.tvmaze.com/) and requests its first 100 releases. Add a premiere year to distinguish remakes or enter a show ID such as tt6048596 directly. |
 | Knaben | Searches the TV and movie categories of the v2 API for up to 50 results. |
 | Nyaa | Keeps the existing RSS search and category filters. |
+| The Pirate Bay | Searches the video category through apibay.org, up to 100 records. |
+| TorrentGalaxy | Reads the first search page from torrentgalaxy.one with its search cookie. |
+| AnimeTosho | Reads the search page from animetosho.org, including Base32 magnet hashes. |
 
 Each selected source receives the search terms needed for its lookup. EZTV title searches also send the title to TVmaze. IMDb IDs skip TVmaze. Settings → Connection tests each provider separately. Each API attempt has an 8-second timeout. A DNS or connection failure, timeout, or HTTP 502 or 504 can trigger one retry after 350 ms. EZTV uses eztv.wf first and retries on eztvx.to with the same IMDb ID and pagination. Other requests retry the original address. Certificate failures, access denials and rate limits do not trigger retries. If one provider fails, Search names it and keeps results from the others. A refresh retains the cached entries for sources that failed or were disabled.
 
 ### Automatic source tests
 
 Open Settings → Source diagnostics → Run all. Keep the screen open during testing. Each enabled provider runs its built-in search in sequence, independent of the Search tab selection. Disabled providers are skipped. Cancel keeps partial results. Export opens the iPad share sheet. Copy puts the report on the clipboard. Each run replaces Documents/TorrentFeed-diagnostics.txt.
+
+Run all also checks the public search pages of 1337x, EXT and UIndex with Sintel, with a five-second limit each. These returned HTTP 403 during development. They are excluded from provider totals and regular searches. The report records status and link detection only. Retry failed skips these checks.
 
 Retry failed reruns only enabled sources whose latest result was FAIL, including after restart. It appends to the report. Each summary covers its own batch. Run all starts a new report. A source may pass after an automatic retry. Review the individual attempts for the host, elapsed time, HTTP status (0 means none) and URL error (0 means none). A timeout alone leaves the phase unknown. For transport failures the diagnostic screen separately samples DNS and TCP port 443 on the affected host. This later check can differ from the original request. The last TLS observation can come from a previous connection.
 
@@ -49,7 +54,7 @@ TFSearchCoordinator runs up to three requests per search. It preserves source or
 ## Features
 
 - **Following** stores searches, checks for new releases and shows a badge.
-- **Search** uses YTS, EZTV, Knaben and Nyaa. Nyaa categories apply only to Nyaa. Each result shows its source.
+- **Search** uses YTS, EZTV, Knaben, Nyaa, The Pirate Bay, TorrentGalaxy and AnimeTosho. Nyaa categories apply only to Nyaa. Each result shows its source.
 - **Stream** accepts magnet links, plays compatible MP4 and MKV files and offers file selection, subtitles and audio tracks.
 - **History** keeps the most recent 50 torrents and remembers the playback position for each video.
 - **Settings** includes three themes, automatic refresh, stream logs, automatic tests and individual provider diagnostics.
@@ -63,7 +68,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.6 in Settings.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.7 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

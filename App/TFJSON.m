@@ -19,7 +19,7 @@ static NSString *Web(NSString *s) {
 // Keep release terms out of the catalogue lookup. Apply them to the returned versions.
 static NSString *Lookup(NSString *query, NSString *source, NSMutableArray *terms) {
     NSMutableArray *title = [NSMutableArray array];
-    BOOL catalog = ![source isEqual:@"knaben"];
+    BOOL catalog = [source isEqual:@"yts"] || [source isEqual:@"eztv"];
     if (catalog) query = [query stringByReplacingOccurrencesOfString:@"." withString:@" "];
     for (NSString *w in AFWords(query)) {
         if ([w hasPrefix:@"-"] && w.length > 1) { [terms addObject:w]; continue; }
@@ -39,6 +39,9 @@ NSString *TFSearchURL(NSString *source, NSString *query, NSString *imdb) {
     NSString *name = Lookup(query, source, nil);
     if (!name.length) return nil;
     NSString *q = AFEncode(name);
+    if ([source isEqual:@"tpb"]) return [NSString stringWithFormat:@"https://apibay.org/q.php?q=%@&cat=200", q];
+    if ([source isEqual:@"tosho"]) return [@"https://animetosho.org/search?q=" stringByAppendingString:q];
+    if ([source isEqual:@"tgx"]) return [@"https://torrentgalaxy.one/get-posts/?keywords=" stringByAppendingString:q];
     if ([source isEqual:@"yts"]) return [NSString stringWithFormat:
         @"https://movies-api.accel.li/api/v2/list_movies.json?query_term=%@&limit=25&sort_by=date_added&order_by=desc", q];
     if ([source isEqual:@"knaben"]) return [NSString stringWithFormat:
@@ -126,8 +129,121 @@ static AFItem *Release(NSDictionary *row, NSString *source, NSDictionary *movie,
     return item.title.length ? item : nil;
 }
 
+// Use only fields in the server-rendered search rows. Never evaluate page scripts.
+static NSString *Field(NSString *row, NSString *start, NSString *end) {
+    if (!row.length) return nil;
+    NSRange a = [row rangeOfString:start];
+    if (a.location == NSNotFound) return nil;
+    NSUInteger pos = NSMaxRange(a);
+    NSRange b = [row rangeOfString:end options:0 range:NSMakeRange(pos, row.length-pos)];
+    return b.location == NSNotFound ? nil : [row substringWithRange:NSMakeRange(pos,b.location-pos)];
+}
+static NSString *Unescape(NSString *s) {
+    NSArray *entities = @[@"&quot;",@"&#039;",@"&#39;",@"&#x27;",@"&lt;",@"&gt;",@"&nbsp;",@"&amp;"];
+    NSArray *text = @[@"\"",@"'",@"'",@"'",@"<",@">",@" ",@"&"];
+    for (NSUInteger i=0; i<entities.count; i++)
+        s = [s stringByReplacingOccurrencesOfString:[entities objectAtIndex:i] withString:[text objectAtIndex:i]];
+    return s;
+}
+static NSInteger Peers(NSString *value) {
+    return MAX(0, [value stringByReplacingOccurrencesOfString:@"," withString:@""].integerValue);
+}
+static NSArray *PageEntries(NSData *data, BOOL galaxy) {
+    if (data.length > 4*1024*1024) return nil;
+    NSString *html = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!html.length) return nil;
+    NSString *marker = galaxy ? @"<div class=\"tgxtablerow " : @"<div class=\"home_list_entry ";
+    NSArray *parts = [html componentsSeparatedByString:marker];
+    if (parts.count < 2) {
+        NSString *empty = galaxy ? @">0 results for <b>" : @"No items found!";
+        return [html rangeOfString:empty].location != NSNotFound ? @[] : nil;
+    }
+    NSDateFormatter *clock = [NSDateFormatter new];
+    clock.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+    clock.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+    clock.dateFormat = galaxy ? @"dd/MM/yy HH:mm" : @"dd/MM/yyyy HH:mm";
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSUInteger n=1; n<parts.count && n<=100; n++) {
+        @autoreleasepool {
+            NSString *row = [parts objectAtIndex:n];
+            NSString *body = Field(row, @"href=\"magnet:?", @"\"");
+            if (!body.length || body.length > 16384) continue;
+            AFItem *i = [AFItem new];
+            i.originalMagnet = [@"magnet:?" stringByAppendingString:
+                [body stringByReplacingOccurrencesOfString:@"&amp;" withString:@"&"]];
+            i.infoHash = AFMagnetHash(i.originalMagnet);
+            if (!i.infoHash.length) continue;
+            NSString *stamp;
+            if (galaxy) {
+                i.title = Unescape(Field(row, @"<a class=\"txlight\" title=\"", @"\""));
+                stamp = Field(row, @"class=\"added-date\">", @"<");
+                i.sizeText = [Unescape(Field(row, @"border-radius:4px;\">", @"<")) stringByReplacingOccurrencesOfString:@"\u00a0" withString:@" "];
+                NSString *health = Field(row, @"title=\"Seeders/Leechers\">", @"</span>");
+                i.seeders = Peers(Field(health, @"color=\"green\"><b>", @"<"));
+                i.leechers = Peers(Field(health, @"color=\"#ff0000\"><b>", @"<"));
+            } else {
+                NSString *link = Field(row, @"class=\"link\"><a href=\"", @"</a>");
+                i.pageURL = Web([[link componentsSeparatedByString:@"\""] firstObject]);
+                i.title = Unescape(Field([link stringByAppendingString:@"<"], @"\">", @"<"));
+                stamp = Field(row, @"Date/time submitted: ", @"\"");
+                i.sizeText = Field([Field(row, @"class=\"size\"", @"</div>") stringByAppendingString:@"<"], @">", @"<") ?: ReleaseSize(
+                    [[Field(row, @"Total file size: ", @" bytes") stringByReplacingOccurrencesOfString:@"," withString:@""] doubleValue]);
+                i.seeders = Peers(Field(row, @"Seeders: ", @" /"));
+                i.leechers = Peers(Field(row, @"Leechers: ", @"\""));
+            }
+            if (!i.title.length || !stamp.length) continue;
+            i.date = [clock dateFromString:stamp];
+            if (i.date) [out addObject:i];
+        }
+    }
+    return out.count ? out : nil;
+}
+
+static NSArray *BayEntries(NSData *data) {
+    NSArray *rows = List([NSJSONSerialization JSONObjectWithData:data options:0 error:NULL]);
+    if (!rows) return nil;
+    NSMutableArray *out = [NSMutableArray array];
+    for (id row in rows) {
+        if (!Dict(row)) continue;
+        NSString *hash = Text(row, @"info_hash").lowercaseString;
+        if ([hash isEqual:@"0000000000000000000000000000000000000000"]) {
+            if (rows.count == 1 && [Text(row, @"id") isEqual:@"0"]) return @[];
+            continue;
+        }
+        if (hash.length != 40 || !Matches(hash, @"^[a-f0-9]{40}$")) continue;
+        AFItem *i = [AFItem new];
+        i.infoHash = hash;
+        i.title = Text(row, @"name");
+        i.category = Text(row, @"category");
+        if (i.category.integerValue / 100 != 2) continue;
+        i.seeders = Peers(Text(row, @"seeders"));
+        i.leechers = Peers(Text(row, @"leechers"));
+        i.sizeText = ReleaseSize(Text(row, @"size").doubleValue);
+        double stamp = Text(row, @"added").doubleValue;
+        if (!i.title.length || stamp <= 0) continue;
+        i.date = [NSDate dateWithTimeIntervalSince1970:stamp];
+        [out addObject:i];
+        if (out.count == 100) break;
+    }
+    return rows.count && !out.count ? nil : out;
+}
+
 NSArray *TFReadReleases(NSString *source, NSData *data, NSString *query) {
     if (!data.length) return nil;
+    if ([source isEqual:@"tpb"] || [source isEqual:@"tosho"] || [source isEqual:@"tgx"]) {
+        NSArray *entries = [source isEqual:@"tpb"] ? BayEntries(data) : PageEntries(data, [source isEqual:@"tgx"]);
+        if (!entries) return nil;
+        NSMutableArray *terms = [NSMutableArray array], *filtered = [NSMutableArray array];
+        Lookup(query, source, terms);
+        for (AFItem *i in entries) {
+            i.sourceID = source;
+            BOOL keep = YES;
+            for (NSString *term in terms)
+                if ([i.title rangeOfString:[term substringFromIndex:1] options:NSCaseInsensitiveSearch].location != NSNotFound) keep = NO;
+            if (keep) [filtered addObject:i];
+        }
+        return filtered;
+    }
     NSDictionary *root = Dict([NSJSONSerialization JSONObjectWithData:data options:0 error:NULL]);
     BOOL y = [source isEqual:@"yts"], k = [source isEqual:@"knaben"];
     if (y && ![Text(root, @"status") isEqual:@"ok"]) return nil;

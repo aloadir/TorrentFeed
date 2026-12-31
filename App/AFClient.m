@@ -37,7 +37,7 @@ NSString *AFExplain(NSError *e) {
         c.timeoutIntervalForResource = 8;
         c.HTTPMaximumConnectionsPerHost = 3;
         c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0.6 (iPad; iOS 9)" };
+        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0.7 (iPad; iOS 9)" };
         _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:nil];
     }
     return self;
@@ -106,6 +106,7 @@ static BOOL Trusted(SecTrustRef t) {
 - (void)start:(NSURL *)url completion:(TFHTTPCompletion)done {
     if (self.cancelled) return;
     NSMutableURLRequest *q = [NSMutableURLRequest requestWithURL:url];
+    if (self.headers[@"Cookie"]) q.HTTPShouldHandleCookies = NO;
     for (NSString *k in self.headers) [q setValue:self.headers[k] forHTTPHeaderField:k];
     NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
     self.task = [self.session dataTaskWithRequest:q completionHandler:^(NSData *data, NSURLResponse *r, NSError *error) {

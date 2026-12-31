@@ -244,3 +244,32 @@ static void testProgress(void) {
     [b reply:@[y]]; [search cancel]; [a reply:@[x]];
     OK(partial == 1 && finals == 1);
 }
+
+static void testStageSix(void) {
+    NSString *hash = @"0123456789abcdef0123456789abcdef01234567";
+    NSDictionary *entry = @{@"info_hash":hash.uppercaseString,@"name":@"Example 1080p",@"size":@"1048576",
+        @"seeders":@"12",@"leechers":@3,@"category":@"207",@"added":@"1700000000"};
+    NSData *bay = JSON(@[entry]);
+    AFItem *a = [TFReadReleases(@"tpb",bay,@"Example") firstObject];
+    EQ(a.infoHash,hash); EQ(AFMagnetHash(a.magnet),hash);
+    OK(a.seeders==12 && a.leechers==3 && a.date.timeIntervalSince1970==1700000000);
+    OK(!TFReadReleases(@"tpb",bay,@"Example -1080p").count);
+    NSData *none = JSON(@[@{@"id":@"0",@"info_hash":@"0000000000000000000000000000000000000000"}]);
+    OK([TFReadReleases(@"tpb",none,@"test") isEqual:@[]]);
+    EQ(TFSearchURL(@"tpb",@"A & B -x",nil),@"https://apibay.org/q.php?q=A%20%26%20B&cat=200");
+    EQ(TFSearchURL(@"tgx",@"1080p",nil),@"https://torrentgalaxy.one/get-posts/?keywords=1080p");
+    EQ(TFSearchURL(@"tosho",@"A.B",nil),@"https://animetosho.org/search?q=A.B");
+    NSString *g = [NSString stringWithFormat:@"<div class=\"tgxtablerow txlight\"><a class=\"txlight\" title=\"A &amp; B\"></a><a href=\"magnet:?xt=urn:btih:%@&amp;dn=Example\"></a><span title=\"Seeders/Leechers\">[<font color=\"green\"><b>17</b></font>]</span><small class=\"added-date\">02/01/25 00:00</small></div>",hash];
+    AFItem *b = [TFReadReleases(@"tgx",[g dataUsingEncoding:4],@"A") firstObject];
+    EQ(b.title,@"A & B"); EQ(AFMagnetHash(b.magnet),hash);
+    OK(b.date.timeIntervalSince1970==1735776000 && b.seeders==17);
+    OK(TFMergeItems((@[a,b])).count==1);
+    NSString *t = @"<div class=\"home_list_entry alt\"><div title=\"Date/time submitted: 02/01/2025 00:00\"></div><div class=\"link\"><a href=\"https://animetosho.org/view/sample\">Sample</a></div><a href=\"magnet:?xt=urn:btih:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB&amp;tr=example\"></a><span title=\"Seeders: 7 / Leechers: 2\"></span></div>";
+    AFItem *c = [TFReadReleases(@"tosho",[t dataUsingEncoding:4],@"Sample") firstObject];
+    EQ(c.title,@"Sample"); EQ(c.infoHash,@"0000000000000000000000000000000000000001");
+    OK(c.date.timeIntervalSince1970==1735776000 && c.seeders==7 && c.leechers==2);
+    OK([TFReadReleases(@"tosho", [@"No items found!" dataUsingEncoding:4],@"x") isEqual:@[]]);
+    OK([TFReadReleases(@"tgx", [@">0 results for <b>" dataUsingEncoding:4],@"x") isEqual:@[]]);
+    for (NSString *source in @[@"tpb",@"tgx",@"tosho"])
+        OK(!TFReadReleases(source, [@"<title>Just a moment...</title>" dataUsingEncoding:4],@"x"));
+}
