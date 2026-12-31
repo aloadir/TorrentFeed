@@ -12,6 +12,7 @@ static NSString *item(int id,NSString*t,NSString*date,NSString*size,int s,int l,
 int main(){@autoreleasepool{
  testProviders();
  testDiagnostics();
+ testNetworkPolicy();
  testAdapters();
  testSourcePreferences();
  EQ(Q(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"SubsPlease Sora no Tabi 1080p");

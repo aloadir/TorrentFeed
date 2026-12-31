@@ -172,3 +172,30 @@ static void testDiagnostics(void) {
     r.items = @[];
     EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"FAIL");
 }
+
+static void testNetworkPolicy(void) {
+    NSString *url = @"https://eztvx.to/api/get-torrents?imdb_id=6048596&limit=100&page=1";
+    NSString *mirror = @"https://eztv.wf/api/get-torrents?imdb_id=6048596&limit=100&page=1";
+    NSError *timeout = [NSError errorWithDomain:NSURLErrorDomain code:-1001 userInfo:nil];
+    EQ(TFRetryAddress(url, timeout, 0, 1), mirror);
+    OK(!TFRetryAddress(mirror, timeout, 0, 2));
+    EQ(TFRetryAddress(@"https://nyaa.si/", timeout, 0, 1), @"https://nyaa.si/");
+    EQ(TFRetryAddress(url, nil, 502, 1), mirror);
+    EQ(TFRetryAddress(url, nil, 504, 1), mirror);
+    for (NSNumber *n in @[@200,@401,@403,@429,@503])
+        OK(!TFRetryAddress(url, nil, n.integerValue, 1));
+    for (NSNumber *n in @[@(-999),@(-1009),@(-1200),@(-1202)]) {
+        NSError *e = [NSError errorWithDomain:NSURLErrorDomain code:n.integerValue userInfo:nil];
+        OK(!TFRetryAddress(url, e, 0, 1));
+    }
+    EQ(TFNetworkStage(nil, 403), @"HTTP");
+    EQ(TFNetworkStage(timeout, 0), @"timeout (phase unknown)");
+    EQ(TFNetworkStage([NSError errorWithDomain:NSURLErrorDomain code:-1003 userInfo:nil],0), @"DNS");
+    EQ(TFNetworkStage([NSError errorWithDomain:NSURLErrorDomain code:-1004 userInfo:nil],0), @"TCP");
+    EQ(TFNetworkStage([NSError errorWithDomain:NSURLErrorDomain code:-1202 userInfo:nil],0), @"TLS");
+    NSString *log = @"PASS YTS | ok\nFAIL EZTV | bad\nFinished | PASS 1 | FAIL 1";
+    OK(TFLastTestFailed(log, @"EZTV"));
+    OK(!TFLastTestFailed(log, @"YTS"));
+    OK(!TFLastTestFailed(log, @"EZ"));
+    OK(!TFLastTestFailed([log stringByAppendingString:@"\nPASS EZTV | ok"], @"EZTV"));
+}

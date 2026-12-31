@@ -8,6 +8,7 @@
 
 // A successful empty search has an empty array. A failure has nil items.
 @interface TFResponse : NSObject
+@property (nonatomic, copy) NSArray *attempts;
 - (NSString *)diagnosticOutcomeFor:(NSString *)source details:(NSString **)details;
 @property (nonatomic, copy) NSArray *items;
 @property (nonatomic, strong) NSError *error;
@@ -52,3 +53,8 @@ typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary 
 - (TFSearchCoordinator *)fetchQuery:(NSString *)q sourceIDs:(NSArray *)ids category:(NSString *)category filter:(NSString *)filter
                          completion:(void (^)(NSArray *, NSError *))done;
 @end
+
+// Transport policy shared by all provider requests.
+NSString *TFNetworkStage(NSError *error, NSInteger status);
+NSString *TFRetryAddress(NSString *address, NSError *error, NSInteger status, NSUInteger attempt);
+BOOL TFLastTestFailed(NSString *report, NSString *name);

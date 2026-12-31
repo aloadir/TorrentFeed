@@ -11,9 +11,10 @@
     NSString *c = options[@"category"], *f = options[@"filter"];
     NSURL *url = [NSURL URLWithString:AFFeedURLString(q, c, f)];
     return (id<TFCancellable>)[[AFClient shared] get:url headers:@{ @"Accept": @"application/rss+xml, application/xml;q=0.9, */*;q=0.5" }
-          completion:^(NSData *data, NSInteger status, NSString *type, NSError *error) {
+          completion:^(NSData *data, NSInteger status, NSString *type, NSError *error, NSArray *attempts) {
         NSArray *items = nil;
         TFResponse *result = [TFResponse new];
+        result.attempts = attempts;
         result.status = status; result.mimeType = type; result.bytes = data.length;
         if (!error && status != 200) {
             NSString *m = status == 429 ? @"Nyaa asked the app to slow down (429). Try again in a few minutes."

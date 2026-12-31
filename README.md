@@ -1,10 +1,10 @@
 # TorrentFeed
 
-TorrentFeed 1.0.4 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.0.5 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 4
+## Stage 4.1
 
-Install 1.0.4 over 1.0.3 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.0.5 over 1.0.4 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 | Source | Search behavior |
 |---|---|
@@ -13,11 +13,13 @@ Install 1.0.4 over 1.0.3 to keep your settings, saved searches and history. Each
 | Knaben | Searches the TV and movie categories of the v2 API for up to 50 results. |
 | Nyaa | Keeps the existing RSS search and category filters. |
 
-Each selected source receives the search terms needed for its lookup. EZTV title searches also send the title to TVmaze. IMDb IDs skip TVmaze. Settings → Connection tests each provider separately. Individual HTTP requests time out after 25 seconds. If one provider fails, Search names it and keeps results from the others. A refresh retains the cached entries for sources that failed or were disabled.
+Each selected source receives the search terms needed for its lookup. EZTV title searches also send the title to TVmaze. IMDb IDs skip TVmaze. Settings → Connection tests each provider separately. Each API attempt has an 8-second timeout. A DNS or connection failure, timeout, or HTTP 502 or 504 can trigger one retry after 350 ms. EZTV retries its API request on [eztv.wf](https://eztvstatus.org/) with the same IMDb ID and pagination. Other requests retry the original address. Certificate failures, access denials and rate limits do not trigger retries. If one provider fails, Search names it and keeps results from the others. A refresh retains the cached entries for sources that failed or were disabled.
 
 ### Automatic source tests
 
 Open Settings → Source diagnostics → Run all. Keep the screen open during testing. Each enabled provider runs its built-in search in sequence, independent of the Search tab selection. Disabled providers are skipped. Cancel keeps partial results. Export opens the iPad share sheet. Copy puts the report on the clipboard. Each run replaces Documents/TorrentFeed-diagnostics.txt.
+
+Retry failed reruns only enabled sources whose latest result was FAIL, including after restart. It appends to the report. Each summary covers its own batch. Run all starts a new report. A source may pass after an automatic retry. Review the individual attempts for the host, elapsed time, HTTP status (0 means none) and URL error (0 means none). A timeout alone leaves the phase unknown. For transport failures the diagnostic screen separately samples DNS and TCP port 443 on the affected host. This later check can differ from the original request. The last TLS observation can come from a previous connection.
 
 PASS means every parsed result has a title, source ID, date and a magnet matching its hash. PARTIAL means only some qualify. EMPTY means the request succeeded without results. FAIL means a request or parser failed or no returned records qualified. SKIP indicates a disabled provider. The report includes test terms, timings, HTTP and TLS details, errors and counts. It excludes saved searches, playback history and result links. This checks metadata only.
 
@@ -55,7 +57,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.4 in Settings.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.5 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

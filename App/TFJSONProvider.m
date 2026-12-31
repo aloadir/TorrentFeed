@@ -5,7 +5,8 @@
 // Own both steps of an EZTV search. All state transitions happen on main,
 // including the decision to start a second request after cancellation.
 @interface TFJSONRequest : NSObject <TFCancellable>
-@property(nonatomic, strong) NSURLSessionTask *task;
+@property(nonatomic, strong) id<TFCancellable> task;
+@property(nonatomic, copy) NSArray *lookupAttempts;
 @property(nonatomic, copy) TFProviderCompletion completion;
 @property(nonatomic, copy) NSString *source, *query;
 - (void)load:(NSString *)address;
@@ -35,25 +36,26 @@
     }
     BOOL lookup = [url.host isEqualToString:@"api.tvmaze.com"];
     self.task = [[AFClient shared] get:url headers:@{@"Accept": @"application/json"}
-        completion:^(NSData *data, NSInteger status, NSString *type, NSError *error) {
+        completion:^(NSData *data, NSInteger status, NSString *type, NSError *error, NSArray *attempts) {
         TFResponse *r = [TFResponse new];
-        r.status = status; r.bytes = data.length; r.mimeType = type; r.host = url.host;
+        r.status = status; r.bytes = data.length; r.mimeType = type; r.host = attempts.lastObject[@"host"] ?: url.host;
+        r.attempts = [self.lookupAttempts arrayByAddingObjectsFromArray:attempts] ?: attempts;
         NSString *imdb = nil, *message = nil;
         if (error) r.error = error;
         else if (status != 200) {
-            message = [NSString stringWithFormat:@"%@ returned HTTP %ld.%@", url.host, (long)status,
+            message = [NSString stringWithFormat:@"%@ returned HTTP %ld.%@", r.host, (long)status,
                 status == 429 ? @" Wait a few minutes before retrying." : @""];
         } else {
             if (lookup) {
                 imdb = TFShowID(data, self.query);
                 if (imdb && !imdb.length) r.items = @[];
             } else r.items = TFReadReleases(self.source, data, self.query);
-            if (!r.items && !imdb) message = [NSString stringWithFormat:@"%@ returned an unreadable response.", url.host];
+            if (!r.items && !imdb) message = [NSString stringWithFormat:@"%@ returned an unreadable response.", r.host];
         }
         if (message) r.error = [NSError errorWithDomain:@"TorrentFeed" code:status userInfo:@{NSLocalizedDescriptionKey:message}];
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!self.completion) return;
-            if (imdb.length) [self load:TFSearchURL(self.source, self.query, imdb)];
+            if (imdb.length) { self.lookupAttempts = attempts; [self load:TFSearchURL(self.source, self.query, imdb)]; }
             else [self finish:r];
         });
     }];

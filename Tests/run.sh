@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"; W=$PWD/../obj/tests; mkdir -p "$W"
 python3 gen.py "$W"
+cc probe.c -o "$W/probe"
+"$W/probe"
 INC=$(ls -d /usr/lib/gcc/*/*/include/objc | tail -1)
 FLAGS=$(gnustep-config --objc-flags | tr ' ' '\n' | grep -vE '^-fblocks|^-M|^-g|^-O' | tr '\n' ' ')
 cd "$W"

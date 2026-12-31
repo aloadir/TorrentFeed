@@ -104,3 +104,43 @@ NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *respons
     done(succeeded ? items : nil, succeeded ? nil : error, responses);
 }
 @end
+
+NSString *TFNetworkStage(NSError *error, NSInteger status) {
+    if (status) return @"HTTP";
+    if (![error.domain isEqual:NSURLErrorDomain]) return @"unknown";
+    switch (error.code) {
+        case NSURLErrorCannotFindHost: case NSURLErrorDNSLookupFailed: return @"DNS";
+        case NSURLErrorCannotConnectToHost: return @"TCP";
+        case NSURLErrorTimedOut: return @"timeout (phase unknown)";
+        case NSURLErrorNotConnectedToInternet: return @"offline";
+        case NSURLErrorNetworkConnectionLost: return @"connection lost";
+        default: return error.code <= -1200 && error.code >= -1206 ? @"TLS" : @"unknown";
+    }
+}
+
+NSString *TFRetryAddress(NSString *address, NSError *error, NSInteger status, NSUInteger attempt) {
+    if (attempt != 1) return nil;
+    if (error) {
+        if (![error.domain isEqual:NSURLErrorDomain] || status) return nil;
+        switch (error.code) {
+            case NSURLErrorTimedOut: case NSURLErrorNetworkConnectionLost:
+            case NSURLErrorCannotConnectToHost: case NSURLErrorCannotFindHost:
+            case NSURLErrorDNSLookupFailed: break;
+            default: return nil;
+        }
+    } else if (status != 502 && status != 504) return nil;
+    NSString *prefix = @"https://eztvx.to/api/get-torrents?";
+    if ([address hasPrefix:prefix])
+        return [@"https://eztv.wf/api/get-torrents?" stringByAppendingString:[address substringFromIndex:prefix.length]];
+    return address;
+}
+
+BOOL TFLastTestFailed(NSString *report, NSString *name) {
+    for (NSString *line in [[report componentsSeparatedByString:@"\n"] reverseObjectEnumerator]) {
+        for (NSString *state in @[@"PASS", @"FAIL", @"PARTIAL", @"EMPTY", @"SKIP"]) {
+            NSString *prefix = [NSString stringWithFormat:@"%@ %@ ", state, name];
+            if ([line hasPrefix:prefix]) return [state isEqual:@"FAIL"];
+        }
+    }
+    return NO;
+}

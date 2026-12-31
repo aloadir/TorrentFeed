@@ -17,6 +17,15 @@ NSString *AFExplain(NSError *e) {
     return e.localizedDescription;
 }
 
+@interface TFHTTPJob : NSObject <TFCancellable>
+@property(nonatomic, strong) NSURLSessionTask *task;
+@property(nonatomic, strong) NSURLSession *session;
+@property(nonatomic, copy) NSDictionary *headers;
+@property(nonatomic, strong) NSMutableArray *attempts;
+@property(nonatomic) BOOL cancelled;
+- (void)start:(NSURL *)url completion:(TFHTTPCompletion)done;
+@end
+
 @implementation AFClient { NSURLSession *_session; NSArray *_roots; NSMutableDictionary *_certs; }
 + (AFClient *)shared { static AFClient *s; static dispatch_once_t o; dispatch_once(&o, ^{ s = [AFClient new]; }); return s; }
 
@@ -24,11 +33,11 @@ NSString *AFExplain(NSError *e) {
     if ((self = [super init])) {
         _certs = [NSMutableDictionary dictionary];
         NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        c.timeoutIntervalForRequest = 25;
-        c.timeoutIntervalForResource = 25;
+        c.timeoutIntervalForRequest = 8;
+        c.timeoutIntervalForResource = 8;
         c.HTTPMaximumConnectionsPerHost = 3;
         c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0.4 (iPad; iOS 9)" };
+        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0.5 (iPad; iOS 9)" };
         _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:nil];
     }
     return self;
@@ -78,14 +87,42 @@ static BOOL Trusted(SecTrustRef t) {
 - (NSString *)certificateNoteFor:(NSString *)host {
     @synchronized (_certs) { return _certs[host] ?: @"the check wasn't reached"; }
 }
-- (NSURLSessionTask *)get:(NSURL *)url headers:(NSDictionary *)h completion:(void (^)(NSData *, NSInteger, NSString *, NSError *))done {
-    NSMutableURLRequest *q = [NSMutableURLRequest requestWithURL:url];
-    for (NSString *k in h) [q setValue:h[k] forHTTPHeaderField:k];
-    NSURLSessionTask *t = [_session dataTaskWithRequest:q completionHandler:^(NSData *data, NSURLResponse *r, NSError *error) {
-        done(data, [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0, r.MIMEType, error);
-    }];
-    [t resume];
-    return t;
+- (id<TFCancellable>)get:(NSURL *)url headers:(NSDictionary *)h completion:(TFHTTPCompletion)done {
+    TFHTTPJob *job = [TFHTTPJob new];
+    job.session = _session;
+    job.headers = h;
+    job.attempts = [NSMutableArray new];
+    [job start:url completion:done];
+    return job;
 }
+@end
 
+@implementation TFHTTPJob
+- (void)cancel {
+    self.cancelled = YES;
+    [self.task cancel];
+    self.task = nil;
+}
+- (void)start:(NSURL *)url completion:(TFHTTPCompletion)done {
+    if (self.cancelled) return;
+    NSMutableURLRequest *q = [NSMutableURLRequest requestWithURL:url];
+    for (NSString *k in self.headers) [q setValue:self.headers[k] forHTTPHeaderField:k];
+    NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
+    self.task = [self.session dataTaskWithRequest:q completionHandler:^(NSData *data, NSURLResponse *r, NSError *error) {
+        NSInteger status = [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0;
+        NSString *stage = TFNetworkStage(error, status);
+        [self.attempts addObject:@{@"host":url.host, @"stage":stage, @"status":@(status),
+            @"code":@(error.code), @"seconds":@(NSProcessInfo.processInfo.systemUptime-start)}];
+        NSString *retry = TFRetryAddress(url.absoluteString, error, status, self.attempts.count);
+        if (retry) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 350 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                [self start:[NSURL URLWithString:retry] completion:done];
+            });
+        } else {
+            dispatch_async(dispatch_get_main_queue(), ^{ self.task = nil; });
+            done(data, status, r.MIMEType, error, [self.attempts copy]);
+        }
+    }];
+    [self.task resume];
+}
 @end
