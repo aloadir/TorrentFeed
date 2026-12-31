@@ -1,8 +1,17 @@
 #import "AFPlayer.h"
+#import <mach/mach.h>
 #import "AFLog.h"
 #import "AFPanels.h"
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
+
+void TFLogMemory(NSString *event) {
+    mach_task_basic_info_data_t info = {};
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&info, &count) == KERN_SUCCESS)
+        AFLogAdd([NSString stringWithFormat:@"%@ | resident %.1f MiB",event,info.resident_size / 1048576.0]);
+    else AFLogAdd(event);
+}
 
 NSString *AFText(std::string const &s) {
     return [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding]
@@ -287,6 +296,12 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(showSubtitleButton)];
     tap.cancelsTouchesInView = NO;
     tap.delegate = self;
+    UITapGestureRecognizer *skip = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(skipVideo:)];
+    skip.numberOfTapsRequired = 2;
+    skip.cancelsTouchesInView = NO;
+    skip.delegate = self;
+    [view addGestureRecognizer:skip];
+    [tap requireGestureRecognizerToFail:skip];
     [view addGestureRecognizer:tap];
     [self showSubtitleButton];
 
@@ -307,7 +322,42 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     self.subtitleButton = nil;
 }
 
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
+    if ([(UITapGestureRecognizer *)gesture numberOfTapsRequired] != 2) return YES;
+    for (UIView *v = touch.view; v; v = v.superview)
+        if ([v isKindOfClass:[UIControl class]] || v == self.playerButtons) return NO;
+    return !self.playerVC.presentedViewController;
+}
+
+- (void)skipVideo:(UITapGestureRecognizer *)gesture {
+    double now, duration;
+    if (gesture.state != UIGestureRecognizerStateRecognized || ![self position:&now length:&duration]) return;
+    UIView *view = gesture.view;
+    BOOL forward = [gesture locationInView:view].x >= CGRectGetMidX(view.bounds);
+    double target = MAX(0.0, MIN(duration, now + (forward ? 10.0 : -10.0)));
+    if (target == now) return;
+    [self.item seekToTime:CMTimeMakeWithSeconds(target,600) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
+    AFLogAdd([NSString stringWithFormat:@"double tap seek %.1f to %.1f s",now,target]);
+    UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(0,0,104,48)];
+    hint.center = CGPointMake(view.bounds.size.width * (forward ? 0.75 : 0.25), CGRectGetMidY(view.bounds));
+    hint.text = forward ? @"+10 s" : @"−10 s";
+    hint.textAlignment = NSTextAlignmentCenter;
+    hint.textColor = UIColor.whiteColor;
+    hint.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
+    hint.layer.cornerRadius = 12; hint.clipsToBounds = YES; hint.userInteractionEnabled = NO;
+    [view addSubview:hint];
+    [UIView animateWithDuration:0.25 delay:0.45 options:0 animations:^{ hint.alpha = 0; }
+                     completion:^(BOOL finished) { [hint removeFromSuperview]; }];
+}
+
+// Give skipping priority over a competing double tap on the video surface.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)b {
+    return [a isKindOfClass:[UITapGestureRecognizer class]] && [(UITapGestureRecognizer *)a numberOfTapsRequired] == 2 &&
+           [b isKindOfClass:[UITapGestureRecognizer class]] && [(UITapGestureRecognizer *)b numberOfTapsRequired] == 2;
+}
+
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b {
+    if ([self gestureRecognizer:a shouldBeRequiredToFailByGestureRecognizer:b]) return NO;
     return YES;
 }
 
@@ -448,7 +498,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
         // and pressing play every time made the video loop and the pause button useless.
         if (self.itemReady) return;
         self.itemReady = YES;
-        AFLogAdd(@"player ready");
+        TFLogMemory(@"player ready");
         [self useSavedSoundOfItem];
         if (CMTimeGetSeconds(self.lastTime) > 3) {
             __weak AFPlayer *weakSelf = self;
@@ -468,7 +518,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 - (void)playbackStalled:(NSNotification *)n {
     dispatch_async(dispatch_get_main_queue(), ^{
         self.stalled = YES;
-        AFLogAdd(@"playback is waiting for data");
+        TFLogMemory(@"playback is waiting for data");
     });
 }
 

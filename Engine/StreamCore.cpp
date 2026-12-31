@@ -134,7 +134,16 @@ bool namesVideo(std::string const& path, std::string const& stem) {
 	return false;
 }
 
-using Piece = std::shared_ptr<std::vector<char> const>;
+// The read alert owns a shared array. Retain its owner across alert batches
+// and HTTP writes, without allocating a second piece-sized buffer.
+struct PieceBuffer {
+    boost::shared_array<char> bytes;
+    int length;
+    explicit PieceBuffer(lt::read_piece_alert const& alert) : bytes(alert.buffer), length(alert.size) {}
+    char const* data() const { return bytes.get(); }
+    int size() const { return length; }
+};
+using Piece = std::shared_ptr<PieceBuffer const>;
 
 // Everything that belongs to one magnet link.
 struct Job {
@@ -330,8 +339,8 @@ struct StreamCore::Impl {
 			std::lock_guard<std::mutex> l(j->mutex);
 			int p = static_cast<int>(r->piece);
 			j->requested.erase(p);
-			if (!r->error && r->size > 0) {
-				auto data = std::make_shared<std::vector<char>>(r->buffer.get(), r->buffer.get() + r->size);
+			if (!r->error && r->buffer.get() && r->size > 0) {
+				auto data = std::make_shared<PieceBuffer>(*r);
 				putCache(*j, p, data);
 			} else {
 				// Cancelled by a jump, or a read error: try again in one second.
@@ -392,8 +401,10 @@ struct StreamCore::Impl {
 		}
 		log(fmt("metadata ok: \"%s\", %d files, %d playable videos, pieces of %d KB", info->name().c_str(),
 			info->num_files(), count, info->piece_length() / 1024));
-		if (count == 0) {
-			bool other = false;
+		if (info->piece_length() > kPieceCacheBytes)
+            log("large pieces: one shared piece in the playback cache");
+        if (count == 0) {
+            bool other = false;
 			for (int i = 0; i < info->num_files(); ++i)
 				other = other || isOtherVideo(info->files().file_name(lt::file_index_t(i)).to_string());
 			j->fail(other ? "The videos in this torrent are in a format that this app cannot play. It plays MP4 and MKV."
@@ -409,7 +420,7 @@ struct StreamCore::Impl {
 			if (it->first == p) { j.cacheBytes -= int64_t(it->second->size()); j.cache.erase(it); break; }
 		j.cache.emplace_front(p, data);
 		j.cacheBytes += int64_t(data->size());
-		while (j.cacheBytes > kPieceCacheBytes && j.cache.size() > 3) {
+		while (j.cacheBytes > kPieceCacheBytes && j.cache.size() > 1) {
 			j.cacheBytes -= int64_t(j.cache.back().second->size());
 			j.cache.pop_back();
 		}
@@ -1087,20 +1098,25 @@ struct StreamCore::Impl {
 			int64_t in = j.fileOffset + pos - int64_t(p) * j.pieceLength;
 			int64_t n = std::min(last - pos + 1, int64_t(data->size()) - in);
 			if (n <= 0) return;
-			std::string changed;
-			{
-				std::lock_guard<std::mutex> l(j.mutex);
-				for (auto const& x : j.patches) {
-					if (x.first + int64_t(x.second.size()) <= pos || x.first >= pos + n) continue;
-					if (changed.empty()) changed.assign(data->data() + in, size_t(n));
-					for (size_t k = 0; k < x.second.size(); ++k) {
-						int64_t at = x.first + int64_t(k) - pos;
-						if (at >= 0 && at < n) changed[size_t(at)] = x.second[k];
+			// Limit temporary copies for patched MP4 data, including large pieces.
+			int64_t remaining = n;
+			while (remaining > 0) {
+				n = std::min<int64_t>(remaining, 256 * 1024);
+				std::string changed;
+				{
+					std::lock_guard<std::mutex> l(j.mutex);
+					for (auto const& x : j.patches) {
+						if (x.first + int64_t(x.second.size()) <= pos || x.first >= pos + n) continue;
+						if (changed.empty()) changed.assign(data->data() + in, size_t(n));
+						for (size_t k = 0; k < x.second.size(); ++k) {
+							int64_t at = x.first + int64_t(k) - pos;
+							if (at >= 0 && at < n) changed[size_t(at)] = x.second[k];
+						}
 					}
 				}
+				if (!sendAll(&j, c, changed.empty() ? data->data() + in : changed.data(), size_t(n))) return;
+				pos += n; in += n; remaining -= n;
 			}
-			if (!sendAll(&j, c, changed.empty() ? data->data() + in : changed.data(), size_t(n))) return;
-			pos += n;
 		}
 	}
 

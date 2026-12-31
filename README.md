@@ -1,10 +1,18 @@
 # TorrentFeed
 
-TorrentFeed 1.1.3 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.4 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+
+## Episode and season filters
+
+Choose **Filter → Advanced filters → Separate episodes/seasons** in Search or a followed search. **All** keeps every release that matches the other filters. **Episodes** matches individual episode markers such as S01E03, 1x03 and Episode 3. **Seasons** matches titles with a season marker and no episode, plus complete season packs. Ambiguous ranges and unmarked titles remain available under All. Matching uses title text and cannot confirm every episode is present.
+
+## Player
+
+Double-tap the left or right half of the video to seek back or forward ten seconds. The target stays within the video. A jump to unbuffered data may take time. For large pieces the playback cache retains one shared piece. Other active readers and the system player also use memory. The log records resident memory at player readiness, playback stalls and memory warnings.
 
 ## Saved torrents and searches
 
-Install 1.1.3 over 1.1.2 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.4 over 1.1.3 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -44,7 +52,7 @@ Each selected source receives the search terms needed for its lookup. EZTV title
 
 Open Settings → Source diagnostics → Run all. Keep the screen open during testing. Each enabled provider runs its built-in search in sequence, independent of the Search tab selection. Disabled providers are skipped. Cancel keeps partial results. Export opens the iPad share sheet. Copy puts the report on the clipboard. Each run replaces Documents/TorrentFeed-diagnostics.txt.
 
-EXT is suspended. Run all contacts only enabled providers and their normal lookup services. It also runs 21 local checks on built-in sample records, reported as Advanced filters. Release grouping runs 13 local checks for recognition, ordering and ranking. Batch grouping checks whether all distinct results survived grouping. Episode tracking runs 15 local checks using temporary files, including an upgrade from the old History format. The checks leave user data intact.
+EXT is suspended. Run all contacts only enabled providers and their normal lookup services. It also runs 38 local checks on built-in sample records, reported as Advanced filters. Release grouping runs 13 local checks for recognition, ordering and ranking. Batch grouping checks whether all distinct results survived grouping. Episode tracking runs 15 local checks using temporary files, including an upgrade from the old History format. The checks leave user data intact.
 
 Retry failed reruns only enabled sources whose latest result was FAIL, including after restart. It appends to the report. Each summary covers its own batch. Run all starts a new report. A source may pass after an automatic retry. Review the individual attempts for the host, elapsed time, HTTP status (0 means none) and URL error (0 means none). A timeout alone leaves the phase unknown. For transport failures the diagnostic screen separately samples DNS and TCP port 443 on the affected host. This later check can differ from the original request. The last TLS observation can come from a previous connection.
 

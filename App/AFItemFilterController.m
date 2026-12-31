@@ -73,10 +73,10 @@ NSString *TFSearchCategory(void) {
     [_dead setOn:NO animated:YES]; [self marks]; [self save];
 }
 - (NSArray *)fields {
-    return @[@"resolution",@"codec",@"type",@"language",@"dual",@"compatible",@"season",@"episode",@"min",@"max",@"seeders"];
+    return @[@"resolution",@"codec",@"type",@"scope",@"language",@"dual",@"compatible",@"season",@"episode",@"min",@"max",@"seeders"];
 }
 - (NSString *)label:(NSString *)key {
-    return @{@"resolution":@"Resolution",@"codec":@"Video codec",@"type":@"Content",
+    return @{@"resolution":@"Resolution",@"codec":@"Video codec",@"type":@"Content", @"scope":@"Separate episodes/seasons",
         @"language":@"Language tag",@"dual":@"Dual audio only",@"compatible":@"iPad 2 compatibility",
         @"season":@"Season",@"episode":@"Episode",@"min":@"Minimum size",@"max":@"Maximum size",
         @"seeders":@"Minimum seeders"}[key];
@@ -84,7 +84,7 @@ NSString *TFSearchCategory(void) {
 - (NSArray *)choices:(NSString *)key {
     return @{@"resolution":@[@"480p",@"720p",@"1080p",@"2160p"],
         @"codec":@[@"H.264",@"H.265",@"AV1"], @"type":@[@"Movies",@"Series",@"Anime"],
-        @"language":TFLanguageChoices()}[key];
+        @"scope":@[@"Episodes",@"Seasons"], @"language":TFLanguageChoices()}[key];
 }
 - (void)setValueForFilter:(NSString *)key value:(id)value {
     NSMutableDictionary *d = [_f.advanced mutableCopy] ?: [NSMutableDictionary new];
@@ -152,13 +152,15 @@ NSString *TFSearchCategory(void) {
         NSString *key = self.fields[p.row];
         id value = _f.advanced[key];
         c.textLabel.text = [self label:key];
+        c.textLabel.adjustsFontSizeToFitWidth = YES;
+        c.textLabel.minimumScaleFactor = 0.75;
         if ([key isEqual:@"dual"] || [key isEqual:@"compatible"]) {
             c.accessoryType = value ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
             c.detailTextLabel.text = value ? @"On" : @"Off";
         } else {
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             NSString *units = [key isEqual:@"min"] || [key isEqual:@"max"] ? @" MiB" : @"";
-            c.detailTextLabel.text = value ? [NSString stringWithFormat:@"%@%@", value, units] : @"Any";
+            c.detailTextLabel.text = value ? [NSString stringWithFormat:@"%@%@", value, units] : ([key isEqual:@"scope"] ? @"All" : @"Any");
         }
         if (value) c.detailTextLabel.textColor = AFTint();
         return c;
@@ -174,7 +176,7 @@ NSString *TFSearchCategory(void) {
         NSString *key = self.fields[p.row];
         NSArray *values = [self choices:key];
         if (values) {
-            AFSheet(self,[t cellForRowAtIndexPath:p],[self label:key],[@[@"Any"] arrayByAddingObjectsFromArray:values],^(NSInteger i) {
+            AFSheet(self,[t cellForRowAtIndexPath:p],[self label:key],[@[([key isEqual:@"scope"] ? @"All" : @"Any")] arrayByAddingObjectsFromArray:values],^(NSInteger i) {
                 [self setValueForFilter:key value:i ? values[i-1] : nil];
             });
         } else if ([key isEqual:@"dual"] || [key isEqual:@"compatible"]) {

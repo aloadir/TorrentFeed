@@ -345,8 +345,27 @@ static NSArray *TFPatterns(NSDictionary *options) {
     return compiled;
 }
 
+static NSTextCheckingResult *GroupMatch(NSString *title, NSString *pattern);
+
+// Only explicit markers qualify. A partial range does not establish a full season.
+static NSString *TFReleaseScope(NSString *raw) {
+    NSString *t = [[raw stringByReplacingOccurrencesOfString:@"." withString:@" "] stringByReplacingOccurrencesOfString:@"_" withString:@" "];
+    NSTextCheckingResult *season = GroupMatch(t,@"\\b(?:s|seasons?|temporadas?|saisons?)\\s*\\d{1,2}(?!\\d)(?=\\b|e)");
+    NSTextCheckingResult *episode = GroupMatch(t,@"(?:\\b(?:s\\d{1,2}\\s*)?(?:e|ep|episode|epis[óo]dio)\\s*[- ]?\\s*\\d{1,4}|\\b\\d{1,2}x\\d{1,3}|\\s-\\s+\\d{1,3})(?:v\\d+)?(?=\\b|e\\d)");
+    if (episode) {
+        NSString *tail = [t substringFromIndex:NSMaxRange(episode.range)];
+        if (GroupMatch(tail,@"^\\s*(?:e\\d+|(?:[-+~,&]|to)\\s*(?:s\\d{1,2})?(?:e|ep|episode)?\\s*\\d{1,3}\\b|(?:s\\d{1,2})?e(?:p|pisode)?\\s*\\d+)"))
+            return season && GroupMatch(t,@"\\b(?:complete|completa|integrale)\\b") ? @"Seasons" : nil;
+        return @"Episodes";
+    }
+    if (GroupMatch(t,@"\\b(?:episodes|eps)\\s*\\d+")) return nil;
+    return season || GroupMatch(t,@"\\b(?:complete season|season pack|temporada completa)\\b") ? @"Seasons" : nil;
+}
+
 static BOOL TFMatchesAdvanced(AFItem *item, NSDictionary *options, NSArray *patterns) {
     if (!options.count) return YES;
+    NSString *scope = [options objectForKey:@"scope"];
+    if (scope && ![TFReleaseScope(item.title ?: @"") isEqual:scope]) return NO;
     if ([options objectForKey:@"seeders"] && item.seeders < [[options objectForKey:@"seeders"] integerValue]) return NO;
     NSNumber *lo = [options objectForKey:@"min"], *hi = [options objectForKey:@"max"];
     if (lo || hi) {
@@ -366,7 +385,7 @@ static BOOL TFMatchesAdvanced(AFItem *item, NSDictionary *options, NSArray *patt
         return [ids containsObject:@"tosho"] || [ids containsObject:@"neko"] || Match(category,@"^anime") ||
             Match(title,@"\\banime\\b");
     if ([kind isEqual:@"Series"])
-        return [ids containsObject:@"eztv"] || Match(category,@"^(?:tv|series)\\b|^(?:205|208)$") ||
+        return scope || [ids containsObject:@"eztv"] || Match(category,@"^(?:tv|series)\\b|^(?:205|208)$") ||
             Match(title,@"(?<![a-z0-9])(?:s[0-9]{1,2}(?:e[0-9]+)?|[0-9]{1,2}x[0-9]{1,3}|season[ ._-]*[0-9]+|temporada[ ._-]*[0-9]+)(?![0-9])");
     return [ids containsObject:@"yts"] || Match(category,@"^movies?\\b|^(?:201|202|207)$") ||
         Match(title,@"\\b(?:movie|film|filme)\\b");
@@ -439,8 +458,28 @@ NSString *TFAdvancedReport(void) {
             filter.count != (NSInteger)filter.advanced.count)
             [failed addObject:[filter.advanced.allKeys componentsJoinedByString:@"+"]];
     }
+    NSArray *examples = @[
+        @[@"Show S01E03",@"Episodes"], @[@"Show Episode3",@"Episodes"], @[@"Show Episode 03",@"Episodes"],
+        @[@"Show 1x03 1080p",@"Episodes"], @[@"Show - 03 [720p]",@"Episodes"],
+        @[@"Show Season 2 Episode 1",@"Episodes"], @[@"Show.S01.E03",@"Episodes"],
+        @[@"The Pitt - Season 1 - Mp4 x264 AC3 1080p",@"Seasons"],
+        @[@"The Expanse - S01 (2015-2016) SD",@"Seasons"], @[@"Show - Saison 3 - 1080p",@"Seasons"],
+        @[@"Show Temporada 2 Completa",@"Seasons"], @[@"Show S01 Complete",@"Seasons"],
+        @[@"Show S01E01-E05",@""], @[@"Show S01E01E02",@""], @[@"Movie 2024 1920x1080",@""],
+        @[@"Show S01E01-E10 Complete",@"Seasons"], @[@"Show S01 1080p",@"Seasons"]
+    ];
+    for (NSArray *example in examples) {
+        AFItem *item = [AFItem new]; item.title = example.firstObject;
+        for (NSString *choice in @[@"Episodes",@"Seasons"]) {
+            filter.advanced = @{@"scope":choice};
+            if (AFFilterItems(@[item],filter,[NSDate date]).count != (NSUInteger)[choice isEqual:example.lastObject]) {
+                [failed addObject:item.title]; break;
+            }
+        }
+    }
+    NSUInteger total = cases.count + examples.count;
     return [NSString stringWithFormat:@"Advanced filters %@ | %@/%@ local checks%@\n",
-        failed.count ? @"FAIL" : @"PASS", @(cases.count-failed.count), @(cases.count),
+        failed.count ? @"FAIL" : @"PASS", @(total-failed.count), @(total),
         failed.count ? [@" | Check " stringByAppendingString:[failed componentsJoinedByString:@", "]] : @""];
 }
 

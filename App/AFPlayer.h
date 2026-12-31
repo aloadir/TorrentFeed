@@ -14,3 +14,5 @@ NSString *AFText(std::string const &s);
 - (void)tick;                                           // every second
 - (BOOL)position:(double *)p length:(double *)l;        // NO while they can't be trusted
 @end
+
+void TFLogMemory(NSString *event);

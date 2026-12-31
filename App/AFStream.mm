@@ -285,8 +285,10 @@ static NSString *Videos(void) {
 
 - (void)memoryIsLow {
     if (!_core) return;
-    AFLogAdd(@"iOS says that memory is low");
+    TFLogMemory(@"iOS says that memory is low");
+    [self savePosition];
     _core->freeMemory();
+    TFLogMemory(@"after cache release");
 }
 - (void)appDidLeave {
     if (!_core) return;
