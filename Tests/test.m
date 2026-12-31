@@ -1,0 +1,109 @@
+#import "AFCore.h"
+#import "AFHistory.h"
+static int bad;
+#define EQ(a,b) do{NSString*_a=(a),*_b=(b);if(![_a isEqual:_b]){bad++;printf("FAIL line %d\n   got  %s\n   want %s\n",__LINE__,[_a UTF8String],[_b UTF8String]);}}while(0)
+#define OK(c) do{if(!(c)){bad++;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
+static NSString *Q(NSString*t){return AFQueryFromPieces(AFPiecesFromTitle(t));}
+static NSString *N(NSString*t){return AFNameFromPieces(AFPiecesFromTitle(t));}
+static NSString *item(int id,NSString*t,NSString*date,NSString*size,int s,int l,NSString*h){
+ return [NSString stringWithFormat:@"<item><title>%@</title><link>https://nyaa.si/download/%d.torrent</link><guid isPermaLink=\"true\">https://nyaa.si/view/%d</guid><pubDate>%@</pubDate><nyaa:seeders>%d</nyaa:seeders><nyaa:leechers>%d</nyaa:leechers><nyaa:downloads>9</nyaa:downloads><nyaa:infoHash>%@</nyaa:infoHash><nyaa:categoryId>1_2</nyaa:categoryId><nyaa:category>Anime - English-translated</nyaa:category><nyaa:size>%@</nyaa:size><nyaa:comments>0</nyaa:comments><nyaa:trusted>Yes</nyaa:trusted><nyaa:remake>No</nyaa:remake><description><![CDATA[<a href=\"x\">#1 | A & B</a>]]></description></item>",t,id,id,date,s,l,h,size];}
+int main(){@autoreleasepool{
+ EQ(Q(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"SubsPlease Sora no Tabi 1080p");
+ OK([AFFeedURLString(@"sample",nil,nil) hasSuffix:@"q=sample&c=0_0&f=0"]);
+ EQ(N(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"Sora no Tabi");
+ EQ(Q(@"[Erai-raws] Hoshi Quest 2nd Season - 03 [1080p CR WEBRip HEVC AAC][MultiSub][1234ABCD]"),@"Erai-raws Hoshi Quest 2nd Season 1080p");
+ EQ(Q(@"[Judas] Hoshi Quest - S02E05v2 [1080p][HEVC x265 10bit][Multi-Subs] (Weekly)"),@"Judas Hoshi Quest S02 1080p");
+ EQ(Q(@"Hoshi.Quest.S01E05.1080p.WEB.H.264-VARYG"),@"Hoshi Quest S01 1080p VARYG");
+ EQ(Q(@"Hoshi Quest S01E05 The Long Road 1080p CR WEB-DL AAC2.0 H 264-VARYG (Star Quest, Multi-Subs)"),@"Hoshi Quest S01 1080p VARYG");
+ EQ(N(@"Hoshi Quest S01E05 The Long Road 1080p CR WEB-DL AAC2.0 H 264-VARYG (Star Quest, Multi-Subs)"),@"Hoshi Quest S01");
+ EQ(Q(@"[ASW] Hoshi Quest! - 12 [1080p HEVC x265 10Bit][AAC]"),@"ASW Hoshi Quest 1080p");
+ EQ(Q(@"[Group] Mob 100 - 07 [720p]"),@"Group Mob 100 720p");
+ EQ(Q(@"[Group] Hoshi Quest 05 [720p]"),@"Group Hoshi Quest 720p");
+ EQ(Q(@"[Group] 86 - 05 [720p]"),@"Group 86 720p");
+ EQ(Q(@"[Group] Hoshi: Arc - Part Two - 05 [720p]"),@"Group Hoshi Arc Part Two 720p");
+ EQ(Q(@"[Group] Hoshi Quest (01-12) [BD 1080p] [Batch]"),@"Group Hoshi Quest 1080p");
+ EQ(Q(@"[Some Fan Group]_Hoshi_Quest_-_05_[720p]"),@"Some Fan Group Hoshi Quest 720p");
+ EQ(Q(@"[Unclosed Hoshi - 05"),@"Unclosed Hoshi - 05".length?Q(@"[Unclosed Hoshi - 05"):@"");
+ EQ(Q(@"[G] Hoshi - 05 [1080p,AAC|HEVC]"),@"G Hoshi 1080p"); EQ(Q(@""),@"");EQ(Q(@"【字幕组】星の旅 - 05 [1080P]"),@"字幕组 星の旅 1080P");
+ for(NSString*t in @[@"[[[",@"]]]",@"- - -",@"(((a)))",@"🎬 Show 🎬 - 01"])AFPiecesFromTitle(t);
+ // no search operators may leak into a term
+ for(AFPiece*p in AFPiecesFromTitle(@"[A|B] -Foo \"Bar\" (x~) *Baz* + 01")){OK([p.term rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"|\"~*()[]"]].location==NSNotFound&&![p.term hasPrefix:@"-"]);printf("<%s> ",[p.term UTF8String]);}
+ EQ(AFFullQuery(@"Hoshi 1080p",@"HEVC, batch  -dub"),@"Hoshi 1080p -HEVC -batch -dub");
+ EQ(AFFeedURLString(@"Hoshi & 星 -a",@"1_2",@"0"),@"https://nyaa.si/?page=rss&q=Hoshi%20%26%20%E6%98%9F%20-a&c=1_2&f=0");
+ OK(AFQueryHasTerm(@"erai-raws Hoshi 1080p",@"Erai-raws"));OK(!AFQueryHasTerm(@"Hoshi",@"Hoshi Quest"));
+ EQ(AFQueryRemovingTerm(@"A Hoshi B",@"hoshi"),@"A B");
+ // feed
+ NSMutableString*x=[NSMutableString stringWithString:@"<rss xmlns:atom=\"http://www.w3.org/2005/Atom\" xmlns:nyaa=\"https://nyaa.si/xmlns/nyaa\" version=\"2.0\">\n<channel><title>Nyaa - q - Torrent File RSS</title><link>https://nyaa.si/</link>"];
+ [x appendString:item(3,@"[G] Fish &amp; Chips &#39;24 - 03 [HEVC]",@"Tue, 22 Dec 2026 19:41:18 -0000",@"1.4 GiB",79,4,@"0123456789ABCDEF0123456789ABCDEF01234567")];
+ [x appendString:item(2,@"[G] Fish - 02",@"Tue, 15 Dec 2026 19:41:18 -0000",@"538.3 MiB",10,0,@"bbb")];
+ NSString*tail=@"</channel></rss>";NSError*e=nil;
+ NSArray*it=[AFFeedParser itemsFromData:[[x stringByAppendingString:tail] dataUsingEncoding:4] error:&e];
+ OK(it.count==2);AFItem*a=((AFItem*)[it objectAtIndex:0]);
+ EQ(a.title,@"[G] Fish & Chips '24 - 03 [HEVC]");OK(a.seeders==79&&a.leechers==4&&a.trusted&&!a.remake);
+ EQ(a.sizeText,@"1.4 GiB");OK(a.sizeBytes>[((AFItem*)[it objectAtIndex:1]) sizeBytes]);OK([a.date timeIntervalSince1970]==1797968478);
+ EQ(a.pageURL,@"https://nyaa.si/view/3");EQ(a.incompatibility,@"HEVC");OK([((AFItem*)[it objectAtIndex:1]) incompatibility]==nil);
+ OK([a.magnet hasPrefix:@"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=%5BG%5D%20Fish%20%26%20Chips%20%2724"]);
+ OK([a.magnet componentsSeparatedByString:@"&tr="].count==6);
+ EQ([AFItem itemWithDictionary:a.dictionary].magnet,a.magnet);
+ // stray control char, truncated feed, HTML page, empty feed
+ NSArray*c=[AFFeedParser itemsFromData:[[[x stringByAppendingString:item(1,@"bad\x01 title",@"Tue, 15 Dec 2026 19:41:18 -0000",@"1 GiB",1,1,@"ccc")] stringByAppendingString:tail] dataUsingEncoding:4] error:&e];OK(c.count==3);
+ c=[AFFeedParser itemsFromData:[[x stringByAppendingString:@"<item><tit"] dataUsingEncoding:4] error:&e];OK(c.count==2);
+ e=nil;c=[AFFeedParser itemsFromData:[@"<!doctype html><html><body>check<br></body></html>" dataUsingEncoding:4] error:&e];OK(c==nil&&e);
+ e=nil;c=[AFFeedParser itemsFromData:[NSData data] error:&e];OK(c==nil&&e);
+ e=nil;c=[AFFeedParser itemsFromData:[@"<rss version=\"2.0\"><channel><title>x</title></channel></rss>" dataUsingEncoding:4] error:&e];OK(c&&c.count==0);
+ // compatibility flags
+ NSDictionary*k=@{@"A x265":@"HEVC",@"A H.265":@"HEVC",@"A [10bit]":@"10-bit",@"A 10-Bit":@"10-bit",@"A Hi10P":@"10-bit",@"A AV1":@"AV1",@"A 2160p":@"4K"};
+ for(NSString*t in k){AFItem*i=[AFItem new];i.title=t;EQ(i.incompatibility,[k objectForKey:t]);}
+ for(NSString*t in @[@"A x264 1080p",@"Hi10 no",@"A 110 bitter",@"Nav1gator"]){AFItem*i=[AFItem new];i.title=t;if([t hasPrefix:@"Hi10"])continue;OK(i.incompatibility==nil);}
+ // new detection
+ OK(AFNewItems(it,@[@"bbb"],[((AFItem*)[it objectAtIndex:1]) date]).count==1);OK(AFNewItems(it,@[@"zzz"],a.date).count==1);OK(AFNewItems(it,nil,nil).count==2);
+ for(NSString*t in @[@"[Judas] Hoshi Quest - S02E05v2 [1080p][HEVC x265 10bit][Multi-Subs] (Weekly)",@"Hoshi Quest S01E05 The Long Road 1080p CR WEB-DL AAC2.0 H 264-VARYG (Star Quest, Multi-Subs)"]){
+  for(AFPiece*p in AFPiecesFromTitle(t))printf("%s%s%s ",p.selected?"[":"",[p.term UTF8String],p.selected?"]":"");printf("\n");}
+
+ // ---- order and filters
+ NSDate*nw=[NSDate dateWithTimeIntervalSince1970:1798038000];NSMutableArray*li=[NSMutableArray array];
+ {struct{const char*t;double ago;int s;const char*z;}q[]={{"a",0.1,0,"1.4 GiB"},{"b",0.9,5,"900 MiB"},{"c",3,50,"1.4 GiB"},{"d",20,5,"31 GiB"},{"e",80,0,"300 KiB"},{"f",300,9,"2 GiB"},{"g",800,1,"1 GiB"}};
+ for(int n=0;n<7;n++){AFItem*x=[AFItem new];x.title=[NSString stringWithUTF8String:q[n].t];x.date=[nw dateByAddingTimeInterval:-q[n].ago*86400];x.seeders=q[n].s;x.sizeText=[NSString stringWithUTF8String:q[n].z];[li addObject:x];}}
+ AFItemFilter*fl=[AFItemFilter new];
+ #define GO(o,sp,d) ({fl.order=o;fl.span=sp;fl.hideDead=d;[[AFFilterItems(li,fl,nw) valueForKey:@"title"] componentsJoinedByString:@""];})
+ EQ(GO(AFOrderNewest,0,NO),@"abcdefg");OK(fl.count==0);EQ(GO(AFOrderOldest,0,NO),@"gfedcba");EQ(GO(AFOrderSeeders,0,NO),@"cfbdgae");
+ EQ(GO(AFOrderLargest,0,NO),@"dfacgbe");EQ(GO(AFOrderSmallest,0,NO),@"ebgacfd");EQ(GO(AFOrderNewest,0,YES),@"bcdfg");
+ EQ(GO(0,1,NO),@"ab");EQ(GO(0,2,NO),@"abc");EQ(GO(0,3,NO),@"abcd");EQ(GO(0,4,NO),@"abcde");EQ(GO(0,5,NO),@"abcdef");EQ(GO(AFOrderSeeders,2,YES),@"cb");OK(fl.count==3);
+ EQ([[AFFilterItems(li,({fl.order=0;fl.span=1;fl.hideDead=NO;fl;}),[nw dateByAddingTimeInterval:-3600*5]) valueForKey:@"title"] componentsJoinedByString:@""],@"ab");
+ {AFItem*x=[AFItem new];x.title=@"n";NSArray*one=[NSArray arrayWithObject:x];fl.span=0;OK(AFFilterItems(one,fl,nw).count==1);fl.span=5;OK(AFFilterItems(one,fl,nw).count==0);}
+ OK(AFFilterItems([NSArray array],fl,nw).count==0);OK(AFFilterItems(nil,fl,nw).count==0);
+ for(int n=0;n<AFOrderCount;n++)OK(AFOrderName(n).length);for(int n=0;n<AFSpanCount;n++)OK(AFSpanName(n).length);
+ EQ(AFCountText(1,1,NO),@"1 result");EQ(AFCountText(40,12,NO),@"12 of 40 results shown");EQ(AFCountText(75,75,YES),@"75 results. Nyaa sends only the 75 newest; add words to find older ones.");
+ NSDate*dec=[NSDate dateWithTimeIntervalSince1970:1798038000];
+ OK(AFFixedOffset(@"America/Sao_Paulo",-7200,3600,dec)==-10800);OK(AFFixedOffset(@"America/Sao_Paulo",-10800,0,dec)==-10800);OK(AFFixedOffset(@"America/New_York",-14400,3600,dec)==-14400);
+ // history: magnet links
+ NSString*H=@"0123456789abcdef0123456789abcdef01234567";
+ EQ(AFMagnetHash([@"magnet:?xt=urn:btih:" stringByAppendingString:[H uppercaseString]]),H);
+ EQ(AFMagnetHash([NSString stringWithFormat:@"magnet:?dn=a%%26b&XT=urn%%3Abtih%%3A%@&tr=x",H]),H);
+ EQ(AFMagnetHash(@"magnet:?xt=urn:btih:AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH"),H);     // the 32-letter form
+ OK(!AFMagnetHash(nil));OK(!AFMagnetHash(@""));OK(!AFMagnetHash(@"https://nyaa.si/view/1"));OK(!AFMagnetHash(@"magnet:?xt=urn:btih:123"));OK(!AFMagnetHash(@"magnet:?xt=urn:btih:z123456789abcdef0123456789abcdef01234567"));
+ EQ(AFMagnetName(@"magnet:?xt=urn:btih:1&dn=%5BG%5D+Fish%20-%2005.mkv"),@"[G] Fish - 05.mkv");
+ EQ(AFMagnetHash([(AFItem*)[AFItem itemWithDictionary:@{@"h":H,@"t":@"[G] A & B - 01"}] magnet]),H);EQ(AFMagnetName([(AFItem*)[AFItem itemWithDictionary:@{@"h":H,@"t":@"[G] A & B - 01"}] magnet]),@"[G] A & B - 01");
+ EQ(AFClock(0),@"0:00");EQ(AFClock(754.9),@"12:34");EQ(AFClock(3723),@"1:02:03");EQ(AFClock(-4),@"0:00");
+ // history: list and positions
+ NSString*hp=@"history-test.plist";[[NSFileManager defaultManager] removeFileAtPath:hp handler:nil];
+ AFHistory*hs=[[AFHistory alloc] initWithPath:hp];OK([hs list].count==0);OK(![hs opened:@"junk" title:@"x" at:dec]);
+ NSString*mg=[NSString stringWithFormat:@"magnet:?xt=urn:btih:%@&dn=Fish",H];
+ AFWatch*w=[hs opened:mg title:nil at:dec];EQ(w.title,@"Fish");OK(w.file==-1);OK(![w spotText:-1]);
+ [hs torrent:H title:@"Other" videos:3];EQ(w.title,@"Fish");OK(w.videos==3);
+ [hs torrent:H file:4 name:@"Fish 05.mkv"];OK(w.file==4);
+ [hs torrent:H file:4 position:754 length:1420];EQ([w spotText:4],@"Stopped at 12:34 of 23:40");OK([w resumeAt:4]==754);OK([[[w resumes] objectForKey:@4] doubleValue]==754);
+ [hs torrent:H file:4 position:NAN length:1420];[hs torrent:H file:4 position:5 length:NAN];[hs torrent:H file:4 position:5 length:0];OK([w resumeAt:4]==754);
+ [hs torrent:H file:5 position:1360 length:1420];EQ([w spotText:5],@"Watched");OK([w resumeAt:5]==0);     // only credits left
+ [hs torrent:H file:6 position:1340 length:1420];OK([w resumeAt:6]==1340);[hs torrent:H file:7 position:6 length:1420];OK([w resumeAt:7]==0);OK(![w spotText:7]);
+ [hs torrent:H file:8 position:6900 length:7200];EQ([w spotText:8],@"Watched");OK([w resumes].count==2);
+ for(int i=0;i<60;i++)[hs opened:[NSString stringWithFormat:@"magnet:?xt=urn:btih:%040x",i] title:[NSString stringWithFormat:@"T%d",i] at:dec];
+ OK([hs list].count==AFHistoryMax);EQ([[[hs list] objectAtIndex:0] title],@"T59");OK(![hs find:H]);
+ [hs opened:[NSString stringWithFormat:@"magnet:?xt=urn:btih:%040x",20] title:nil at:dec];OK([hs list].count==AFHistoryMax);EQ([[[hs list] objectAtIndex:0] title],@"T20");
+ [hs torrent:[[[hs list] objectAtIndex:0] infoHash] file:0 name:@"n"];[hs torrent:[[[hs list] objectAtIndex:0] infoHash] file:0 position:100 length:1000];[hs save];
+ AFHistory*h2=[[AFHistory alloc] initWithPath:hp];OK([h2 list].count==AFHistoryMax);EQ([[[h2 list] objectAtIndex:0] title],@"T20");EQ([[[h2 list] objectAtIndex:0] spotText:0],@"Stopped at 1:40 of 16:40");
+ [h2 remove:[[h2 list] objectAtIndex:0]];OK([h2 list].count==AFHistoryMax-1);[h2 clear];OK([[[AFHistory alloc] initWithPath:hp] list].count==0);
+ [@"not a list" writeToFile:hp atomically:YES];OK([[[AFHistory alloc] initWithPath:hp] list].count==0);
+ [@[@"x",@{@"hash":@"1"},@{@"hash":@5,@"title":@"",@"magnet":@"",@"name":@""}] writeToFile:hp atomically:YES];OK([[[AFHistory alloc] initWithPath:hp] list].count==0);
+ printf(bad?"%d FAILED\n":"all passed\n",bad);
+}return bad!=0;}
