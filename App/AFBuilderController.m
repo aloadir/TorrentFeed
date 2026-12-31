@@ -6,7 +6,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 @interface AFBuilderController () <UITextFieldDelegate>
 @end
 @implementation AFBuilderController {
-    AFSeries *_editing; NSString *_title, *_category, *_filter, *_generated;
+    NSArray *_sourceIDs; AFSeries *_editing; NSString *_title, *_category, *_filter, *_generated;
     AFPiecesView *_piecesView; UITableViewCell *_piecesCell, *_queryCell, *_excludeCell, *_nameCell, *_hideCell;
     UITextField *_query, *_exclude, *_name; UISwitch *_hide; BOOL _nameTouched;
     NSArray *_preview; NSString *_previewKey, *_previewStatus; TFSearchCoordinator *_task; NSInteger _run;
@@ -28,13 +28,13 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         _name.text = AFNameFromPieces(p);
     } else { _query.text = q; _name.text = q; }
 }
-- (instancetype)initWithTitle:(NSString *)title query:(NSString *)q category:(NSString *)c filter:(NSString *)f {
-    if ((self = [super initWithStyle:UITableViewStyleGrouped])) { self.title = @"Follow a search"; [self setup:title query:q category:c filter:f]; }
+- (instancetype)initWithTitle:(NSString *)title query:(NSString *)q category:(NSString *)c filter:(NSString *)f sourceIDs:(NSArray *)ids {
+    if ((self = [super initWithStyle:UITableViewStyleGrouped])) { _sourceIDs = [ids copy]; self.title = @"Follow a search"; [self setup:title query:q category:c filter:f]; }
     return self;
 }
 - (instancetype)initWithSeries:(AFSeries *)s {
     if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
-        self.title = @"Edit search"; _editing = s; _nameTouched = YES;
+        self.title = @"Edit search"; _editing = s; _sourceIDs = s.sourceIDs; _nameTouched = YES;
         [self setup:s.sourceTitle query:s.query category:s.category filter:s.filter];
         _name.text = s.name; _exclude.text = s.exclude; _hide.on = s.hideIncompatible;
     }
@@ -126,10 +126,10 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     NSInteger run = ++_run;
     _preview = nil; _previewKey = nil;
     if (!AFWords(_query.text ?: @"").count) { _previewStatus = @"Choose at least one piece, or type something to search for."; [self showPreview]; return; }
-    _previewStatus = @"Checking Nyaa…"; [self showPreview];
-    _task = [[TFProviderManager shared] fetchQuery:[self full] category:_category filter:_filter completion:^(NSArray *items, NSError *error) {
+    _previewStatus = @"Checking sources…"; [self showPreview];
+    _task = [[TFProviderManager shared] fetchQuery:[self full] sourceIDs:_sourceIDs category:_category filter:_filter completion:^(NSArray *items, NSError *error) {
         if (run != self->_run) return;
-        self->_preview = items; self->_previewKey = items ? key : nil;
+        self->_preview = items ? AFFilterItems(items, [AFItemFilter new], [NSDate date]) : nil; self->_previewKey = items ? key : nil;
         self->_previewStatus = error ? AFExplain(error) : nil;
         [self showPreview];
     }];
@@ -152,14 +152,14 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     if (!AFWords(_query.text ?: @"").count) { AFAlert(self, @"Nothing to search for", @"Choose at least one piece of the title, or type a search."); return; }
     NSString *key = [self key];
     for (AFSeries *o in [AFStore shared].series) {
-        if (o != _editing && [[NSString stringWithFormat:@"%@|%@|%@", [o fullQuery], o.category, o.filter] caseInsensitiveCompare:key] == NSOrderedSame) {
+        if (o != _editing && [o.sourceIDs isEqual:_sourceIDs] && [[NSString stringWithFormat:@"%@|%@|%@", [o fullQuery], o.category, o.filter] caseInsensitiveCompare:key] == NSOrderedSame) {
             AFAlert(self, @"Already in your list", [NSString stringWithFormat:@"“%@” uses this same search.", o.name]); return;
         }
     }
     AFSeries *s = _editing ?: [AFSeries new];
     BOOL same = _editing && [[NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter] isEqualToString:key];
     s.query = [AFWords(_query.text) componentsJoinedByString:@" "]; s.exclude = _exclude.text ?: @"";
-    s.category = _category; s.filter = _filter; s.hideIncompatible = _hide.on; s.sourceTitle = _title;
+    s.sourceIDs = _sourceIDs; s.category = _category; s.filter = _filter; s.hideIncompatible = _hide.on; s.sourceTitle = _title;
     NSString *n = [AFWords(_name.text ?: @"") componentsJoinedByString:@" "];
     s.name = n.length ? n : s.query;
     NSArray *items = [key isEqualToString:_previewKey] ? _preview : nil;
@@ -184,7 +184,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 - (NSInteger)indexOf:(Sec)s { return _piecesView ? s : s - 1; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return _piecesView ? 4 : 3; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
-    switch ([self sec:s]) { case SecPieces: return 1; case SecSearch: return 2; case SecOptions: return 4; default: return MIN((NSInteger)[self rows].count, 15); }
+    switch ([self sec:s]) { case SecPieces: return 1; case SecSearch: return 2; case SecOptions: return [_sourceIDs containsObject:@"nyaa"] ? 4 : 2; default: return MIN((NSInteger)[self rows].count, 15); }
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     switch ([self sec:s]) {
@@ -194,7 +194,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         default: {
             NSInteger n = [self rows].count, all = _preview.count;
             if (!_preview) return @"Preview";
-            NSString *c = all >= 75 ? @"75 or more" : [NSString stringWithFormat:@"%ld", (long)all];
+            NSString *c = [NSString stringWithFormat:@"%ld", (long)all];
             return n == all ? [NSString stringWithFormat:@"Preview: %@ found", c] : [NSString stringWithFormat:@"Preview: %@ found, %ld hidden", c, (long)(all - n)];
         }
     }
@@ -202,7 +202,11 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     switch ([self sec:s]) {
         case SecPieces: return @"Leave out the episode number, or the search will only find that one episode.";
-        case SecSearch: return @"Nyaa matches the start of each word, so S02 also finds S02E05.";
+        case SecSearch: {
+            NSMutableArray *names = [NSMutableArray array];
+            for (NSString *key in _sourceIDs) [names addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
+            return [@"Sources: " stringByAppendingString:[names componentsJoinedByString:@", "]];
+        }
         case SecOptions: return @"The iPad 2 has no hardware support for HEVC, 10-bit, AV1 or 4K video. Hiding goes by the title, so it misses files that don't say.";
         default: return _previewStatus ?: ((_preview && !_preview.count) ? @"Nothing found. Turn off a piece or try another category." : nil);
     }
@@ -219,10 +223,10 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         case SecSearch: return p.row ? _excludeCell : _queryCell;
         case SecOptions: {
             if (p.row == 0) return _nameCell;
-            if (p.row == 3) return _hideCell;
+            if (p.row == 3 || ![_sourceIDs containsObject:@"nyaa"]) return _hideCell;
             UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
             AFStyleCell(c);
-            c.textLabel.text = p.row == 1 ? @"Category" : @"Uploads";
+            c.textLabel.text = p.row == 1 ? @"Nyaa category" : @"Nyaa uploads";
             c.detailTextLabel.text = p.row == 1 ? AFCategoryName(_category) : AFFilterName(_filter);
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             return c;
@@ -237,7 +241,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
-    if ([self sec:p.section] != SecOptions || (p.row != 1 && p.row != 2)) return;
+    if (![_sourceIDs containsObject:@"nyaa"] || [self sec:p.section] != SecOptions || (p.row != 1 && p.row != 2)) return;
     [self.view endEditing:YES];
     BOOL cat = p.row == 1;
     NSArray *codes = cat ? AFCategoryCodes() : AFFilterCodes();

@@ -299,7 +299,6 @@ NSArray *AFFilterItems(NSArray *items, AFItemFilter *f, NSDate *now) {
         if (from > 0 && (!i.date || [i.date timeIntervalSince1970] < from)) continue;
         [out addObject:i];
     }
-    if (f.order == AFOrderNewest) return out;           // the feed's own order
     AFOrderContext c = { f.order };
     return [out sortedArrayUsingFunction:ItemOrder context:&c];
 }

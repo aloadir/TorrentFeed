@@ -4,10 +4,10 @@
 NSString *const AFStoreChanged = @"AFStoreChanged";
 
 @implementation AFSeries
-+ (NSArray *)keys { return @[ @"ident", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
++ (NSArray *)keys { return @[ @"ident", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
                               @"latestTitle", @"hideIncompatible", @"seen", @"baseline", @"lastChecked", @"latestDate", @"newCount" ]; }
 - (instancetype)init {
-    if ((self = [super init])) { _ident = [NSUUID UUID].UUIDString; _category = @"0_0"; _filter = @"0"; _query = @""; _exclude = @""; _seen = @[]; }
+    if ((self = [super init])) { _sourceIDs = @[@"nyaa"]; _ident = [NSUUID UUID].UUIDString; _category = @"0_0"; _filter = @"0"; _query = @""; _exclude = @""; _seen = @[]; }
     return self;
 }
 - (NSDictionary *)dictionary {
@@ -133,10 +133,12 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
         return;
     }
     NSString *asked = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
-    [[TFProviderManager shared] fetchQuery:[s fullQuery] category:s.category filter:s.filter completion:^(NSArray *items, NSError *error) {
+    NSDictionary *options = @{@"nyaa": @{@"category":s.category, @"filter":s.filter}};
+    [[TFProviderManager shared] search:[s fullQuery] sourceIDs:s.sourceIDs options:options completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
         NSString *now = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
         if ([self->_series indexOfObjectIdenticalTo:s] != NSNotFound && [asked isEqualToString:now]) {   // not deleted or edited meanwhile
             if (items) {
+                items = TFRefreshedItems(items, [self itemsFor:s], responses);
                 BOOL first = !s.baseline;          // saved while offline: today's list is the starting point
                 if (first) { [self setSeen:items for:s]; if (!s.baseline) s.baseline = [NSDate date]; }
                 [self applyItems:items to:s];

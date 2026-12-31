@@ -5,7 +5,7 @@
 @end
 @implementation AFSearchController {
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
-    BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
+    NSString *_failed; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
 }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = TFSearchCategory(); } return self; }
 - (void)viewDidLoad {
@@ -78,7 +78,7 @@
 }
 - (void)status:(NSString *)s { _status.text = s; _status.hidden = !s; }
 - (void)followSearch {
-    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:nil query:_searched category:_category filter:@"0"] animated:YES];
+    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:nil query:_searched category:_category filter:@"0" sourceIDs:_ids] animated:YES];
 }
 - (void)searchBarSearchButtonClicked:(UISearchBar *)b {
     [b resignFirstResponder];
@@ -95,15 +95,26 @@
     _task = [[TFProviderManager shared] search:q sourceIDs:_ids options:options
                                   completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
         if (run != self->_run) return;
+        NSMutableArray *failed = [NSMutableArray array];
+        for (id<TFProvider> provider in [TFProviderManager shared].providers) {
+            TFResponse *result = responses[provider.identifier];
+            if (result.error) [failed addObject:provider.name];
+        }
+        self->_failed = failed.count ? [@"Unavailable: " stringByAppendingString:[failed componentsJoinedByString:@", "]] : nil;
         self->_all = items;
-        [self status:error ? AFExplain(error) : items.count ? nil : @"Nothing found. Try fewer words, another spelling or another category."];
+        NSString *message = error ? AFExplain(error) : @"Nothing found. Try fewer words, another spelling or another category.";
+        if (self->_failed) message = [NSString stringWithFormat:@"%@\n%@", self->_failed, message];
+        [self status:items.count ? nil : message];
         [self apply];
     }];
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _items.count; }
 - (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return _all.count ? 34 : 0; }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
-    return _all.count ? AFCountHeader(AFCountText(_all.count, _items.count, _all.count >= 75), t.bounds.size.width) : nil;
+    if (!_all.count) return nil;
+    NSString *count = AFCountText(_all.count, _items.count, _ids.count == 1 && [_ids containsObject:@"nyaa"] && _all.count >= 75);
+    if (_failed) count = [NSString stringWithFormat:@"%@ · %@", count, _failed];
+    return AFCountHeader(count, t.bounds.size.width);
 }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p { return [AFItemCell heightFor:_items[p.row] width:t.bounds.size.width]; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
@@ -114,7 +125,7 @@
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     AFItem *i = _items[p.row];
-    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:_category filter:@"0"] animated:YES];
+    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:_category filter:@"0" sourceIDs:_ids] animated:YES];
 }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
     [super viewWillTransitionToSize:s withTransitionCoordinator:c];

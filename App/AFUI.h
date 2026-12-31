@@ -60,7 +60,7 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 - (instancetype)initWithSeries:(AFSeries *)s;
 @end
 @interface AFBuilderController : AFTableController
-- (instancetype)initWithTitle:(NSString *)title query:(NSString *)query category:(NSString *)c filter:(NSString *)f;
+- (instancetype)initWithTitle:(NSString *)title query:(NSString *)query category:(NSString *)c filter:(NSString *)f sourceIDs:(NSArray *)ids;
 - (instancetype)initWithSeries:(AFSeries *)s;
 @end
 @interface AFStreamController : UIViewController

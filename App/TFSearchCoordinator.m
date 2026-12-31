@@ -3,6 +3,17 @@
 @implementation TFResponse
 @end
 
+// Successful empty responses clear old results. A disabled or failed source
+// cannot tell us whether its old releases are still available.
+NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *responses) {
+    NSMutableArray *merged = [NSMutableArray arrayWithArray:fresh];
+    for (AFItem *old in cached) {
+        TFResponse *r = [responses objectForKey:old.sourceID];
+        if (!r.items) [merged addObject:old];
+    }
+    return AFFilterItems(merged, [AFItemFilter new], [NSDate date]);
+}
+
 @implementation TFSearchCoordinator
 - (instancetype)initWithProviders:(NSArray *)providers {
     if ((self = [super init])) {

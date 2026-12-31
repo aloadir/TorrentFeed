@@ -1,10 +1,21 @@
 # TorrentFeed
 
-TorrentFeed 1.0.2 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.0.3 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 3
+## Stage 4
 
-Install 1.0.2 over 1.0.1 to retain your saved searches, settings and history. Existing cached results are read as Nyaa entries. The search screen, previews, refreshes and connection test use the same provider manager.
+Install 1.0.3 over 1.0.2 to keep your settings, saved searches and history. Existing follows stay on Nyaa. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+
+| Source | Search behavior |
+|---|---|
+| YTS | Searches up to 25 movies by title or IMDb ID and lists each available encoding. |
+| EZTV | Looks up one show via [TVmaze](https://www.tvmaze.com/) and requests its first 100 releases. Add a premiere year to distinguish remakes or enter a show ID such as tt6048596 directly. |
+| Knaben | Searches the TV and movie categories of the v2 API for up to 50 results. |
+| Nyaa | Keeps the existing RSS search and category filters. |
+
+Each selected source receives the search terms needed for its lookup. EZTV title searches also send the title to TVmaze. IMDb IDs skip TVmaze. Settings → Connection tests each provider separately. Individual HTTP requests time out after 25 seconds. If one provider fails, Search names it and keeps results from the others. A refresh retains the cached entries for sources that failed or were disabled.
+
+This version waits for providers to finish. The same release may appear from multiple sources. Catalogue searches use a single page, so older episodes can be missing. Availability and playback depend on the network, peers and codecs.
 
 ### Choosing sources
 
@@ -18,15 +29,15 @@ In Search → Filter, scroll to Nyaa category to choose Everything, Live action 
 
 Implement TFProvider and register the instance in TFProviderManager. Give it a stable identifier. Each search returns a cancellation handle and calls its completion asynchronously on the main thread. Return an empty array for a successful search with no matches or a nil array with an error for a failure. Store each original magnet in AFItem when available.
 
-TFSearchCoordinator runs up to three requests per search. It preserves source order, reports individual errors and ignores late completions after cancellation. Nyaa is the only registered source in this build.
+TFSearchCoordinator runs up to three requests per search. It preserves source order, reports individual errors and ignores late completions after cancellation.
 
 ## Features
 
 - **Following** stores searches, checks for new releases and shows a badge.
-- **Search** uses Nyaa RSS. The initial category is Everything. Choose Live action to narrow results to live-action videos. Each result shows its source.
+- **Search** uses YTS, EZTV, Knaben and Nyaa. Nyaa categories apply only to Nyaa. Each result shows its source.
 - **Stream** accepts magnet links, plays compatible MP4 and MKV files and offers file selection, subtitles and audio tracks.
 - **History** keeps the most recent 50 torrents and remembers the playback position for each video.
-- **Settings** includes three themes, automatic refresh, stream logs and Nyaa diagnostics.
+- **Settings** includes three themes, automatic refresh, stream logs and individual provider diagnostics.
 
 Nyaa returns at most 75 recent matches. Some results may contain no video. Prefer H.264 up to 1080p on iPad 2. HEVC, AV1, 10-bit and 4K video are unsupported. Temporary videos are cleared on launch, on opening a different torrent or via Stop & delete. The engine does not support HTTPS trackers.
 
@@ -37,8 +48,8 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.2 in Settings.
-3. Run the Nyaa test and copy the report. Check that changing themes keeps Settings selected.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.3 in Settings.
+3. Run each source test and copy the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
 

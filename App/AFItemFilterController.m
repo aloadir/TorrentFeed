@@ -79,7 +79,7 @@ NSString *TFSearchCategory(void) {
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? AFOrderCount : s == 1 ? 1 : s == 2 ? AFSpanCount : AFCategoryCodes().count; }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Order", @"Seeders", @"Uploaded", @"Nyaa category" ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    return s == 2 ? @"These options work on the results Nyaa sends, which are the 75 newest at most." : nil;
+    return s == 2 ? @"These options apply to the results returned by the selected sources." : nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"f"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"f"];

@@ -1,3 +1,4 @@
+#import "TFJSONProvider.h"
 #import "TFNyaaProvider.h"
 
 @implementation TFProviderManager
@@ -9,7 +10,7 @@
 }
 - (instancetype)init {
     if ((self = [super init])) {
-        _providers = @[ [TFNyaaProvider new] ];
+        _providers = [@[ [TFNyaaProvider new] ] arrayByAddingObjectsFromArray:[TFJSONProvider providers]];
         _sources = [[TFSourcePreferences alloc] initWithIDs:[_providers valueForKey:@"identifier"] defaults:[NSUserDefaults standardUserDefaults]];
     }
     return self;
@@ -29,10 +30,10 @@
     [search start:query options:options completion:done];
     return search;
 }
-- (TFSearchCoordinator *)fetchQuery:(NSString *)q category:(NSString *)category filter:(NSString *)filter
+- (TFSearchCoordinator *)fetchQuery:(NSString *)q sourceIDs:(NSArray *)ids category:(NSString *)category filter:(NSString *)filter
                          completion:(void (^)(NSArray *, NSError *))done {
     NSDictionary *options = @{@"nyaa": @{@"category":category ?: @"0_0", @"filter":filter ?: @"0"}};
-    return [self search:q sourceIDs:nil options:options completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
+    return [self search:q sourceIDs:ids options:options completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
         done(items, error);
     }];
 }

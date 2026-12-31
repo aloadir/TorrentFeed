@@ -101,3 +101,42 @@ static void testSourcePreferences(void) {
     [defaults removeObjectForKey:@"disabledSourceIDs"];
     [defaults removeObjectForKey:@"searchSourceIDs"];
 }
+
+#import "TFJSON.h"
+#import "AFHistory.h"
+static NSData *JSON(id x) { return [NSJSONSerialization dataWithJSONObject:x options:0 error:NULL]; }
+static void testAdapters(void) {
+    NSString *hash = @"0123456789abcdef0123456789abcdef01234567";
+    NSString *magnet = [@"magnet:?xt=urn:btih:" stringByAppendingString:hash];
+    NSDictionary *version = @{@"hash":hash.uppercaseString, @"quality":@"1080p", @"video_codec":@"x265", @"bit_depth":@"10", @"size_bytes":@"4294967296", @"seeds":@42};
+    NSDictionary *movie = @{@"title_long":@"Example (2021)", @"torrents":@[version, @{@"hash":[NSNull null]}]};
+    NSData *data = JSON(@{@"status":@"ok", @"data":@{@"movies":@[movie]}});
+    AFItem *y = [TFReadReleases(@"yts",data,@"Example 2021 1080p") firstObject];
+    EQ(y.infoHash, hash); EQ(AFMagnetHash(y.magnet),hash); EQ(y.incompatibility,@"HEVC");
+    OK(y.sizeBytes == 4294967296.0 && y.seeders == 42);
+    OK(!TFReadReleases(@"yts",data,@"Example 720p").count);
+    OK([TFSearchURL(@"yts",@"Example 2021 1080p",nil) rangeOfString:@"query_term=Example&"].location!=NSNotFound);
+    NSArray *shows = @[@{@"show":@{@"name":@"Example", @"premiered":@"1999-01-01", @"externals":@{@"imdb":@"tt1234567"}}},
+                       @{@"show":@{@"name":@"Example", @"premiered":@"2021-01-01", @"externals":@{@"imdb":@"tt0001234"}}}];
+    EQ(TFShowID(JSON(shows),@"Example 2021 S01E02"),@"tt0001234");
+    EQ(TFShowID(JSON(shows),@"Unrelated"),@"");
+    OK([TFSearchURL(@"eztv",@"tt0001234",nil) rangeOfString:@"imdb_id=0001234"].location!=NSNotFound);
+    NSDictionary *episode = @{@"title":@"Example S01E02 1080p", @"magnet_url":magnet, @"date_released_unix":@1718441309, @"seeds":@"11"};
+    data=JSON(@{@"torrents":@[episode]});
+    AFItem *e = [TFReadReleases(@"eztv",data,@"Example S01") firstObject];
+    EQ(e.originalMagnet,magnet); OK(e.seeders==11 && e.date.timeIntervalSince1970==1718441309);
+    OK(!TFReadReleases(@"eztv",data,@"Example S01E03").count);
+    OK(TFReadReleases(@"eztv", JSON(@{@"torrents_count":@0}),@"Example")!=nil);
+    OK(!TFReadReleases(@"knaben", data, @"Example"));
+    OK(!TFReadReleases(@"yts", [@"<html>" dataUsingEncoding:4],@"Example"));
+    NSDictionary *hit = @{@"title":@"Example 720p", @"magnetUrl":magnet, @"date":@"2010-11-01T06:29:46+00:00", @"bytes":@1048576, @"seeders":@4};
+    data=JSON(@{@"hits":@[hit]});
+    AFItem *k = [TFReadReleases(@"knaben",data,@"Example") firstObject];
+    EQ(k.infoHash,hash); OK(k.date && k.seeders==4 && k.sizeBytes==1048576);
+    OK(!TFReadReleases(@"knaben",data,@"Example -720p").count);
+    TFResponse *empty = [TFResponse new], *failed = [TFResponse new];
+    empty.items = @[];
+    NSArray *updated = TFRefreshedItems(@[e],@[y,k],@{@"yts":empty,@"knaben":failed});
+    OK(updated.count==2 && [updated firstObject]==e && [updated lastObject]==k);
+    OK(TFRefreshedItems(@[],@[y],@{}).count==1);
+}

@@ -25,3 +25,6 @@ open(f'{out}/providers.h','w').write(open('providers.h').read())
 for suffix in ('.h', '.m'):
     filename = 'TFSourcePreferences' + suffix
     open(f'{out}/{filename}', 'w').write(open('../App/' + filename).read())
+for suffix in ('.h', '.m'):
+    filename = 'TFJSON' + suffix
+    open(f'{out}/{filename}', 'w').write(open('../App/' + filename).read())

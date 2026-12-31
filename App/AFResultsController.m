@@ -61,11 +61,11 @@
     AFItemFilter *f = [AFItemFilterController filterNamed:@"series"];
     _sort.selectedSegmentIndex = f.order;
     _filterButton.title = AFFilterTitle([f count]);
-    _total = vis.count; _full = all.count >= 75;
+    _total = vis.count; _full = _s.sourceIDs.count == 1 && [_s.sourceIDs containsObject:@"nyaa"] && all.count >= 75;
     vis = AFFilterItems(vis, f, [NSDate date]);
     _shown = vis;
     _status.hidden = vis.count > 0;
-    _status.text = ![TFProviderManager shared].sources.enabledIDs.count ? @"Enable a source in Settings to refresh." : _busy ? @"Checking Nyaa…" : _total ? @"Your filters hide every result. Change them in Filter." : _s.lastError ? _s.lastError : _hidden ? @"Every result is in a format you chose to hide."
+    _status.text = ![TFProviderManager shared].sources.enabledIDs.count ? @"Enable a source in Settings to refresh." : _busy ? @"Checking sources…" : _total ? @"Your filters hide every result. Change them in Filter." : _s.lastError ? _s.lastError : _hidden ? @"Every result is in a format you chose to hide."
         : @"No results yet. Pull down to check again, or tap Edit search.";
     [self.tableView reloadData];
     [self footer];
@@ -97,14 +97,21 @@
     AFItem *i = _shown[p.row];
     NSURL *magnet = [NSURL URLWithString:[i magnet] ?: @""];
     BOOL app = magnet && [[UIApplication sharedApplication] canOpenURL:magnet];
-    NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Play", @"Copy magnet link", @"Copy .torrent address", @"Open its Nyaa page in Safari", @"Follow another search from this title", nil];
+    NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Play", @"Copy magnet link", nil];
+    if (i.torrentURL.length) [n addObject:@"Copy .torrent address"];
+    if (i.pageURL.length) [n addObject:@"Open source page in Safari"];
+    [n addObject:@"Follow another search from this title"];
     if (app) [n addObject:@"Open magnet in another app"];
     AFSheet(self, [t cellForRowAtIndexPath:p], i.title, n, ^(NSInteger k) {
+        NSString *action = n[k];
         if (k == 0) AFPlay(i);
         else if (k == 1) AFCopyMagnet(i);
-        else if (k == 2) { [UIPasteboard generalPasteboard].string = i.torrentURL ?: @""; AFToast(@"Address copied"); }
-        else if (k == 3) { NSURL *u = [NSURL URLWithString:i.pageURL ?: @""]; if (u) [[UIApplication sharedApplication] openURL:u]; }
-        else if (k == 4) [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:self->_s.category filter:self->_s.filter] animated:YES];
+        else if ([action isEqual:@"Copy .torrent address"]) { [UIPasteboard generalPasteboard].string = i.torrentURL; AFToast(@"Address copied"); }
+        else if ([action isEqual:@"Open source page in Safari"]) {
+            NSURL *u = [NSURL URLWithString:i.pageURL];
+            if ([u.scheme.lowercaseString isEqual:@"https"]) [[UIApplication sharedApplication] openURL:u];
+        }
+        else if ([action isEqual:@"Follow another search from this title"]) [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:self->_s.category filter:self->_s.filter sourceIDs:self->_s.sourceIDs] animated:YES];
         else [[UIApplication sharedApplication] openURL:magnet];
     });
 }

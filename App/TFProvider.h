@@ -12,7 +12,7 @@
 @property (nonatomic, strong) NSError *error;
 @property (nonatomic) NSInteger status;
 @property (nonatomic) NSUInteger bytes;
-@property (nonatomic, copy) NSString *mimeType;
+@property (nonatomic, copy) NSString *mimeType, *host;
 @end
 
 typedef void (^TFProviderCompletion)(TFResponse *response);
@@ -23,6 +23,8 @@ typedef void (^TFProviderCompletion)(TFResponse *response);
 // Return a cancellation handle and deliver one asynchronous response on main.
 - (id<TFCancellable>)search:(NSString *)query options:(NSDictionary *)options completion:(TFProviderCompletion)done;
 @end
+
+NSArray *TFRefreshedItems(NSArray *fresh, NSArray *cached, NSDictionary *responses);
 
 // Responses are indexed by stable provider ID, including individual failures.
 typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary *responses);
@@ -46,6 +48,6 @@ typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary 
 // nil IDs means all providers. An empty or unknown selection never widens a search.
 - (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options
                      completion:(TFSearchCompletion)done;
-- (TFSearchCoordinator *)fetchQuery:(NSString *)q category:(NSString *)category filter:(NSString *)filter
+- (TFSearchCoordinator *)fetchQuery:(NSString *)q sourceIDs:(NSArray *)ids category:(NSString *)category filter:(NSString *)filter
                          completion:(void (^)(NSArray *, NSError *))done;
 @end

@@ -2,6 +2,7 @@
 extern NSString *const AFStoreChanged;
 
 @interface AFSeries : NSObject
+@property (nonatomic, copy) NSArray *sourceIDs;
 @property (nonatomic, copy) NSString *ident, *name, *query, *exclude, *category, *filter, *sourceTitle, *lastError, *latestTitle;
 @property (nonatomic) BOOL hideIncompatible;
 @property (nonatomic, strong) NSArray *seen;

@@ -49,8 +49,10 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCo
         TFResponse *result = responses[provider.identifier];
         NSMutableArray *l = [NSMutableArray array];
         [l addObject:provider.name];
+        [l addObject:result.host ?: provider.host];
+        if ([provider.identifier isEqual:@"eztv"]) [l addObject:[@"TVmaze certificate: " stringByAppendingString:[c certificateNoteFor:@"api.tvmaze.com"]]];
         [l addObject:items ? @"Connection and search succeeded." : [@"It failed: " stringByAppendingString:AFExplain(e)]];
-        [l addObject:[@"Certificate: " stringByAppendingString:[c certificateNoteFor:provider.host]]];
+        [l addObject:[@"Certificate: " stringByAppendingString:[c certificateNoteFor:result.host ?: provider.host]]];
         [l addObject:result.status ? [NSString stringWithFormat:@"Answer: HTTP %ld, %@, %lu bytes", (long)result.status, result.mimeType ?: @"no type", (unsigned long)result.bytes] : @"Answer: none"];
         if (items) [l addObject:[NSString stringWithFormat:@"Entries read: %lu, newest %@", (unsigned long)items.count, AFDateText([items.firstObject date])]];
         [self finish:l start:start error:e];
@@ -67,7 +69,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCo
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
               @"What the Stream tab did, in this session and the one before. It helps to find out why a video stopped or didn't open.",
-              @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad.",
+              @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
               @"If something doesn't load, run the test and copy the report.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
