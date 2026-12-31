@@ -4,6 +4,28 @@
 #import "AFLog.h"
 #import "AFPanels.h"
 #import <AVFoundation/AVFoundation.h>
+#include "../Engine/IndexCache.hpp"
+
+NSInteger TFCacheLimit(void) {
+    NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:@"cacheLimitMB"];
+    return value >= 25 && value <= 2000 ? value : 250;
+}
+BOOL TFCacheEnabled(NSString *key) {
+    NSUserDefaults *u = [NSUserDefaults standardUserDefaults];
+    return ![u objectForKey:key] || [u boolForKey:key];
+}
+void TFConfigureCache(void) {
+    NSString *root = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory,NSUserDomainMask,YES).firstObject stringByAppendingPathComponent:@"TorrentFeed/Indexes"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:NULL];
+    ts::indexCache().configure(root.fileSystemRepresentation,TFCacheLimit()*1000000LL,
+        TFCacheEnabled(@"cacheMetadata"),TFCacheEnabled(@"cacheIndexes"));
+}
+long long TFCacheUsage(void) { return ts::indexCache().usage(); }
+void TFClearCache(void) { ts::indexCache().clear(); }
+NSString *TFCacheReport(void) {
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+    return AFText(ts::cacheChecks(dir.fileSystemRepresentation));
+}
 
 NSString *const AFStreamChanged = @"AFStreamChanged";
 
@@ -28,6 +50,7 @@ static NSString *Videos(void) {
 }
 - (instancetype)init {
     if ((self = [super init])) {
+        TFConfigureCache();
         _player = [AFPlayer new];
         // Videos left behind when iOS closed the app. Each engine has its own folder, so this can't touch a new one.
         NSFileManager *f = [NSFileManager defaultManager];

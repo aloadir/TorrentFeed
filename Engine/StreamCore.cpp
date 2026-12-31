@@ -1,3 +1,4 @@
+#include "IndexCache.hpp"
 #include "StreamCore.hpp"
 #include "MkvPlayer.hpp"
 #include "Subtitles.hpp"
@@ -137,16 +138,24 @@ bool namesVideo(std::string const& path, std::string const& stem) {
 // The read alert owns a shared array. Retain its owner across alert batches
 // and HTTP writes, without allocating a second piece-sized buffer.
 struct PieceBuffer {
-    boost::shared_array<char> bytes;
-    int length;
-    explicit PieceBuffer(lt::read_piece_alert const& alert) : bytes(alert.buffer), length(alert.size) {}
-    char const* data() const { return bytes.get(); }
-    int size() const { return length; }
+	boost::shared_array<char> bytes;
+	int length;
+	explicit PieceBuffer(lt::read_piece_alert const& alert) : bytes(alert.buffer), length(alert.size) {}
+	char const* data() const { return bytes.get(); }
+	int size() const { return length; }
 };
 using Piece = std::shared_ptr<PieceBuffer const>;
 
 // Everything that belongs to one magnet link.
 struct Job {
+	unsigned cacheEpoch = indexCache().epoch();
+	bool restored = false;
+	int indexFD = -1;
+	int64_t indexStart = 0, indexEnd = 0;
+	~Job() { if (indexFD >= 0) ::close(indexFD); }
+	std::string key(char type, int64_t pos, int64_t size) const {
+		return fmt("%c%s-%d-%lld-%lld-%lld", type, hash.c_str(), file, (long long)fileSize, (long long)pos, (long long)size);
+	}
 	int id = 0;
 	lt::torrent_handle handle;
 	std::shared_ptr<lt::torrent_info const> info;
@@ -399,12 +408,15 @@ struct StreamCore::Impl {
 			j->videoCount = count;
 			if (count > 1) j->state = State::ChooseFile;
 		}
+		if (!j->restored && info->metadata_size() > 0 && info->metadata_size() <= 8*MB &&
+			indexCache().save("t"+j->hash,j->cacheEpoch,info->metadata().get(),size_t(info->metadata_size())))
+			log("cache: saved torrent metadata");
 		log(fmt("metadata ok: \"%s\", %d files, %d playable videos, pieces of %d KB", info->name().c_str(),
 			info->num_files(), count, info->piece_length() / 1024));
 		if (info->piece_length() > kPieceCacheBytes)
-            log("large pieces: one shared piece in the playback cache");
+			log("large pieces: one shared piece in the playback cache");
         if (count == 0) {
-            bool other = false;
+			bool other = false;
 			for (int i = 0; i < info->num_files(); ++i)
 				other = other || isOtherVideo(info->files().file_name(lt::file_index_t(i)).to_string());
 			j->fail(other ? "The videos in this torrent are in a format that this app cannot play. It plays MP4 and MKV."
@@ -621,7 +633,7 @@ struct StreamCore::Impl {
 
 	bool readRange(Job& j, int64_t pos, int64_t len, std::string& out) {
 		out.clear();
-		if (pos < 0 || len < 0 || pos + len > j.fileSize) return false;
+		if (pos < 0 || len < 0 || pos > j.fileSize || len > j.fileSize-pos) return false;
 		out.reserve(size_t(len));
 		while (len > 0) {
 			int p = j.pieceAt(pos);
@@ -747,7 +759,11 @@ struct StreamCore::Impl {
 		bool found = false;
 		for (int i = 0; i < 64 && pos + 8 <= j.fileSize; ++i) {
 			int64_t n = std::min<int64_t>(16, j.fileSize - pos);
-			if (!readRange(j, pos, n, head)) return;
+			std::string headerKey = j.key('h',pos,n);
+			if (!indexCache().load(headerKey,j.cacheEpoch,head,size_t(n))) {
+				if (!readRange(j,pos,n,head)) return;
+				indexCache().save(headerKey,j.cacheEpoch,head.data(),head.size());
+			}
 			int64_t size = be32(head.data());
 			std::string type = head.substr(4, 4);
 			if (size == 1 && n == 16) size = int64_t(be64(head.data() + 8));
@@ -756,12 +772,24 @@ struct StreamCore::Impl {
 				j.fail("This file is named MP4 but it is not a real MP4 video.");
 				return;
 			}
-			if (size < 8 || pos + size > j.fileSize) break;
+			if (size < 8 || size > j.fileSize - pos) break;
 			if (type == "mdat" && mdat == 0) mdat = pos;
 			if (type == "moov") {
 				if (size > 48 * MB) break;
 				log(fmt("MP4 index at byte %lld (%lld KB)", (long long)pos, (long long)(size / 1024)));
-				if (!readRange(j, pos, size, moov)) return;
+				// AVPlayer often rounds a tail request down to an earlier byte.
+				// Include up to 64 KiB already in the same torrent piece.
+				int64_t pad = std::min<int64_t>(65536,std::min(pos,(j.fileOffset+pos)%j.pieceLength));
+				j.indexStart = pos-pad; j.indexEnd = pos+size;
+				std::string key = j.key('p',j.indexStart,size+pad);
+				if (indexCache().load(key,j.cacheEpoch,moov,size_t(size+pad),&j.indexFD)) {
+					log("cache: MP4 index hit");
+				} else {
+					if (!readRange(j,j.indexStart,size+pad,moov)) return;
+					if (indexCache().save(key,j.cacheEpoch,moov.data(),moov.size(),&j.indexFD))
+						log("cache: saved MP4 index");
+				}
+				if (pad) moov.erase(0,size_t(pad));
 				found = true;
 				if (mdat == 0) mdat = pos + size;
 				break;
@@ -816,12 +844,22 @@ struct StreamCore::Impl {
 		Job& j;
 		std::function<bool()> gone;
 		int planned = -1;
+		int hits = 0, saved = 0;
 		TorrentSource(Impl& impl, Job& job, std::function<bool()> g) : d(impl), j(job), gone(std::move(g)) {}
 		int64_t size() const override { return j.fileSize; }
 		bool read(int64_t pos, int64_t len, std::string& out) override {
-			if (pos < 0 || len < 0 || pos + len > j.fileSize) return false;
+			if (pos < 0 || len < 0 || pos > j.fileSize || len > j.fileSize-pos) return false;
+			// Only Matroska header/seek-table reads during open. Segment reads
+			// have a cancellation callback and must always go to the torrent.
+			if (!gone) {
+				std::string key = j.key('m',pos,len);
+				if (indexCache().load(key,j.cacheEpoch,out,size_t(len))) { ++hits; return true; }
+				if (!d.readTorrent(j,j.fileOffset+pos,len,out,gone)) return false;
+				if (indexCache().save(key,j.cacheEpoch,out.data(),out.size())) ++saved;
+				return true;
+			}
 			int p = j.pieceAt(pos);
-			if (gone && p != planned) { d.readAhead(j, pos, kReadAheadBytes); planned = p; }
+			if (p != planned) { d.readAhead(j, pos, kReadAheadBytes); planned = p; }
 			return d.readTorrent(j, j.fileOffset + pos, len, out, gone);
 		}
 	};
@@ -830,6 +868,7 @@ struct StreamCore::Impl {
 		auto m = std::make_shared<MkvPlayer>();
 		TorrentSource src(*this, j, nullptr);
 		std::string error = m->open(src);
+		log(fmt("cache: MKV index ranges, %d hits, %d saved",src.hits,src.saved));
 		if (j.cancelled || quit || error == "stopped") return;
 		int n = 0;
 		for (MkvTrack const& t : m->mkv.tracks)
@@ -1074,8 +1113,9 @@ struct StreamCore::Impl {
 		log(fmt("player asks for bytes %lld-%lld", (long long)first, (long long)last));
 		if (!sendAll(&j, c, h.data(), h.size()) || head) return;
 
-		// A jump to a part we do not have: forget the old read-ahead plan.
-		{
+		// Avoid cancelling the download plan when a tail probe is on disk.
+		auto indexed = [&](int64_t at) { return j.indexFD >= 0 && at >= j.indexStart && at < j.indexEnd; };
+		if (!indexed(first)) {
 			bool jump;
 			{
 				std::lock_guard<std::mutex> l(j.mutex);
@@ -1088,16 +1128,27 @@ struct StreamCore::Impl {
 		int planned = -1;
 		auto gone = [c] { return clientGone(c); };
 		while (pos <= last) {
-			int p = j.pieceAt(pos);
-			if (p != planned) {
-				readAhead(j, pos, std::min(kReadAheadBytes, last - pos + 1));
-				planned = p;
+			std::string local;
+			Piece data;
+			int64_t in = 0, n = 0;
+			char const* bytes = nullptr;
+			if (indexed(pos)) {
+				n = std::min<int64_t>(256*1024,std::min(last-pos+1,j.indexEnd-pos));
+				if (IndexCache::range(j.indexFD,pos-j.indexStart,size_t(n),local)) bytes = local.data();
 			}
-			Piece data = getPiece(j, p, gone);
-			if (!data) return;
-			int64_t in = j.fileOffset + pos - int64_t(p) * j.pieceLength;
-			int64_t n = std::min(last - pos + 1, int64_t(data->size()) - in);
-			if (n <= 0) return;
+			if (!bytes) {
+				int p = j.pieceAt(pos);
+				if (p != planned) {
+					readAhead(j,pos,std::min(kReadAheadBytes,last-pos+1));
+					planned = p;
+				}
+				data = getPiece(j,p,gone);
+				if (!data) return;
+				in = j.fileOffset + pos - int64_t(p)*j.pieceLength;
+				n = std::min(last-pos+1,int64_t(data->size())-in);
+				if (n <= 0) return;
+				bytes = data->data();
+			}
 			// Limit temporary copies for patched MP4 data, including large pieces.
 			int64_t remaining = n;
 			while (remaining > 0) {
@@ -1107,14 +1158,14 @@ struct StreamCore::Impl {
 					std::lock_guard<std::mutex> l(j.mutex);
 					for (auto const& x : j.patches) {
 						if (x.first + int64_t(x.second.size()) <= pos || x.first >= pos + n) continue;
-						if (changed.empty()) changed.assign(data->data() + in, size_t(n));
+						if (changed.empty()) changed.assign(bytes + in, size_t(n));
 						for (size_t k = 0; k < x.second.size(); ++k) {
 							int64_t at = x.first + int64_t(k) - pos;
 							if (at >= 0 && at < n) changed[size_t(at)] = x.second[k];
 						}
 					}
 				}
-				if (!sendAll(&j, c, changed.empty() ? data->data() + in : changed.data(), size_t(n))) return;
+				if (!sendAll(&j, c, changed.empty() ? bytes + in : changed.data(), size_t(n))) return;
 				pos += n; in += n; remaining -= n;
 			}
 		}
@@ -1281,6 +1332,16 @@ std::string StreamCore::start(std::string const& magnet, std::map<int, double> c
 	j->resume = resume;
 	j->title = j->torrentName = p.name;
 	for (char c : p.info_hash.to_string()) j->hash += fmt("%02x", unsigned((unsigned char)c));
+	std::string raw;
+	if (indexCache().load("t"+j->hash,j->cacheEpoch,raw)) {
+		raw.insert(0,"d4:info"); raw.push_back('e');
+		lt::error_code parseError;
+		auto info = std::make_shared<lt::torrent_info>(raw.data(),int(raw.size()),parseError);
+		if (!parseError && info->is_valid() && info->info_hash() == p.info_hash) {
+			p.ti = info; j->restored = true;
+			d->log("cache: torrent metadata hit");
+		} else d->log("cache: metadata rejected, using magnet");
+	}
 	j->handle = d->ses->add_torrent(p, ec);
 	if (ec) return "Could not start the torrent: " + ec.message();
 	{
