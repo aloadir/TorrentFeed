@@ -228,3 +228,17 @@ NSString *TFMergeReport(NSArray *items) {
         !items.count ? @"SKIP" : (valid && !expected.count ? @"PASS" : @"FAIL"), @(items.count), @(merged.count),
         @(items.count - merged.count), @(shared), pass ? @"PASS" : @"FAIL"];
 }
+
+NSString *TFEXTAccessStatus(NSInteger status, BOOL challenge, NSString *html) {
+    if (challenge) return @"Cloudflare browser challenge (cf-mitigated)";
+    if (!status) return @"no HTTP response";
+    if (html.length && ([html rangeOfString:@"Just a moment..."].location != NSNotFound ||
+        [html rangeOfString:@"/cdn-cgi/challenge-platform"].location != NSNotFound))
+        return @"possible browser challenge (HTML)";
+    if (status == 403) return @"access denied";
+    if (status == 429) return @"rate limited";
+    if (status != 200) return @"unavailable";
+    if (!html.length) return @"no readable page";
+    return [html rangeOfString:@"magnet:?xt=urn:btih:" options:NSCaseInsensitiveSearch].location != NSNotFound ?
+        @"magnet link detected, results unverified" : @"page received without direct magnets";
+}

@@ -303,3 +303,13 @@ static void testStageSeven(void) {
     EQ(TFSearchURL(@"neko",@"A & B",nil),@"https://nekobt.to/api/torznab/api?t=search&q=A%20%26%20B&limit=50");
     if (r && n) OK(TFMergeItems((@[r,n])).count==1);
 }
+
+static void testEXTAccess(void) {
+    EQ(TFEXTAccessStatus(403, YES, nil), @"Cloudflare browser challenge (cf-mitigated)");
+    EQ(TFEXTAccessStatus(403, NO, @"Forbidden"), @"access denied");
+    EQ(TFEXTAccessStatus(403, NO, @"<title>Just a moment...</title>"), @"possible browser challenge (HTML)");
+    EQ(TFEXTAccessStatus(0, NO, nil), @"no HTTP response");
+    EQ(TFEXTAccessStatus(429, NO, nil), @"rate limited");
+    EQ(TFEXTAccessStatus(200, NO, @"<html/>"), @"page received without direct magnets");
+    EQ(TFEXTAccessStatus(200, NO, @"magnet:?xt=urn:btih:example"), @"magnet link detected, results unverified");
+}
