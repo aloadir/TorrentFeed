@@ -140,3 +140,35 @@ static void testAdapters(void) {
     OK(updated.count==2 && [updated firstObject]==e && [updated lastObject]==k);
     OK(TFRefreshedItems(@[],@[y],@{}).count==1);
 }
+
+static void testDiagnostics(void) {
+    TFResponse *r = [TFResponse new];
+    r.status = 200;
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"FAIL");
+    r.items = @[];
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"EMPTY");
+    AFItem *a = [AFItem new];
+    a.infoHash = @"0123456789012345678901234567890123456789";
+    a.sourceID = @"x";
+    a.title = @"Private title";
+    r.items = @[a];
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"FAIL");
+    a.date = [NSDate date];
+    NSString *details = nil;
+    EQ([r diagnosticOutcomeFor:@"x" details:&details], @"PASS");
+    OK([details rangeOfString:a.title].location == NSNotFound);
+    OK([details rangeOfString:a.infoHash].location == NSNotFound);
+    EQ([r diagnosticOutcomeFor:@"y" details:NULL], @"FAIL");
+    r.status = 403;
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"FAIL");
+    r.status = 200;
+    AFItem *b = [AFItem itemWithDictionary:[a dictionary]];
+    b.originalMagnet = @"magnet:?xt=urn:btih:1123456789012345678901234567890123456789";
+    r.items = @[a,b];
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"PARTIAL");
+    r.items = @[b];
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"FAIL");
+    r.error = [NSError errorWithDomain:NSURLErrorDomain code:-1001 userInfo:nil];
+    r.items = @[];
+    EQ([r diagnosticOutcomeFor:@"x" details:NULL], @"FAIL");
+}

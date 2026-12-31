@@ -1,10 +1,10 @@
 # TorrentFeed
 
-TorrentFeed 1.0.3 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.0.4 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 4
 
-Install 1.0.3 over 1.0.2 to keep your settings, saved searches and history. Existing follows stay on Nyaa. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.0.4 over 1.0.3 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 | Source | Search behavior |
 |---|---|
@@ -14,6 +14,13 @@ Install 1.0.3 over 1.0.2 to keep your settings, saved searches and history. Exis
 | Nyaa | Keeps the existing RSS search and category filters. |
 
 Each selected source receives the search terms needed for its lookup. EZTV title searches also send the title to TVmaze. IMDb IDs skip TVmaze. Settings → Connection tests each provider separately. Individual HTTP requests time out after 25 seconds. If one provider fails, Search names it and keeps results from the others. A refresh retains the cached entries for sources that failed or were disabled.
+
+### Automatic source tests
+
+Open Settings → Source diagnostics → Run all. Keep the screen open during testing. Each enabled provider runs its built-in search in sequence, independent of the Search tab selection. Disabled providers are skipped. Cancel keeps partial results. Export opens the iPad share sheet. Copy puts the report on the clipboard. Each run replaces Documents/TorrentFeed-diagnostics.txt.
+
+PASS means every parsed result has a title, source ID, date and a magnet matching its hash. PARTIAL means only some qualify. EMPTY means the request succeeded without results. FAIL means a request or parser failed or no returned records qualified. SKIP indicates a disabled provider. The report includes test terms, timings, HTTP and TLS details, errors and counts. It excludes saved searches, playback history and result links. This checks metadata only.
+
 
 This version waits for providers to finish. The same release may appear from multiple sources. Catalogue searches use a single page, so older episodes can be missing. Availability and playback depend on the network, peers and codecs.
 
@@ -37,7 +44,7 @@ TFSearchCoordinator runs up to three requests per search. It preserves source or
 - **Search** uses YTS, EZTV, Knaben and Nyaa. Nyaa categories apply only to Nyaa. Each result shows its source.
 - **Stream** accepts magnet links, plays compatible MP4 and MKV files and offers file selection, subtitles and audio tracks.
 - **History** keeps the most recent 50 torrents and remembers the playback position for each video.
-- **Settings** includes three themes, automatic refresh, stream logs and individual provider diagnostics.
+- **Settings** includes three themes, automatic refresh, stream logs, automatic tests and individual provider diagnostics.
 
 Nyaa returns at most 75 recent matches. Some results may contain no video. Prefer H.264 up to 1080p on iPad 2. HEVC, AV1, 10-bit and 4K video are unsupported. Temporary videos are cleared on launch, on opening a different torrent or via Stop & delete. The engine does not support HTTPS trackers.
 
@@ -48,8 +55,8 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.3 in Settings.
-3. Run each source test and copy the report. Check that changing themes keeps Settings selected.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.4 in Settings.
+3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
 

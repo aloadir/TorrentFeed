@@ -8,6 +8,7 @@
 
 // A successful empty search has an empty array. A failure has nil items.
 @interface TFResponse : NSObject
+- (NSString *)diagnosticOutcomeFor:(NSString *)source details:(NSString **)details;
 @property (nonatomic, copy) NSArray *items;
 @property (nonatomic, strong) NSError *error;
 @property (nonatomic) NSInteger status;

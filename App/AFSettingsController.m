@@ -1,7 +1,7 @@
 #import "AFUI.h"
 #import "TFProvider.h"
 
-enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCount };
+enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection, SecAbout, SecCount };
 
 @implementation AFSettingsController { UISwitch *_auto; NSString *_report; BOOL _busy; }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = @"Settings"; return self; }
@@ -64,12 +64,13 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCo
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
     return s == SecTheme ? 3 : 1;
 }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Sources", @"Connection", @"About" ][s]; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Sources", @"Automatic tests", @"Connection", @"About" ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
               @"What the Stream tab did, in this session and the one before. It helps to find out why a video stopped or didn't open.",
               @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
+              @"Check every enabled source and save one text report. No video downloads or playback.",
               @"If something doesn't load, run the test and copy the report.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
@@ -87,6 +88,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCo
     }
     else if (p.section == SecCheck) { c.textLabel.text = @"Check when the app opens"; c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.section == SecStream) { c.textLabel.text = @"Log"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+    else if (p.section == SecDiagnostics) { c.textLabel.text = @"Source diagnostics"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.section == SecSources) {
         TFProviderManager *manager = [TFProviderManager shared];
@@ -126,6 +128,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCo
         return;
     }
     if (p.section == SecStream) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
+    if (p.section == SecDiagnostics) { [self.navigationController pushViewController:[TFDiagnosticsController new] animated:YES]; return; }
     if (p.section != SecConnection) return;
     if (p.row < self.sourceCount) [self testSource:[TFProviderManager shared].providers[p.row]];
     else if (p.row == self.sourceCount + 1) { [UIPasteboard generalPasteboard].string = _report; AFToast(@"Report copied"); }

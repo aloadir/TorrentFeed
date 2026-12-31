@@ -1,6 +1,25 @@
 #import "TFProvider.h"
+#import "AFHistory.h"
 
 @implementation TFResponse
+- (NSString *)diagnosticOutcomeFor:(NSString *)source details:(NSString **)details {
+    NSUInteger valid = 0, dated = 0, magnets = 0, labeled = 0;
+    for (AFItem *item in self.items) {
+        NSString *hash = item.infoHash;
+        BOOL link = [item.magnet.lowercaseString hasPrefix:@"magnet:?"] && [AFMagnetHash(item.magnet) isEqual:hash.lowercaseString];
+        BOOL label = item.title.length && [source isEqual:item.sourceID];
+        if (label) labeled++;
+        if (link) magnets++;
+        if (item.date) dated++;
+        if (label && link && item.date) valid++;
+    }
+    if (details) *details = [NSString stringWithFormat:@"Results %@ | title + source %@ | dates %@ | matching magnets %@ | complete %@",
+        @(self.items.count), @(labeled), @(dated), @(magnets), @(valid)];
+    if (self.error || !self.items || self.status != 200) return @"FAIL";
+    if (!self.items.count) return @"EMPTY";
+    if (!valid) return @"FAIL";
+    return valid == self.items.count ? @"PASS" : @"PARTIAL";
+}
 @end
 
 // Successful empty responses clear old results. A disabled or failed source

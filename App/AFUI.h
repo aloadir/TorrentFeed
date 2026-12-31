@@ -77,6 +77,7 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 void AFShowPanel(UIViewController *vc, UIViewController *panel, UIBarButtonItem *from);
 NSString *AFFilterTitle(NSInteger count);
 UIView *AFCountHeader(NSString *text, CGFloat width);
+@interface TFDiagnosticsController : UIViewController @end
 @interface AFSettingsController : AFTableController
 @end
 #ifdef __cplusplus
