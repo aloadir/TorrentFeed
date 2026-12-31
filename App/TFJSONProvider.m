@@ -36,7 +36,8 @@
     }
     BOOL lookup = [url.host isEqualToString:@"api.tvmaze.com"];
     NSDictionary *headers = @{@"Accept": @"application/json"};
-    if ([self.source isEqual:@"tosho"]) headers = @{@"Accept": @"text/html"};
+    if ([self.source isEqual:@"neko"]) headers = @{@"Accept": @"application/rss+xml, application/xml, text/xml"};
+    if ([self.source isEqual:@"tosho"] || [self.source isEqual:@"rutor"]) headers = @{@"Accept": @"text/html"};
     if ([self.source isEqual:@"tgx"]) headers = @{@"Accept": @"text/html", @"Cookie": @"tgok=1"};
     self.task = [[AFClient shared] get:url headers:headers
         completion:^(NSData *data, NSInteger status, NSString *type, NSError *error, NSArray *attempts) {
@@ -74,7 +75,9 @@
               [[self alloc] initWithKey:@"knaben" name:@"Knaben" test:@"Sintel"],
               [[self alloc] initWithKey:@"tpb" name:@"The Pirate Bay" test:@"Sintel"],
               [[self alloc] initWithKey:@"tgx" name:@"TorrentGalaxy" test:@"Sintel"],
-              [[self alloc] initWithKey:@"tosho" name:@"AnimeTosho" test:@"Naruto"] ];
+              [[self alloc] initWithKey:@"tosho" name:@"AnimeTosho" test:@"Naruto"],
+              [[self alloc] initWithKey:@"neko" name:@"nekoBT" test:@"Naruto"],
+              [[self alloc] initWithKey:@"rutor" name:@"Rutor" test:@"Sintel"] ];
 }
 - (instancetype)initWithKey:(NSString *)key name:(NSString *)name test:(NSString *)test {
     if ((self = [super init])) { _key = key; _label = name; _test = test; }

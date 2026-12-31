@@ -39,6 +39,8 @@ NSString *TFSearchURL(NSString *source, NSString *query, NSString *imdb) {
     NSString *name = Lookup(query, source, nil);
     if (!name.length) return nil;
     NSString *q = AFEncode(name);
+    if ([source isEqual:@"neko"]) return [NSString stringWithFormat:@"https://nekobt.to/api/torznab/api?t=search&q=%@&limit=50", q];
+    if ([source isEqual:@"rutor"]) return [@"https://rutor.info/search/0/0/000/0/" stringByAppendingString:q];
     if ([source isEqual:@"tpb"]) return [NSString stringWithFormat:@"https://apibay.org/q.php?q=%@&cat=200", q];
     if ([source isEqual:@"tosho"]) return [@"https://animetosho.org/search?q=" stringByAppendingString:q];
     if ([source isEqual:@"tgx"]) return [@"https://torrentgalaxy.one/get-posts/?keywords=" stringByAppendingString:q];
@@ -228,10 +230,124 @@ static NSArray *BayEntries(NSData *data) {
     return rows.count && !out.count ? nil : out;
 }
 
+// Torznab RSS. Reject truncated feeds so a broken response cannot erase a follow.
+@interface TFNekoFeed : NSObject <NSXMLParserDelegate> {
+    NSMutableArray *_entries;
+    AFItem *_item;
+    NSMutableString *_text;
+    NSDateFormatter *_clock;
+    BOOL _rss, _channel, _sawItem;
+}
++ (NSArray *)entries:(NSData *)data;
+@end
+
+@implementation TFNekoFeed
++ (NSArray *)entries:(NSData *)data {
+    TFNekoFeed *feed = [TFNekoFeed new];
+    feed->_entries = [NSMutableArray array];
+    feed->_clock = [NSDateFormatter new];
+    feed->_clock.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+    feed->_clock.dateFormat = @"EEE, dd MMM yyyy HH:mm:ss Z";
+    NSXMLParser *xml = [[NSXMLParser alloc] initWithData:data];
+    xml.shouldResolveExternalEntities = NO;
+    xml.delegate = feed;
+    if (![xml parse] || !feed->_rss || !feed->_channel || (feed->_sawItem && !feed->_entries.count)) return nil;
+    return feed->_entries;
+}
+- (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)name namespaceURI:(NSString *)uri
+    qualifiedName:(NSString *)qualified attributes:(NSDictionary *)attributes {
+    if ([name isEqual:@"rss"]) _rss = YES;
+    if (_rss && [name isEqual:@"channel"]) _channel = YES;
+    if ([name isEqual:@"item"]) {
+        _sawItem = YES;
+        _item = [AFItem new];
+    }
+    if (!_item) return;
+    _text = [NSMutableString string];
+    if ([name isEqual:@"torznab:attr"]) {
+        NSString *key = [attributes objectForKey:@"name"], *value = [attributes objectForKey:@"value"];
+        if ([key isEqual:@"infohash"]) _item.infoHash = value.lowercaseString;
+        if ([key isEqual:@"seeders"]) _item.seeders = Peers(value);
+        if ([key isEqual:@"leechers"]) _item.leechers = Peers(value);
+    }
+}
+- (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)text { [_text appendString:text]; }
+- (void)parser:(NSXMLParser *)parser foundCDATA:(NSData *)bytes {
+    [_text appendString:[[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding] ?: @""];
+}
+- (void)parser:(NSXMLParser *)parser didEndElement:(NSString *)name namespaceURI:(NSString *)uri qualifiedName:(NSString *)q {
+    if (!_item) return;
+    NSString *value = [_text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([name isEqual:@"title"]) _item.title = value;
+    else if ([name isEqual:@"guid"]) _item.pageURL = Web(value);
+    else if ([name isEqual:@"size"]) _item.sizeText = ReleaseSize(value.doubleValue);
+    else if ([name isEqual:@"pubDate"]) _item.date = [_clock dateFromString:value];
+    else if ([name isEqual:@"link"] && [value hasPrefix:@"magnet:?"]) _item.originalMagnet = value;
+    else if ([name isEqual:@"item"]) {
+        NSString *hash = AFMagnetHash(_item.originalMagnet);
+        if (hash && _item.title.length && _item.date && (!_item.infoHash.length || [_item.infoHash isEqual:hash])
+            && _entries.count < 50) {
+            _item.infoHash = hash;
+            [_entries addObject:_item];
+        }
+        _item = nil;
+    }
+    _text = nil;
+}
+@end
+
+static NSArray *RutorEntries(NSData *data) {
+    NSString *html = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    if (!html.length) return nil;
+    NSArray *months = @[@"Янв",@"Фев",@"Мар",@"Апр",@"Май",@"Июн",@"Июл",@"Авг",@"Сен",@"Окт",@"Ноя",@"Дек"];
+    NSDateFormatter *clock = [NSDateFormatter new];
+    clock.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+    clock.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0];
+    clock.dateFormat = @"yyyy-MM-dd";
+    NSMutableArray *out = [NSMutableArray array];
+    NSArray *rows = [html componentsSeparatedByString:@"<tr class=\""];
+    for (NSString *row in rows) {
+        if (![row hasPrefix:@"gai\""] && ![row hasPrefix:@"tum\""]) continue;
+        @autoreleasepool {
+            NSString *body = Field(row, @"href=\"magnet:?", @"\"");
+            if (!body.length || body.length > 16384) continue;
+            AFItem *item = [AFItem new];
+            item.originalMagnet = [@"magnet:?" stringByAppendingString:[body stringByReplacingOccurrencesOfString:@"&amp;" withString:@"&"]];
+            item.infoHash = AFMagnetHash(item.originalMagnet);
+            NSString *link = Field(row, @"href=\"/torrent/", @"</a>");
+            if (!item.infoHash || !link.length) continue;
+            item.title = [Unescape(Field([link stringByAppendingString:@"<"], @"\">", @"<"))
+                stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (!item.title.length) continue;
+            NSString *path = [[link componentsSeparatedByString:@"\""] firstObject];
+            item.pageURL = Web([@"https://rutor.info/torrent/" stringByAppendingString:path]);
+            NSArray *date = AFWords(Unescape(Field(row, @"<td>", @"</td>")) ?: @"");
+            if (date.count != 3) continue;
+            NSUInteger month = [months indexOfObject:[date objectAtIndex:1]];
+            NSInteger year = [[date lastObject] integerValue];
+            if (month == NSNotFound || year < 0 || year > 99) continue;
+            item.date = [clock dateFromString:[NSString stringWithFormat:@"%04ld-%02lu-%02ld", (long)(2000+year),
+                (unsigned long)month+1, (long)[[date firstObject] integerValue]]];
+            if (!item.date) continue;
+            NSString *size = [[row componentsSeparatedByString:@"<td align=\"right\">"] lastObject];
+            item.sizeText = Unescape([[size componentsSeparatedByString:@"<"] firstObject]);
+            item.seeders = Peers(Field(row, @"alt=\"S\" />&nbsp;", @"</span>"));
+            item.leechers = Peers(Field(row, @"class=\"red\">&nbsp;", @"</span>"));
+            [out addObject:item];
+            if (out.count == 100) break;
+        }
+    }
+    if (!out.count && [html rangeOfString:@"Результатов поиска 0 ("].location == NSNotFound) return nil;
+    return out;
+}
+
 NSArray *TFReadReleases(NSString *source, NSData *data, NSString *query) {
     if (!data.length) return nil;
-    if ([source isEqual:@"tpb"] || [source isEqual:@"tosho"] || [source isEqual:@"tgx"]) {
-        NSArray *entries = [source isEqual:@"tpb"] ? BayEntries(data) : PageEntries(data, [source isEqual:@"tgx"]);
+    if ([source isEqual:@"neko"] || [source isEqual:@"rutor"] || [source isEqual:@"tpb"] || [source isEqual:@"tosho"] || [source isEqual:@"tgx"]) {
+        if (data.length > 4*1024*1024) return nil;
+        NSArray *entries = [source isEqual:@"neko"] ? [TFNekoFeed entries:data] :
+            [source isEqual:@"rutor"] ? RutorEntries(data) :
+            [source isEqual:@"tpb"] ? BayEntries(data) : PageEntries(data, [source isEqual:@"tgx"]);
         if (!entries) return nil;
         NSMutableArray *terms = [NSMutableArray array], *filtered = [NSMutableArray array];
         Lookup(query, source, terms);

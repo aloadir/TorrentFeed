@@ -273,3 +273,33 @@ static void testStageSix(void) {
     for (NSString *source in @[@"tpb",@"tgx",@"tosho"])
         OK(!TFReadReleases(source, [@"<title>Just a moment...</title>" dataUsingEncoding:4],@"x"));
 }
+
+static void testStageSeven(void) {
+    NSString *hash = @"0123456789abcdef0123456789abcdef01234567";
+    NSString *feed = [NSString stringWithFormat:
+        @"<rss xmlns:torznab=\"http://torznab.com/schemas/2015/feed\"><channel><item>"
+        "<title>Sample &amp; Test</title><link>magnet:?xt=urn:btih:%@&amp;dn=Sample</link>"
+        "<pubDate>Wed, 01 Jan 2025 00:00:00 +0000</pubDate><size>1048576</size>"
+        "<torznab:attr name=\"seeders\" value=\"15\"/><torznab:attr name=\"leechers\" value=\"3\"/>"
+        "<torznab:attr name=\"infohash\" value=\"%@\"/></item></channel></rss>", hash, hash.uppercaseString];
+    AFItem *n = [TFReadReleases(@"neko",[feed dataUsingEncoding:4],@"Sample") firstObject];
+    EQ(n.title,@"Sample & Test"); EQ(n.infoHash,hash);
+    OK(n.seeders == 15 && n.leechers == 3 && n.date.timeIntervalSince1970 == 1735689600);
+    NSString *bad = [feed stringByReplacingOccurrencesOfString:hash.uppercaseString withString:@"invalid"];
+    OK(!TFReadReleases(@"neko",[bad dataUsingEncoding:4],@"Sample"));
+    OK(!TFReadReleases(@"neko",[[feed substringToIndex:feed.length-6] dataUsingEncoding:4],@"Sample"));
+    OK([TFReadReleases(@"neko",[@"<rss><channel/></rss>" dataUsingEncoding:4],@"Test") isEqual:@[]]);
+    NSString *html = [NSString stringWithFormat:
+        @"<tr class=\"tum\"><td>01&nbsp;Янв&nbsp;25</td><td><a href=\"magnet:?xt=urn:btih:%@\"></a>"
+        "<a href=\"/torrent/1/test\">Пример / Sample </a></td><td align=\"right\">2&nbsp;GB</td>"
+        "<td><img alt=\"S\" />&nbsp;8</span><span class=\"red\">&nbsp;2</span></td></tr>",hash];
+    AFItem *r = [TFReadReleases(@"rutor",[html dataUsingEncoding:4],@"Sample") firstObject];
+    EQ(r.title,@"Пример / Sample"); EQ(r.sizeText,@"2 GB");
+    OK(r.seeders==8 && r.leechers==2 && r.date.timeIntervalSince1970==1735689600);
+    OK([TFReadReleases(@"rutor",[html dataUsingEncoding:4],@"Sample -Пример") isEqual:@[]]);
+    OK([TFReadReleases(@"rutor",[@"Результатов поиска 0 (max. 2000)" dataUsingEncoding:4],@"Test") isEqual:@[]]);
+    OK(!TFReadReleases(@"rutor",[@"<title>Just a moment...</title>" dataUsingEncoding:4],@"Test"));
+    EQ(TFSearchURL(@"rutor",@"A / B",nil),@"https://rutor.info/search/0/0/000/0/A%20%2F%20B");
+    EQ(TFSearchURL(@"neko",@"A & B",nil),@"https://nekobt.to/api/torznab/api?t=search&q=A%20%26%20B&limit=50");
+    if (r && n) OK(TFMergeItems((@[r,n])).count==1);
+}
