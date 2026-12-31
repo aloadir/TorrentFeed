@@ -506,6 +506,7 @@ static NSString *Identify(AFItem *i, TFReleaseGroup *g) {
     g.key = [NSString stringWithFormat:@"%@/%@/%@",family,@(g.season),@(g.episode)];
     NSMutableString *label = [NSMutableString stringWithString:name];
     if (yr) [label appendFormat:@" (%@)",yr];
+    g.seriesTitle = label;
     if (g.season >= 0) [label appendFormat:@" · S%02ld",(long)g.season];
     if (g.episode >= 0) [label appendFormat:@"%@E%02ld",g.season < 0 ? @" · " : @"",(long)g.episode];
     g.label = label;
@@ -538,6 +539,7 @@ NSArray *TFReleaseGroups(NSArray *items, NSString *preferredLanguage) {
     for (AFItem *i in items) {
         TFReleaseGroup *g = [TFReleaseGroup new];
         NSString *family = Identify(i,g);
+        g.family = family;
         NSMutableArray *bucket = [rows objectForKey:g.key];
         if (!bucket) {
             bucket = [NSMutableArray array];

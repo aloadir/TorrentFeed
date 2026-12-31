@@ -84,7 +84,7 @@ static const CGFloat kPad = 16;
     [self.tableView reloadData];
 }
 - (void)clear {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Clear the history?" message:@"The links and the points where you stopped are removed. The video that is open now is not affected."
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Clear the history?" message:@"The links and the points where you stopped are removed. The current video and episode marks in Following are kept."
                                                        preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Clear" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { [[AFHistory shared] clear]; [self reload]; }]];

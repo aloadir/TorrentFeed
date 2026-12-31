@@ -1,3 +1,4 @@
+#import "AFHistory.h"
 #import "AFUI.h"
 #import "TFProbe.h"
 #import "TFProvider.h"
@@ -69,6 +70,7 @@
         [_log appendString:TFMergeReport(_raw)];
         [_log appendString:TFAdvancedReport()];
         [_log appendString:TFGroupingReport()];
+        [_log appendString:TFEpisodeReport()];
         NSArray *input = TFMergeItems(_raw);
         NSArray *groups = TFReleaseGroups(input, nil);
         NSMutableArray *restored = [NSMutableArray array];

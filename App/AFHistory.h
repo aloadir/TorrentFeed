@@ -19,7 +19,7 @@ extern NSString *const AFHistoryChanged;
 - (NSString *)spotText:(NSInteger)file;                 // "Stopped at 12:34 of 23:40", "Watched" or nil
 @end
 
-@interface AFHistory : NSObject { NSMutableArray *_list; NSString *_path; }
+@interface AFHistory : NSObject { NSMutableArray *_list; NSString *_path; NSMutableDictionary *_episodes; NSString *_episodePath; AFWatch *_updated; }
 + (AFHistory *)shared;
 - (instancetype)initWithPath:(NSString *)path;
 - (NSArray *)list;                                      // newest first
@@ -28,6 +28,8 @@ extern NSString *const AFHistoryChanged;
 - (void)torrent:(NSString *)infoHash title:(NSString *)title videos:(NSInteger)videos;   // known once the details arrive
 - (void)torrent:(NSString *)infoHash file:(NSInteger)file name:(NSString *)name;    // this video was chosen
 - (void)torrent:(NSString *)infoHash file:(NSInteger)file position:(double)p length:(double)l;    // call save afterwards
+- (NSDictionary *)episodeRecord:(NSString *)key;
+- (void)markEpisode:(NSString *)key watched:(BOOL)watched;
 - (void)remove:(AFWatch *)w;
 - (void)clear;
 - (void)save;
@@ -39,3 +41,17 @@ NSString *AFClock(double seconds);                      // 12:34 or 1:02:03
 #ifdef __cplusplus
 }
 #endif
+
+@class TFReleaseGroup;
+@interface TFEpisodePlan : NSObject {
+    NSMutableDictionary *_states, *_gaps, *_resumes;
+    TFReleaseGroup *_nextEpisode, *_continuing;
+}
+- (instancetype)initWithGroups:(NSArray *)groups history:(AFHistory *)history;
+- (NSString *)state:(TFReleaseGroup *)group;
+- (NSString *)gapBefore:(TFReleaseGroup *)group;
+- (AFWatch *)resumeFor:(TFReleaseGroup *)group;
+- (TFReleaseGroup *)continuing;
+- (TFReleaseGroup *)nextEpisode;
+@end
+NSString *TFEpisodeReport(void);

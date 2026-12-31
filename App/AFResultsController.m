@@ -1,9 +1,14 @@
+#import "AFHistory.h"
 #import "TFProvider.h"
 #import "AFUI.h"
 
 @implementation AFResultsController {
     AFSeries *_s; NSArray *_shown; NSMutableSet *_new; UISegmentedControl *_sort; UILabel *_status; BOOL _showHidden, _busy; NSInteger _hidden, _total; BOOL _full;
     UIBarButtonItem *_filterButton;
+    UISegmentedControl *_mode;
+    NSArray *_groups, *_rows;
+    NSMutableSet *_collapsed, *_expanded;
+    TFEpisodePlan *_plan, *_feed;
 }
 - (instancetype)initWithSeries:(AFSeries *)s {
     if ((self = [super initWithStyle:UITableViewStylePlain])) { _s = s; _new = [NSMutableSet set]; self.hidesBottomBarWhenPushed = NO; }
@@ -16,8 +21,15 @@
     for (NSInteger i = 0; i < AFOrderCount; i++) [orders addObject:AFOrderName(i)];
     _sort = [[UISegmentedControl alloc] initWithItems:orders];              // same choice as in the filter panel
     [_sort addTarget:self action:@selector(sorted) forControlEvents:UIControlEventValueChanged];
-    UIView *h = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 60)];
-    _sort.frame = CGRectMake(16, 12, h.bounds.size.width - 32, 36); _sort.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    UIView *h = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 108)];
+    _collapsed = [NSMutableSet set]; _expanded = [NSMutableSet set];
+    _mode = [[UISegmentedControl alloc] initWithItems:@[@"Releases", @"Episodes"]];
+    _mode.selectedSegmentIndex = ![[NSUserDefaults standardUserDefaults] boolForKey:@"followingFlat"];
+    _mode.frame = CGRectMake(16, 12, h.bounds.size.width-32, 36);
+    _mode.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [_mode addTarget:self action:@selector(changeMode) forControlEvents:UIControlEventValueChanged];
+    [h addSubview:_mode];
+    _sort.frame = CGRectMake(16, 60, h.bounds.size.width - 32, 36); _sort.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [h addSubview:_sort];
     self.tableView.tableHeaderView = h;
     _status = [UILabel new]; _status.numberOfLines = 0; _status.textAlignment = NSTextAlignmentCenter;
@@ -64,10 +76,16 @@
     _total = vis.count; _full = _s.sourceIDs.count == 1 && [_s.sourceIDs containsObject:@"nyaa"] && all.count >= 75;
     vis = AFFilterItems(vis, f, [NSDate date]);
     _shown = vis;
+    _groups = nil; _plan = nil; _feed = nil;
+    if (_mode.selectedSegmentIndex) {
+        _groups = TFReleaseGroups(vis,[[NSUserDefaults standardUserDefaults] stringForKey:@"groupLanguage"]);
+        _plan = [[TFEpisodePlan alloc] initWithGroups:_groups history:[AFHistory shared]];
+        _feed = vis.count == all.count ? _plan : [[TFEpisodePlan alloc] initWithGroups:TFReleaseGroups(all,nil) history:nil];
+    }
     _status.hidden = vis.count > 0;
     _status.text = ![TFProviderManager shared].sources.enabledIDs.count ? @"Enable a source in Settings to refresh." : _busy ? @"Checking sources…" : _total ? @"Your filters hide every result. Change them in Filter." : _s.lastError ? _s.lastError : _hidden ? @"Every result is in a format you chose to hide."
         : @"No results yet. Pull down to check again, or tap Edit search.";
-    [self.tableView reloadData];
+    [self rebuildRows];
     [self footer];
 }
 - (void)footer {
@@ -80,21 +98,123 @@
     self.tableView.tableFooterView = b;
 }
 - (void)toggleHidden { _showHidden = !_showHidden; [self reload]; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _shown.count; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _rows.count; }
 - (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return _total ? 34 : 0; }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
     return _total ? AFCountHeader(AFCountText(_total, _shown.count, _full), t.bounds.size.width) : nil;
 }
-- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p { return [AFItemCell heightFor:_shown[p.row] width:t.bounds.size.width]; }
+- (void)changeMode {
+    [[NSUserDefaults standardUserDefaults] setBool:!_mode.selectedSegmentIndex forKey:@"followingFlat"];
+    [self reload];
+    self.tableView.contentOffset = CGPointMake(0,-self.tableView.contentInset.top);
+}
+- (void)rebuildRows {
+    NSMutableArray *rows = [NSMutableArray array];
+    if (_plan.continuing) [rows addObject:@{@"action":@"Continue watching", @"episode":_plan.continuing}];
+    if (_plan.nextEpisode && _plan.nextEpisode != _plan.continuing)
+        [rows addObject:@{@"action":@"Next episode", @"episode":_plan.nextEpisode}];
+    NSString *previous = nil;
+    for (TFReleaseGroup *g in _groups) {
+        if (g.episode >= 0) {
+            NSString *key = [NSString stringWithFormat:@"%@/%ld",g.family,(long)g.season];
+            if (![key isEqual:previous]) {
+                NSString *season = g.season < 0 ? @"Episodes" : [NSString stringWithFormat:@"Season %ld",(long)g.season];
+                [rows addObject:@{@"season":key, @"title":[NSString stringWithFormat:@"%@  ·  %@",g.seriesTitle,season]}];
+                previous = key;
+            }
+            if ([_collapsed containsObject:key]) continue;
+        }
+        [rows addObject:g];
+        if ([_expanded containsObject:g.key]) [rows addObjectsFromArray:g.releases];
+    }
+    _rows = _groups ? rows : _shown;
+    [self.tableView reloadData];
+}
+- (void)mark:(UIButton *)button {
+    if ((NSUInteger)button.tag >= _rows.count) return;
+    TFReleaseGroup *g = _rows[button.tag];
+    if (![g isKindOfClass:[TFReleaseGroup class]] || g.episode < 0) return;
+    [[AFHistory shared] markEpisode:g.key watched:![[_plan state:g] isEqual:@"Watched"]];
+    [self reload];
+}
+- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
+    id row = _rows[p.row];
+    return [row isKindOfClass:[AFItem class]] ? [AFItemCell heightFor:row width:t.bounds.size.width] + (_groups ? 22 : 0) : 70;
+}
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+    id row = _rows[p.row];
+    if (![row isKindOfClass:[AFItem class]]) {
+        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+        AFStyleCell(cell);
+        cell.textLabel.font = [UIFont boldSystemFontOfSize:17];
+        cell.detailTextLabel.textColor = AFTint();
+        cell.detailTextLabel.numberOfLines = 2;
+        if ([row isKindOfClass:[NSDictionary class]]) {
+            NSDictionary *d = row;
+            cell.backgroundColor = AFHead();
+            if (d[@"season"]) {
+                cell.textLabel.text = [NSString stringWithFormat:@"%@  %@",[_collapsed containsObject:d[@"season"]] ? @"▸" : @"▾",d[@"title"]];
+            } else {
+                TFReleaseGroup *g = d[@"episode"];
+                AFWatch *w = [_plan resumeFor:g];
+                cell.textLabel.text = d[@"action"];
+                cell.detailTextLabel.text = w ? [NSString stringWithFormat:@"%@  ·  %@",g.label,AFClock([w resumeAt:w.file])] : g.label;
+                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            }
+            return cell;
+        }
+        TFReleaseGroup *g = row;
+        cell.textLabel.text = [NSString stringWithFormat:@"%@  %@",[_expanded containsObject:g.key] ? @"▾" : @"▸",g.label];
+        NSMutableArray *parts = [NSMutableArray array];
+        for (AFItem *i in g.releases) if ([_new containsObject:i.infoHash]) { [parts addObject:@"NEW"]; break; }
+        if (g.episode >= 0) {
+            NSString *state = [_plan state:g];
+            [parts addObject:state];
+            AFWatch *w = [_plan resumeFor:g];
+            if (w) [parts addObject:AFClock([w resumeAt:w.file])];
+            NSString *gap = [_feed gapBefore:g];
+            if (gap) [parts addObject:[@"Missing from feed " stringByAppendingString:gap]];
+            UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+            [button setTitle:[state isEqual:@"Watched"] ? @"Mark unwatched" : @"Mark watched" forState:UIControlStateNormal];
+            [button sizeToFit]; button.tag = p.row;
+            [button addTarget:self action:@selector(mark:) forControlEvents:UIControlEventTouchUpInside];
+            cell.accessoryView = button;
+        }
+        [parts addObject:[NSString stringWithFormat:@"%@ %@",@(g.releases.count),g.releases.count == 1 ? @"release" : @"releases"]];
+        cell.detailTextLabel.text = [parts componentsJoinedByString:@"  ·  "];
+        return cell;
+    }
     AFItemCell *c = [t dequeueReusableCellWithIdentifier:@"i" forIndexPath:p];
-    AFItem *i = _shown[p.row];
-    [c show:i isNew:[_new containsObject:i.infoHash]]; c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); };
+    AFItem *i = row;
+    [c show:i isNew:[_new containsObject:i.infoHash]];
+    if (_groups) [c showVersion:i preferred:p.row > 0 && [_rows[p.row-1] isKindOfClass:[TFReleaseGroup class]]];
+    c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); };
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
-    AFItem *i = _shown[p.row];
+    id row = _rows[p.row];
+    if (![row isKindOfClass:[AFItem class]]) {
+        BOOL group = [row isKindOfClass:[TFReleaseGroup class]];
+        NSDictionary *d = group ? nil : row;
+        TFReleaseGroup *g = d[@"episode"];
+        if (g) {
+            AFWatch *w = [_plan resumeFor:g];
+            AFItem *item = g.releases.firstObject;
+            if (w) {
+                item = [AFItem new]; item.title = w.title;
+                item.originalMagnet = w.magnet; item.infoHash = w.infoHash;
+            }
+            AFPlay(item);
+            return;
+        }
+        NSMutableSet *set = group ? _expanded : _collapsed;
+        NSString *key = group ? [(TFReleaseGroup *)row key] : d[@"season"];
+        if ([set containsObject:key]) [set removeObject:key]; else [set addObject:key];
+        [self rebuildRows];
+        return;
+    }
+    AFItem *i = row;
     NSURL *magnet = [NSURL URLWithString:[i magnet] ?: @""];
     BOOL app = magnet && [[UIApplication sharedApplication] canOpenURL:magnet];
     NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Play", @"Copy magnet link", nil];

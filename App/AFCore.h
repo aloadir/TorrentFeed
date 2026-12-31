@@ -61,6 +61,7 @@ NSInteger AFFixedOffset(NSString *name, NSInteger offset, NSInteger dst, NSDate 
 
 // Derived display model. The underlying releases retain their original hashes.
 @interface TFReleaseGroup : NSObject
+@property (nonatomic, copy) NSString *family, *seriesTitle;
 @property (nonatomic, copy) NSString *key, *label;
 @property (nonatomic, copy) NSArray *releases;
 @property (nonatomic) NSInteger season, episode;
