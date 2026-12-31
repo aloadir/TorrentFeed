@@ -36,6 +36,7 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 @interface AFItemCell : UITableViewCell
 @property (nonatomic, copy) void (^onPlay)(void), (^onCopy)(void);     // the button; holding the row
 - (void)show:(AFItem *)item isNew:(BOOL)isNew;
+- (void)showVersion:(AFItem *)item preferred:(BOOL)preferred;
 + (CGFloat)heightFor:(AFItem *)item width:(CGFloat)w;
 @end
 

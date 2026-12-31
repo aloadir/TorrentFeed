@@ -18,6 +18,8 @@ int main(){@autoreleasepool{
  testStageSix();
  testStageSeven();
  testAdvancedFilters();
+ testGroupedAlternatives();
+ NSString *groupReport = TFGroupingReport(); printf("%s",groupReport.UTF8String); OK([groupReport hasPrefix:@"Release grouping PASS"]);
  testSourcePreferences();
  EQ(Q(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"SubsPlease Sora no Tabi 1080p");
  OK([AFFeedURLString(@"sample",nil,nil) hasSuffix:@"q=sample&c=0_0&f=0"]);

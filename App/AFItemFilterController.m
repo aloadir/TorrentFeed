@@ -84,7 +84,7 @@ NSString *TFSearchCategory(void) {
 - (NSArray *)choices:(NSString *)key {
     return @{@"resolution":@[@"480p",@"720p",@"1080p",@"2160p"],
         @"codec":@[@"H.264",@"H.265",@"AV1"], @"type":@[@"Movies",@"Series",@"Anime"],
-        @"language":@[@"PT-BR",@"Portuguese",@"English",@"Spanish",@"French",@"Italian",@"Japanese",@"Russian",@"German"]}[key];
+        @"language":TFLanguageChoices()}[key];
 }
 - (void)setValueForFilter:(NSString *)key value:(id)value {
     NSMutableDictionary *d = [_f.advanced mutableCopy] ?: [NSMutableDictionary new];

@@ -58,3 +58,14 @@ NSString *AFCountText(NSInteger total, NSInteger shown, BOOL full);     // full:
 // Correct obsolete Brazilian daylight saving rules on iOS 9.
 NSTimeZone *AFFixedZone(NSTimeZone *z, NSDate *d);
 NSInteger AFFixedOffset(NSString *name, NSInteger offset, NSInteger dst, NSDate *d);
+
+// Derived display model. The underlying releases retain their original hashes.
+@interface TFReleaseGroup : NSObject
+@property (nonatomic, copy) NSString *key, *label;
+@property (nonatomic, copy) NSArray *releases;
+@property (nonatomic) NSInteger season, episode;
+@end
+NSArray *TFReleaseGroups(NSArray *items, NSString *preferredLanguage);
+NSArray *TFLanguageChoices(void);
+NSString *TFReleaseDetails(AFItem *item);
+NSString *TFGroupingReport(void);

@@ -37,7 +37,7 @@ NSString *AFExplain(NSError *e) {
         c.timeoutIntervalForResource = 8;
         c.HTTPMaximumConnectionsPerHost = 3;
         c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.1.0 (iPad; iOS 9)" };
+        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.1.1 (iPad; iOS 9)" };
         _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:nil];
     }
     return self;

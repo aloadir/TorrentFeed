@@ -1,10 +1,16 @@
 # TorrentFeed
 
-TorrentFeed 1.1.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.1 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 8 — Advanced filters
+## Stage 9 — Grouped search
 
-Install 1.1.0 over 1.0.9 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.1 over 1.1.0 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+
+In Search, choose **Grouped** below the search field. Tap a group to expand or collapse it. Each release keeps its Play button, long-press magnet copy and tap-to-follow action. Choose **Flat list** for the original order. Flat list is the initial default. The app remembers your view and language preference.
+
+- Filters apply before grouping. Titles appear in the order of the first matching release. Episodes within a series sort by season and episode number. Movie years distinguish remakes. Names without clear markers and detected episode ranges stay separate.
+- The group summary shows the first pick. Releases with fewer compatibility warnings rank first, followed by those with seeders, the preferred language, and the higher seeder count. Use **Prefer language** to change ranking while keeping alternatives. Use **Filter** to restrict the list.
+- Recognition relies on titles, source tags and the existing iPad 2 compatibility rules. Unusual names can be grouped incorrectly. Playback and audio language are not guaranteed. Grouping runs on the device without additional network requests and does not change Following or History.
 
 | Source | Search behavior |
 |---|---|
@@ -24,7 +30,7 @@ Each selected source receives the search terms needed for its lookup. EZTV title
 
 Open Settings → Source diagnostics → Run all. Keep the screen open during testing. Each enabled provider runs its built-in search in sequence, independent of the Search tab selection. Disabled providers are skipped. Cancel keeps partial results. Export opens the iPad share sheet. Copy puts the report on the clipboard. Each run replaces Documents/TorrentFeed-diagnostics.txt.
 
-EXT is suspended. Run all contacts only enabled providers and their normal lookup services. It also runs 21 local checks on built-in sample records, reported as Advanced filters. The checks do not change preferences or send search history.
+EXT is suspended. Run all contacts only enabled providers and their normal lookup services. It also runs 21 local checks on built-in sample records, reported as Advanced filters. Release grouping runs 13 local checks for recognition, ordering and ranking. Batch grouping checks whether all distinct results survived grouping. Neither check sends search history or changes preferences.
 
 Retry failed reruns only enabled sources whose latest result was FAIL, including after restart. It appends to the report. Each summary covers its own batch. Run all starts a new report. A source may pass after an automatic retry. Review the individual attempts for the host, elapsed time, HTTP status (0 means none) and URL error (0 means none). A timeout alone leaves the phase unknown. For transport failures the diagnostic screen separately samples DNS and TCP port 443 on the affected host. This later check can differ from the original request. The last TLS observation can come from a previous connection.
 
@@ -81,7 +87,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.1.0 in Settings.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.1.1 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

@@ -198,7 +198,20 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text) {
 
 static const CGFloat kPad = 16, kButton = 92;
 
-@implementation AFItemCell { UILabel *_title, *_meta; UIButton *_play; }
+@implementation AFItemCell { UILabel *_title, *_meta, *_version; UIButton *_play; }
+- (void)showVersion:(AFItem *)item preferred:(BOOL)preferred {
+    if (!_version) {
+        _version = [UILabel new];
+        _version.font = [UIFont boldSystemFontOfSize:14];
+        [self.contentView addSubview:_version];
+    }
+    _version.hidden = NO;
+    NSString *details = TFReleaseDetails(item);
+    NSString *label = preferred ? @"First pick" : @"Alternative";
+    _version.text = details.length ? [NSString stringWithFormat:@"%@   ·   %@",label,details] : label;
+    _version.textColor = preferred ? AFTint() : AFSoft();
+    [self setNeedsLayout];
+}
 + (UIFont *)titleFont { return [UIFont systemFontOfSize:16]; }
 + (CGFloat)titleHeight:(AFItem *)i width:(CGFloat)w {
     CGFloat h = [i.title boundingRectWithSize:CGSizeMake(w - kPad * 3 - kButton, 200) options:NSStringDrawingUsesLineFragmentOrigin
@@ -225,6 +238,7 @@ static const CGFloat kPad = 16, kButton = 92;
 - (void)tapPlay { if (self.onPlay) self.onPlay(); }
 - (void)held:(UILongPressGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan && self.onCopy) self.onCopy(); }
 - (void)show:(AFItem *)i isNew:(BOOL)isNew {
+    _version.hidden = YES;
     _title.text = i.title;
     NSMutableAttributedString *m = [NSMutableAttributedString new];
     void (^put)(NSString *, UIColor *, BOOL) = ^(NSString *t, UIColor *c, BOOL bold) {
@@ -252,7 +266,9 @@ static const CGFloat kPad = 16, kButton = 92;
     CGFloat w = self.contentView.bounds.size.width, h = self.contentView.bounds.size.height;
     CGFloat tw = w - kPad * 3 - kButton;
     CGSize t = [_title sizeThatFits:CGSizeMake(tw, 200)];
-    _title.frame = CGRectMake(kPad, 12, tw, ceil(t.height));
+    BOOL grouped = _version && !_version.hidden;
+    if (grouped) _version.frame = CGRectMake(kPad, 9, tw, 19);
+    _title.frame = CGRectMake(kPad, grouped ? 34 : 12, tw, ceil(t.height));
     _meta.frame = CGRectMake(kPad, h - 12 - 19, tw, 19);
     _play.frame = CGRectMake(w - kPad - kButton, floor((h - 44) / 2), kButton, 44);
 }

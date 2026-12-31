@@ -443,3 +443,199 @@ NSString *TFAdvancedReport(void) {
         failed.count ? @"FAIL" : @"PASS", @(cases.count-failed.count), @(cases.count),
         failed.count ? [@" | Check " stringByAppendingString:[failed componentsJoinedByString:@", "]] : @""];
 }
+
+@implementation TFReleaseGroup
+@end
+
+NSArray *TFLanguageChoices(void) {
+    return @[@"PT-BR",@"Portuguese",@"English",@"Spanish",@"French",@"Italian",@"Japanese",@"Russian",@"German"];
+}
+
+// Called on the main thread. Reuse compiled expressions across progressive updates.
+static NSRegularExpression *GroupPattern(NSString *pattern) {
+    static NSMutableDictionary *cache;
+    if (!cache) cache = [NSMutableDictionary new];
+    NSRegularExpression *re = [cache objectForKey:pattern];
+    if (!re) {
+        re = [NSRegularExpression regularExpressionWithPattern:pattern options:NSRegularExpressionCaseInsensitive error:NULL];
+        [cache setObject:re forKey:pattern];
+    }
+    return re;
+}
+static NSTextCheckingResult *GroupMatch(NSString *title, NSString *pattern) {
+    return [GroupPattern(pattern) firstMatchInString:title options:0 range:NSMakeRange(0,title.length)];
+}
+static NSString *GroupClean(NSString *s, NSString *pattern, NSString *replacement) {
+    return [GroupPattern(pattern) stringByReplacingMatchesInString:s options:0 range:NSMakeRange(0,s.length) withTemplate:replacement];
+}
+static NSString *GroupPart(NSString *title, NSTextCheckingResult *m, NSUInteger index) {
+    if (!m || [m rangeAtIndex:index].location == NSNotFound) return nil;
+    return [title substringWithRange:[m rangeAtIndex:index]];
+}
+
+static NSString *Identify(AFItem *i, TFReleaseGroup *g) {
+    NSString *title = GroupClean(i.title ?: @"", @"^\\s*(?:\\[[^\\]]+\\]\\s*)+", @"");
+    title = GroupClean(title, @"[._]+", @" ");
+    // An explicit season and episode take precedence over movie years and tags.
+    NSTextCheckingResult *pair = GroupMatch(title, @"\\b(?:s(?:eason)?|temporada)\\s*(\\d{1,2})[ -]*(?:e(?:p(?:isode)?)?|epis[óo]dio)\\s*(\\d{1,4})(?!\\d)");
+    if (!pair) pair = GroupMatch(title, @"\\b(\\d{1,2})x(\\d{1,3})\\b");
+    NSTextCheckingResult *season = pair ? nil : GroupMatch(title, @"\\b(?:s(?:eason)?|temporada)\\s*(\\d{1,2})\\b");
+    NSTextCheckingResult *episode = pair || season ? nil : GroupMatch(title, @"(?:\\s+-\\s+|\\b(?:episode|ep|epis[óo]dio)\\s*)(\\d{1,3})(?:v\\d+)?\\b");
+    NSTextCheckingResult *marker = pair ?: season ?: episode;
+    NSString *name = marker ? [title substringToIndex:marker.range.location] : title;
+    NSTextCheckingResult *year = GroupMatch(name, @"(?<=\\s)[(\\[]?((?:19|20)\\d{2})\\b");
+    NSString *yr = GroupPart(name,year,1);
+    if (year) name = [name substringToIndex:year.range.location];
+    NSTextCheckingResult *tag = GroupMatch(name, @"\\b(?:480p|720p|1080p|2160p|4k|web[ -]?(?:dl|rip)|blu[ -]?ray|bdrip|[hx] ?26[45]|hevc|av1)\\b");
+    if (tag) name = [name substringToIndex:tag.range.location];
+    name = [[AFWords(name) componentsJoinedByString:@" "] stringByTrimmingCharactersInSet:
+            [NSCharacterSet characterSetWithCharactersInString:@" -()[]"]];
+    NSString *base = [GroupClean(name.lowercaseString, @"[^\\p{L}\\p{N}]+", @" ") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    g.season = g.episode = -1;
+    // Do not attach a multi-episode pack or an uncertain title to a single episode.
+    BOOL pack = marker && GroupMatch([title substringFromIndex:NSMaxRange(marker.range)],
+        @"^(?:\\s*[-~+]\\s*(?:s\\d+)?e?\\d{1,3}\\b|[es]\\d+)");
+    if (!base.length || pack || (!marker && !year && !tag)) {
+        g.label = i.title ?: @"Untitled";
+        g.key = [NSString stringWithFormat:@"single/%@",i.infoHash.length ? i.infoHash : [NSString stringWithFormat:@"%p",i]];
+        return g.key;
+    }
+    if (pair || season) g.season = GroupPart(title,pair ?: season,1).integerValue;
+    if (pair || episode) g.episode = GroupPart(title,pair ?: episode,pair ? 2 : 1).integerValue;
+    NSString *family = [NSString stringWithFormat:@"%@/%@/%@",marker ? @"series" : @"film",base,yr ?: @""];
+    g.key = [NSString stringWithFormat:@"%@/%@/%@",family,@(g.season),@(g.episode)];
+    NSMutableString *label = [NSMutableString stringWithString:name];
+    if (yr) [label appendFormat:@" (%@)",yr];
+    if (g.season >= 0) [label appendFormat:@" · S%02ld",(long)g.season];
+    if (g.episode >= 0) [label appendFormat:@"%@E%02ld",g.season < 0 ? @" · " : @"",(long)g.episode];
+    g.label = label;
+    return family;
+}
+
+static NSInteger EpisodeOrder(id x, id y, void *unused) {
+    TFReleaseGroup *a = x, *b = y;
+    if (a.season != b.season) return a.season < b.season ? NSOrderedAscending : NSOrderedDescending;
+    if (a.episode != b.episode) return a.episode < b.episode ? NSOrderedAscending : NSOrderedDescending;
+    return NSOrderedSame;
+}
+static NSInteger ReleaseOrder(id x, id y, void *context) {
+    AFItem *a = x, *b = y;
+    NSDictionary *scores = (__bridge NSDictionary *)context;
+    NSInteger lhs = [[scores objectForKey:a.infoHash ?: @""] integerValue];
+    NSInteger rhs = [[scores objectForKey:b.infoHash ?: @""] integerValue];
+    if (lhs != rhs) return lhs > rhs ? NSOrderedAscending : NSOrderedDescending;
+    if (a.seeders != b.seeders) return a.seeders > b.seeders ? NSOrderedAscending : NSOrderedDescending;
+    return [(a.infoHash ?: @"") compare:b.infoHash ?: @""];
+}
+
+NSArray *TFReleaseGroups(NSArray *items, NSString *preferredLanguage) {
+    NSMutableDictionary *families = [NSMutableDictionary dictionary], *rows = [NSMutableDictionary dictionary];
+    NSMutableArray *order = [NSMutableArray array], *out = [NSMutableArray array];
+    NSDictionary *language = preferredLanguage.length ? @{@"language":preferredLanguage} : nil;
+    NSArray *langPatterns = TFPatterns(language);
+    NSDictionary *safe = @{@"compatible":@"On"};
+    NSArray *safePatterns = TFPatterns(safe);
+    for (AFItem *i in items) {
+        TFReleaseGroup *g = [TFReleaseGroup new];
+        NSString *family = Identify(i,g);
+        NSMutableArray *bucket = [rows objectForKey:g.key];
+        if (!bucket) {
+            bucket = [NSMutableArray array];
+            [rows setObject:bucket forKey:g.key];
+            if (![families objectForKey:family]) {
+                [order addObject:family];
+                [families setObject:[NSMutableArray array] forKey:family];
+            }
+            [[families objectForKey:family] addObject:g];
+        }
+        [bucket addObject:i];
+    }
+    for (NSString *family in order) {
+        for (TFReleaseGroup *g in [[families objectForKey:family] sortedArrayUsingFunction:EpisodeOrder context:NULL]) {
+            NSArray *bucket = [rows objectForKey:g.key];
+            if (bucket.count > 1) {
+                NSMutableDictionary *scores = [NSMutableDictionary dictionary];
+                for (AFItem *item in bucket) {
+                    NSInteger score = TFMatchesAdvanced(item,safe,safePatterns) ? 4 : 0;
+                    if (item.seeders > 0) score += 2;
+                    if (language && TFMatchesAdvanced(item,language,langPatterns)) score++;
+                    [scores setObject:@(score) forKey:item.infoHash ?: @""];
+                }
+                bucket = [bucket sortedArrayUsingFunction:ReleaseOrder context:(__bridge void *)scores];
+            }
+            g.releases = bucket;
+            [out addObject:g];
+        }
+    }
+    return out;
+}
+
+NSString *TFReleaseDetails(AFItem *item) {
+    NSString *t = item.title ?: @"";
+    NSMutableArray *labels = [NSMutableArray array];
+    NSTextCheckingResult *res = GroupMatch(t, @"\\b(?:480p|720p|1080p|2160p|4k|1280x720|1920x1080|3840x2160)\\b");
+    if (res) [labels addObject:GroupPart(t,res,0)];
+    if (GroupMatch(t,@"\\b(?:[hx][. ]?264|avc)\\b")) [labels addObject:@"H.264"];
+    else if (GroupMatch(t,@"\\b(?:[hx][. ]?265|hevc)\\b")) [labels addObject:@"H.265"];
+    else if (GroupMatch(t,@"\\bav0?1\\b")) [labels addObject:@"AV1"];
+    // Use the same language markers as the Filter menu, including provider tags.
+    static NSDictionary *languagePatterns;
+    if (!languagePatterns) {
+        NSMutableDictionary *map = [NSMutableDictionary dictionary];
+        for (NSString *name in TFLanguageChoices())
+            [map setObject:TFPatterns(@{@"language":name}) forKey:name];
+        languagePatterns = map;
+    }
+    for (NSString *name in TFLanguageChoices()) {
+        if ([name isEqual:@"Portuguese"] && [labels containsObject:@"PT-BR"]) continue;
+        if (TFMatchesAdvanced(item,@{@"language":name},[languagePatterns objectForKey:name]))
+            [labels addObject:name];
+    }
+    if (GroupMatch(t,@"\\bdual[ ._-]?[áa]udio\\b")) [labels addObject:@"Dual audio"];
+    return [labels componentsJoinedByString:@" · "];
+}
+
+static AFItem *SampleRelease(NSString *title, NSInteger peers, NSString *key) {
+    AFItem *i = [AFItem new];
+    i.title = title; i.seeders = peers; i.infoHash = key;
+    return i;
+}
+NSString *TFGroupingReport(void) {
+    AFItem *a = SampleRelease(@"North.Star.S01E02.1080p.ENG.x264", 41, @"a");
+    AFItem *b = SampleRelease(@"[Group] North Star 1x02 720p PT-BR H.264", 6, @"b");
+    AFItem *c = SampleRelease(@"North Star Season 1 Episode 2 PT-BR HEVC", 99, @"c");
+    AFItem *d = SampleRelease(@"North Star S01E02 PT-BR 720p", 0, @"d");
+    NSArray *versions = @[c,d,b,a];
+    NSArray *groups = TFReleaseGroups(versions,@"PT-BR");
+    TFReleaseGroup *first = groups.firstObject;
+    TFReleaseGroup *any = TFReleaseGroups(versions,nil).firstObject;
+    NSArray *series = TFReleaseGroups(@[SampleRelease(@"North Star S10E02",3,@"e"),
+        SampleRelease(@"North Star S01E10",3,@"f"),a,SampleRelease(@"North Star S02E02",3,@"g")],nil);
+    NSArray *films = TFReleaseGroups(@[SampleRelease(@"Orbit.1980.1080p",1,@"h"),
+        SampleRelease(@"Orbit (1980) [720p]",4,@"i"),SampleRelease(@"Orbit (2020) 4K",3,@"j")],nil);
+    TFReleaseGroup *movie = films.firstObject;
+    NSArray *packs = TFReleaseGroups(@[a,SampleRelease(@"North Star S01E02-E05",1,@"k"),
+        SampleRelease(@"North Star S01 Complete",2,@"l")],nil);
+    NSArray *anime = TFReleaseGroups(@[SampleRelease(@"[Team] Sky - 10 [720p]",3,@"m"),
+        SampleRelease(@"Sky - 02 [1080p]",1,@"n")],nil);
+    TFReleaseGroup *early = anime.firstObject;
+    NSArray *checks = @[
+        @(groups.count == 1 && first.releases.count == 4),
+        @(first.season == 1 && first.episode == 2),
+        @(first.releases.firstObject == b), @(any.releases.firstObject == a),
+        @(first.releases.lastObject == c),
+        @([[NSSet setWithArray:first.releases] isEqual:[NSSet setWithArray:versions]]),
+        @([[series valueForKey:@"season"] isEqual:@[@1,@1,@2,@10]]),
+        @([[series valueForKey:@"episode"] isEqual:@[@2,@10,@2,@2]]),
+        @(films.count == 2 && movie.releases.count == 2),
+        @([movie.label isEqual:@"Orbit (1980)"]), @(packs.count == 3),
+        @(anime.count == 2 && early.episode == 2),
+        @([TFReleaseDetails(b) rangeOfString:@"PT-BR"].location != NSNotFound)
+    ];
+    NSMutableArray *failed = [NSMutableArray array];
+    for (NSUInteger n=0; n<checks.count; ++n)
+        if (![[checks objectAtIndex:n] boolValue]) [failed addObject:@(n+1)];
+    return [NSString stringWithFormat:@"Release grouping %@ | %@/%@ local checks%@\n",
+        failed.count ? @"FAIL" : @"PASS", @(checks.count-failed.count), @(checks.count),
+        failed.count ? [NSString stringWithFormat:@" | failed %@",failed] : @""];
+}

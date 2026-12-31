@@ -335,3 +335,26 @@ static void testAdvancedFilters(void) {
     f.advanced = nil;
     OK(f.count==0 && AFFilterItems(@[i],f,[NSDate date]).count==1);
 }
+
+static void testGroupedAlternatives(void) {
+    AFItem *x = [AFItem new], *y = [AFItem new];
+    x.title = @"Orbit (2020) 1080p x264"; y.title = @"ORBIT.2020.720p.H264";
+    x.infoHash = @"aaa"; y.infoHash = @"bbb";
+    y.languageTag = @"en"; x.seeders = 12; y.seeders = 3;
+    NSArray *input = @[x,y];
+    TFReleaseGroup *group = TFReleaseGroups(input,@"English").firstObject;
+    OK(group.releases.firstObject == y && group.releases.count == 2);
+    OK([TFReleaseDetails(y) rangeOfString:@"English"].location != NSNotFound);
+    AFItemFilter *f = [AFItemFilter new];
+    f.advanced = @{@"resolution":@"1080p"};
+    NSArray *filtered = AFFilterItems(input,f,[NSDate date]);
+    TFReleaseGroup *single = TFReleaseGroups(filtered,@"English").firstObject;
+    EQ(single.key,group.key);
+    OK(single.releases.count == 1 && single.releases.firstObject == x);
+    OK(input.firstObject == x && input.lastObject == y);
+    x.title = y.title = @"Ambiguous";
+    OK(TFReleaseGroups(input,nil).count == 2);
+    x.title = @"Пример.S01E01"; y.title = @"Пример 1x01";
+    OK(TFReleaseGroups(input,nil).count == 1);
+    OK(!TFReleaseGroups(@[],nil).count);
+}

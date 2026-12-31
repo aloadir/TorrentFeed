@@ -4,6 +4,11 @@
 @interface AFSearchController () <UISearchBarDelegate>
 @end
 @implementation AFSearchController {
+    UISegmentedControl *_mode;
+    UIButton *_language;
+    NSString *_preferred;
+    NSMutableSet *_expanded;
+    NSArray *_groups, *_rows;
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
     NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
 }
@@ -14,7 +19,29 @@
     _bar.placeholder = @"Search movies and series"; _bar.delegate = self; _bar.autocorrectionType = UITextAutocorrectionTypeNo;
     _bar.autocapitalizationType = UITextAutocapitalizationTypeNone; _bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     AFStyleSearchBar(_bar);
-    self.tableView.tableHeaderView = _bar;
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0,0,self.view.bounds.size.width,98)];
+    header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    header.backgroundColor = AFBar();
+    [header addSubview:_bar];
+    NSUserDefaults *prefs = [NSUserDefaults standardUserDefaults];
+    _expanded = [NSMutableSet set];
+    _mode = [[UISegmentedControl alloc] initWithItems:@[@"Flat list",@"Grouped"]];
+    _mode.selectedSegmentIndex = [prefs boolForKey:@"groupSearchResults"] ? 1 : 0;
+    _mode.frame = CGRectMake(16,56,235,32);
+    _mode.tintColor = AFTint();
+    [_mode addTarget:self action:@selector(switchMode) forControlEvents:UIControlEventValueChanged];
+    [header addSubview:_mode];
+    _language = [UIButton buttonWithType:UIButtonTypeSystem];
+    _language.frame = CGRectMake(264,50,header.bounds.size.width-280,44);
+    _language.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _language.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    _language.tintColor = AFTint();
+    [_language addTarget:self action:@selector(chooseLanguage) forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:_language];
+    _preferred = [prefs stringForKey:@"groupLanguage"];
+    if (!_preferred.length || ![TFLanguageChoices() containsObject:_preferred]) _preferred = nil;
+    [self updateLanguage];
+    self.tableView.tableHeaderView = header;
     self.tableView.tableFooterView = [UIView new];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     [self.tableView registerClass:[AFItemCell class] forCellReuseIdentifier:@"i"];
@@ -33,6 +60,48 @@
     [super viewWillAppear:animated];
     [self updateSources];
 }
+- (void)updateLanguage {
+    _language.hidden = !_mode.selectedSegmentIndex;
+    [_language setTitle:[NSString stringWithFormat:@"Prefer language · %@ ▾", _preferred ?: @"Any"] forState:UIControlStateNormal];
+}
+- (void)buildRows {
+    if (!_mode.selectedSegmentIndex) { _rows = _items; return; }
+    NSMutableArray *list = [NSMutableArray array];
+    for (TFReleaseGroup *group in _groups) {
+        [list addObject:group];
+        if ([_expanded containsObject:group.key]) [list addObjectsFromArray:group.releases];
+    }
+    _rows = list;
+}
+- (void)regroup {
+    _groups = _mode.selectedSegmentIndex ? TFReleaseGroups(_items,_preferred) : nil;
+    [self buildRows];
+}
+- (void)switchMode {
+    [_bar resignFirstResponder];
+    [[NSUserDefaults standardUserDefaults] setBool:_mode.selectedSegmentIndex == 1 forKey:@"groupSearchResults"];
+    [self updateLanguage];
+    [self regroup];
+    [self.tableView reloadData];
+    [self.tableView setContentOffset:CGPointMake(0,-self.tableView.contentInset.top) animated:NO];
+}
+- (void)chooseLanguage {
+    [_bar resignFirstResponder];
+    NSArray *languages = TFLanguageChoices();
+    AFSheet(self,_language,@"Prefer in each group",[@[@"Any"] arrayByAddingObjectsFromArray:languages],^(NSInteger i) {
+        self->_preferred = i ? languages[i-1] : nil;
+        [[NSUserDefaults standardUserDefaults] setObject:self->_preferred ?: @"" forKey:@"groupLanguage"];
+        [self updateLanguage];
+        [self applyKeepingPosition:YES];
+    });
+}
+- (NSString *)rowKey:(id)row {
+    return [row isKindOfClass:[TFReleaseGroup class]] ? [(TFReleaseGroup *)row key] : [(AFItem *)row infoHash];
+}
+- (void)resetRows {
+    _items = nil; _rows = nil; _groups = nil;
+    [_expanded removeAllObjects];
+}
 - (void)pickSources {
     [_bar resignFirstResponder];
     __weak AFSearchController *me = self;
@@ -50,7 +119,7 @@
     _ids = ids;
     if (!_ids.count) {
         [_task cancel]; ++_run; _progress = nil; _failed = nil;
-        _all = nil; _items = nil; _follow.enabled = NO;
+        _all = nil; [self resetRows]; _follow.enabled = NO;
         [self.tableView reloadData];
         [self status:manager.sources.enabledIDs.count ? @"Choose a source in Sources." : @"No sources enabled. Turn on a source in Settings."];
     } else if (_searched) [self search:_searched];
@@ -76,17 +145,18 @@
     NSIndexPath *first = keep ? table.indexPathsForVisibleRows.firstObject : nil;
     NSString *anchor = nil;
     CGFloat delta = 0;
-    if (first && (NSUInteger)first.row < _items.count && table.contentOffset.y > 52) {
-        anchor = [_items[first.row] infoHash];
+    if (first && (NSUInteger)first.row < _rows.count && table.contentOffset.y > 98) {
+        anchor = [self rowKey:_rows[first.row]];
         delta = table.contentOffset.y - [table rectForRowAtIndexPath:first].origin.y;
     }
     _items = AFFilterItems(_all, f, [NSDate date]);
+    [self regroup];
     [self status:_items.count ? nil : @"Your filters hide every result. Change them in Filter."];
     [self.tableView reloadData];
     if (keep) {
         if (anchor.length) {
-            for (NSUInteger n = 0; n < _items.count; n++) {
-                if (![anchor isEqual:[_items[n] infoHash]]) continue;
+            for (NSUInteger n = 0; n < _rows.count; n++) {
+                if (![anchor isEqual:[self rowKey:_rows[n]]]) continue;
                 [table layoutIfNeeded];
                 CGFloat y = [table rectForRowAtIndexPath:[NSIndexPath indexPathForRow:n inSection:0]].origin.y + delta;
                 CGFloat end = table.contentSize.height - table.bounds.size.height + table.contentInset.bottom;
@@ -111,7 +181,7 @@
     if (!_ids.count) { _searched = q; return; }
     [_task cancel];
     NSInteger run = ++_run;
-    _searched = q; _items = nil; _all = nil; _follow.enabled = YES;
+    _searched = q; [self resetRows]; _all = nil; _follow.enabled = YES;
     _failed = nil;
     _progress = [NSString stringWithFormat:@"0/%@ sources", @(_ids.count)];
     [self.tableView reloadData]; [self status:@"Searching…"];
@@ -138,24 +208,66 @@
     };
     _task = [[TFProviderManager shared] search:q sourceIDs:_ids options:options progress:display completion:display];
 }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _items.count; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _rows.count; }
 - (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return (_all.count || _progress) ? 34 : 0; }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
     if (!_all.count && !_progress) return nil;
     NSString *count = AFCountText(_all.count, _items.count, _ids.count == 1 && [_ids containsObject:@"nyaa"] && _all.count >= 75);
+    if (_groups.count) count = [NSString stringWithFormat:@"%@ %@ · %@", @(_groups.count), _groups.count == 1 ? @"group" : @"groups", count];
     if (_progress) count = _all.count ? [NSString stringWithFormat:@"%@ · %@", _progress, count] : _progress;
     if (_failed && _all.count) count = [NSString stringWithFormat:@"%@ · %@", count, _failed];
     return AFCountHeader(count, t.bounds.size.width);
 }
-- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p { return [AFItemCell heightFor:_items[p.row] width:t.bounds.size.width]; }
+- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
+    id row = _rows[p.row];
+    return [row isKindOfClass:[TFReleaseGroup class]] ? 78 : [AFItemCell heightFor:row width:t.bounds.size.width] + (_mode.selectedSegmentIndex ? 22 : 0);
+}
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+    id row = _rows[p.row];
+    if ([row isKindOfClass:[TFReleaseGroup class]]) {
+        TFReleaseGroup *g = row;
+        UITableViewCell *cell = [t dequeueReusableCellWithIdentifier:@"group"];
+        if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"group"];
+        AFStyleCell(cell);
+        BOOL open = [_expanded containsObject:g.key];
+        cell.backgroundColor = open ? AFHead() : AFCard();
+        cell.textLabel.font = [UIFont boldSystemFontOfSize:17];
+        cell.textLabel.text = [NSString stringWithFormat:@"%@  %@",open ? @"▾" : @"▸",g.label];
+        AFItem *best = g.releases.firstObject;
+        NSMutableArray *meta = [NSMutableArray arrayWithObject:[NSString stringWithFormat:@"%@ %@",
+            @(g.releases.count),g.releases.count == 1 ? @"release" : @"releases"]];
+        NSString *details = TFReleaseDetails(best);
+        if (details.length) [meta addObject:details];
+        NSMutableArray *names = [NSMutableArray array];
+        for (NSString *key in best.providersForItem) [names addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
+        if (names.count) [meta addObject:[names componentsJoinedByString:@" + "]];
+        [meta addObject:[NSString stringWithFormat:@"%@ seeders",@(best.seeders)]];
+        cell.detailTextLabel.textColor = AFTint();
+        cell.detailTextLabel.text = [meta componentsJoinedByString:@"  ·  "];
+        cell.detailTextLabel.adjustsFontSizeToFitWidth = YES;
+        cell.detailTextLabel.minimumScaleFactor = 0.8;
+        cell.accessibilityHint = open ? @"Collapse releases" : @"Show releases, preferred first";
+        return cell;
+    }
     AFItemCell *c = [t dequeueReusableCellWithIdentifier:@"i" forIndexPath:p];
-    AFItem *i = _items[p.row];
-    [c show:i isNew:NO]; c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); };
+    AFItem *i = row;
+    [c show:i isNew:NO];
+    if (_mode.selectedSegmentIndex) [c showVersion:i preferred:p.row > 0 && [_rows[p.row-1] isKindOfClass:[TFReleaseGroup class]]];
+    c.onPlay = ^{ AFPlay(i); }; c.onCopy = ^{ AFCopyMagnet(i); };
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
-    AFItem *i = _items[p.row];
+    [t deselectRowAtIndexPath:p animated:YES];
+    id row = _rows[p.row];
+    if ([row isKindOfClass:[TFReleaseGroup class]]) {
+        TFReleaseGroup *group = row;
+        if ([_expanded containsObject:group.key]) [_expanded removeObject:group.key];
+        else [_expanded addObject:group.key];
+        [self buildRows];
+        [t reloadData];
+        return;
+    }
+    AFItem *i = row;
     [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:_category filter:@"0" sourceIDs:_ids] animated:YES];
 }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {

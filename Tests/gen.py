@@ -17,7 +17,7 @@ def done(h,m,classes,name):
         m=re.sub(r'@implementation %s\n'%c,lambda x:x.group(0)+' '.join(sy)+'\n',m,count=1)
     open(f'{out}/{name}.h','w').write(h); open(f'{out}/{name}.m','w').write(m)
 done(h,m,['AFFeedParser'],'TFNyaaFeed')
-done(open('../App/AFCore.h').read(),open('../App/AFCore.m').read(),['AFPiece','AFItem','AFItemFilter'],'AFCore')
+done(open('../App/AFCore.h').read(),open('../App/AFCore.m').read(),['AFPiece','AFItem','AFItemFilter','TFReleaseGroup'],'AFCore')
 done(open('../App/TFProvider.h').read(),open('../App/TFSearchCoordinator.m').read(),['TFResponse'],'TFProvider')
 done(open('../App/AFHistory.h').read(),open('../App/AFHistory.m').read(),['AFWatch'],'AFHistory')
 open(f'{out}/test.m','w').write(open('test.m').read())

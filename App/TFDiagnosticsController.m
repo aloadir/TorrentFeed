@@ -65,7 +65,23 @@
     _running = NO;
     [self releaseScreen];
     _run.title = @"Run all";
-    if ([state isEqual:@"Finished"]) { [_log appendString:TFMergeReport(_raw)]; [_log appendString:TFAdvancedReport()]; }
+    if ([state isEqual:@"Finished"]) {
+        [_log appendString:TFMergeReport(_raw)];
+        [_log appendString:TFAdvancedReport()];
+        [_log appendString:TFGroupingReport()];
+        NSArray *input = TFMergeItems(_raw);
+        NSArray *groups = TFReleaseGroups(input, nil);
+        NSMutableArray *restored = [NSMutableArray array];
+        NSUInteger multi = 0;
+        for (TFReleaseGroup *group in groups) {
+            [restored addObjectsFromArray:group.releases];
+            if (group.releases.count > 1) multi++;
+        }
+        BOOL intact = input.count == restored.count &&
+            [[NSSet setWithArray:input] isEqual:[NSSet setWithArray:restored]];
+        [_log appendFormat:@"Batch grouping %@ | releases %@ | groups %@ | multiple versions %@ | retained %@\n",
+            !input.count ? @"SKIP" : intact ? @"PASS" : @"FAIL", @(input.count), @(groups.count), @(multi), @(restored.count)];
+    }
     _raw = nil;
     [self show:[NSString stringWithFormat:@"%@ | PASS %@ | PARTIAL %@ | EMPTY %@ | FAIL %@ | SKIP %@",
         state, _counts[@"PASS"] ?: @0, _counts[@"PARTIAL"] ?: @0, _counts[@"EMPTY"] ?: @0,
