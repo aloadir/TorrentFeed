@@ -204,7 +204,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         case SecPieces: return @"Leave out the episode number, or the search will only find that one episode.";
         case SecSearch: return @"Nyaa matches the start of each word, so S02 also finds S02E05.";
         case SecOptions: return @"The iPad 2 has no hardware support for HEVC, 10-bit, AV1 or 4K video. Hiding goes by the title, so it misses files that don't say.";
-        default: return _previewStatus ?: (_preview && !_preview.count) ? @"Nothing found. Turn off a piece or try another category." : nil;
+        default: return _previewStatus ?: ((_preview && !_preview.count) ? @"Nothing found. Turn off a piece or try another category." : nil);
     }
 }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {

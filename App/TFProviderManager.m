@@ -8,7 +8,10 @@
     return manager;
 }
 - (instancetype)init {
-    if ((self = [super init])) _providers = @[ [TFNyaaProvider new] ];
+    if ((self = [super init])) {
+        _providers = @[ [TFNyaaProvider new] ];
+        _sources = [[TFSourcePreferences alloc] initWithIDs:[_providers valueForKey:@"identifier"] defaults:[NSUserDefaults standardUserDefaults]];
+    }
     return self;
 }
 - (id<TFProvider>)providerWithID:(NSString *)identifier {
@@ -18,8 +21,9 @@
 - (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options
                      completion:(TFSearchCompletion)done {
     NSMutableArray *selected = [NSMutableArray array];
+    NSArray *enabled = self.sources.enabledIDs;
     for (id<TFProvider> p in self.providers) {
-        if (!ids || [ids containsObject:p.identifier]) [selected addObject:p];
+        if ([enabled containsObject:p.identifier] && (!ids || [ids containsObject:p.identifier])) [selected addObject:p];
     }
     TFSearchCoordinator *search = [[TFSearchCoordinator alloc] initWithProviders:selected];
     [search start:query options:options completion:done];

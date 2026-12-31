@@ -1,3 +1,4 @@
+#import "TFProvider.h"
 #import "AFUI.h"
 
 @interface AFSeriesCell : UITableViewCell
@@ -82,6 +83,11 @@
 - (void)setEditing:(BOOL)e animated:(BOOL)a { [super setEditing:e animated:a]; if (!e) [self changed]; }
 - (void)find { AFSelectTab(AFTabSearch); }
 - (void)pull {
+    if (![TFProviderManager shared].sources.enabledIDs.count) {
+        [self.refreshControl endRefreshing];
+        AFToast(@"Enable a source in Settings to refresh.");
+        return;
+    }
     [[AFStore shared] refreshAll:^(NSInteger failed) {
         [self.refreshControl endRefreshing];
         if (failed) AFToast(failed == 1 ? @"1 search couldn't be checked" : [NSString stringWithFormat:@"%ld searches couldn't be checked", (long)failed]);

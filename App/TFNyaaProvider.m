@@ -5,6 +5,8 @@
 @implementation TFNyaaProvider
 - (NSString *)identifier { return @"nyaa"; }
 - (NSString *)name { return @"Nyaa"; }
+- (NSString *)host { return @"nyaa.si"; }
+- (NSString *)testQuery { return @"1080p"; }
 - (id<TFCancellable>)search:(NSString *)q options:(NSDictionary *)options completion:(TFProviderCompletion)done {
     NSString *c = options[@"category"], *f = options[@"filter"];
     NSURL *url = [NSURL URLWithString:AFFeedURLString(q, c, f)];

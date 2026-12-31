@@ -1,3 +1,4 @@
+#import "TFProvider.h"
 #import "AFUI.h"
 #import "AFStream.h"
 
@@ -210,7 +211,7 @@ static const CGFloat kPad = 16, kButton = 92;
     if ((self = [super initWithStyle:s reuseIdentifier:r])) {
         AFStyleCell(self);
         _title = [UILabel new]; _title.font = [AFItemCell titleFont]; _title.textColor = AFInk(); _title.numberOfLines = 3;
-        _meta = [UILabel new];
+        _meta = [UILabel new]; _meta.adjustsFontSizeToFitWidth = YES; _meta.minimumScaleFactor = 0.8;
         _play = [UIButton buttonWithType:UIButtonTypeSystem];
         [_play setTitle:@"Play" forState:UIControlStateNormal];
         _play.titleLabel.font = [UIFont boldSystemFontOfSize:16];
@@ -230,6 +231,8 @@ static const CGFloat kPad = 16, kButton = 92;
         [m appendAttributedString:[[NSAttributedString alloc] initWithString:t attributes:
             @{ NSForegroundColorAttributeName: c, NSFontAttributeName: bold ? [UIFont boldSystemFontOfSize:14] : [UIFont systemFontOfSize:14] }]];
     };
+    NSString *source = [[TFProviderManager shared] providerWithID:i.sourceID].name ?: i.sourceID;
+    if (source.length) put([source stringByAppendingString:@"    "], AFTint(), YES);
     if (isNew) put(@"NEW    ", AFTint(), YES);
     put([NSString stringWithFormat:@"%@    ", i.sizeText.length ? i.sizeText : @"?"], AFInk(), YES);
     put([NSString stringWithFormat:@"%ld seeders", (long)i.seeders], i.seeders ? AFGreen() : AFRed(), YES);

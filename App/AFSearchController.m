@@ -5,9 +5,9 @@
 @end
 @implementation AFSearchController {
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
-    NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
+    BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
 }
-- (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = @"0_0"; } return self; }
+- (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = TFSearchCategory(); } return self; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     _bar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)];
@@ -25,42 +25,56 @@
     _follow.enabled = NO;
     _filterButton = [[UIBarButtonItem alloc] initWithTitle:@"Filter" style:UIBarButtonItemStylePlain target:self action:@selector(openFilter)];
     self.navigationItem.rightBarButtonItems = @[ _follow, _filterButton ];
-    _filterButton.title = AFFilterTitle([[AFItemFilterController filterNamed:@"search"] count]);
-    [self category:_category];
-    [self status:@"Search Nyaa for a title. Then tap Play to watch, tap a title to follow it, or hold it to copy its magnet link."];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Sources" style:UIBarButtonItemStylePlain target:self action:@selector(pickSources)];
+    [self updateSources];
+    [self apply];
+}
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self updateSources];
+}
+- (void)pickSources {
+    [_bar resignFirstResponder];
+    __weak AFSearchController *me = self;
+    AFShowPanel(self, [[TFSourcesController alloc] initWithApplied:^{ [me updateSources]; }], self.navigationItem.leftBarButtonItem);
+}
+- (void)updateSources {
+    TFProviderManager *manager = [TFProviderManager shared];
+    NSArray *ids = manager.sources.selectedIDs;
+    NSString *label = manager.sources.usesAll && ids.count ? @"All" :
+        ids.count == 1 ? [manager providerWithID:ids.firstObject].name :
+        [NSString stringWithFormat:@"%lu", (unsigned long)ids.count];
+    self.navigationItem.leftBarButtonItem.title = [NSString stringWithFormat:@"Sources (%@)", label];
+    if ([_ids isEqualToArray:ids] && _usesAll == manager.sources.usesAll) return;
+    _usesAll = manager.sources.usesAll;
+    _ids = ids;
+    if (!_ids.count) {
+        [_task cancel]; ++_run;
+        _all = nil; _items = nil; _follow.enabled = NO;
+        [self.tableView reloadData];
+        [self status:manager.sources.enabledIDs.count ? @"Choose a source in Sources." : @"No sources enabled. Turn on a source in Settings."];
+    } else if (_searched) [self search:_searched];
+    else [self status:@"Search for a title. Tap Play to watch, tap a title to follow it, or hold it to copy its magnet link."];
 }
 - (void)openFilter {
     [_bar resignFirstResponder];
     __weak AFSearchController *me = self;
     AFShowPanel(self, [[AFItemFilterController alloc] initWithName:@"search" changed:^{ [me apply]; }], _filterButton);
 }
-// Order and filter what Nyaa sent; nothing is searched again.
+// Only category changes require a new request.
 - (void)apply {
     AFItemFilter *f = [AFItemFilterController filterNamed:@"search"];
-    _filterButton.title = AFFilterTitle([f count]);
+    NSString *category = TFSearchCategory();
+    _filterButton.title = AFFilterTitle([f count] + ![category isEqualToString:@"0_0"]);
+    if (![_category isEqualToString:category]) {
+        _category = category;
+        if (_searched && _ids.count) { [self search:_searched]; return; }
+    }
     if (!_all.count) return;                    // nothing found yet: the message on screen stays
     _items = AFFilterItems(_all, f, [NSDate date]);
     [self status:_items.count ? nil : @"Your filters hide every result. Change them in Filter."];
     [self.tableView reloadData];
     [self.tableView setContentOffset:CGPointMake(0, -self.tableView.contentInset.top) animated:NO];
-}
-- (void)category:(NSString *)c {
-    _category = c;
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:AFCategoryName(c) style:UIBarButtonItemStylePlain target:self action:@selector(pickCategory)];
-}
-- (void)pickCategory {
-    [_bar resignFirstResponder];
-    NSMutableArray *n = [NSMutableArray array];
-    for (NSString *c in AFCategoryCodes()) [n addObject:AFCategoryName(c)];
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Search in" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [n enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *stop) {
-        [a addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
-            [self category:AFCategoryCodes()[i]];
-            if (self->_searched) [self search:self->_searched];
-        }]];
-    }];
-    a.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
-    AFPresent(self, a);
 }
 - (void)status:(NSString *)s { _status.text = s; _status.hidden = !s; }
 - (void)followSearch {
@@ -72,11 +86,14 @@
     if (q.length) [self search:q];
 }
 - (void)search:(NSString *)q {
+    if (!_ids.count) { _searched = q; return; }
     [_task cancel];
     NSInteger run = ++_run;
     _searched = q; _items = nil; _all = nil; _follow.enabled = YES;
     [self.tableView reloadData]; [self status:@"Searching…"];
-    _task = [[TFProviderManager shared] fetchQuery:q category:_category filter:@"0" completion:^(NSArray *items, NSError *error) {
+    NSDictionary *options = @{@"nyaa": @{@"category":_category, @"filter":@"0"}};
+    _task = [[TFProviderManager shared] search:q sourceIDs:_ids options:options
+                                  completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
         if (run != self->_run) return;
         self->_all = items;
         [self status:error ? AFExplain(error) : items.count ? nil : @"Nothing found. Try fewer words, another spelling or another category."];

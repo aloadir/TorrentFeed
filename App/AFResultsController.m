@@ -1,3 +1,4 @@
+#import "TFProvider.h"
 #import "AFUI.h"
 
 @implementation AFResultsController {
@@ -64,7 +65,7 @@
     vis = AFFilterItems(vis, f, [NSDate date]);
     _shown = vis;
     _status.hidden = vis.count > 0;
-    _status.text = _busy ? @"Checking Nyaa…" : _total ? @"Your filters hide every result. Change them in Filter." : _s.lastError ? _s.lastError : _hidden ? @"Every result is in a format you chose to hide."
+    _status.text = ![TFProviderManager shared].sources.enabledIDs.count ? @"Enable a source in Settings to refresh." : _busy ? @"Checking Nyaa…" : _total ? @"Your filters hide every result. Change them in Filter." : _s.lastError ? _s.lastError : _hidden ? @"Every result is in a format you chose to hide."
         : @"No results yet. Pull down to check again, or tap Edit search.";
     [self.tableView reloadData];
     [self footer];

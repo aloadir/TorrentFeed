@@ -20,6 +20,8 @@
 }
 - (NSString *)identifier { return _key; }
 - (NSString *)name { return _key; }
+- (NSString *)host { return @"example.org"; }
+- (NSString *)testQuery { return @"test"; }
 - (void)cancel { cancelled = YES; }
 - (id<TFCancellable>)search:(NSString *)q options:(NSDictionary *)options completion:(TFProviderCompletion)done {
     starts++;
@@ -69,4 +71,33 @@ static void testProviders(void) {
         finished++; OK(items && items.count == 0 && !error);
     }];
     [a reply:@[]]; OK(finished == 3);
+}
+
+static void testSourcePreferences(void) {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults removeObjectForKey:@"disabledSourceIDs"];
+    [defaults removeObjectForKey:@"searchSourceIDs"];
+    NSArray *ids = @[@"a", @"b", @"c"];
+    TFSourcePreferences *s = [[TFSourcePreferences alloc] initWithIDs:ids defaults:defaults];
+    OK(s.usesAll && [s.selectedIDs isEqual:ids]);
+    [s setEnabled:NO source:@"b"];
+    OK([s.selectedIDs isEqual:(@[@"a", @"c"])]);
+    OK(![s selectIDs:@[]] && ![s selectIDs:@[@"b"]] && s.usesAll);
+    OK([s selectIDs:@[@"c"]] && !s.usesAll);
+    [s setEnabled:NO source:@"c"];
+    OK(!s.selectedIDs.count && s.enabledIDs.count == 1);
+    [s setEnabled:YES source:@"c"];
+    OK([s.selectedIDs isEqual:@[@"c"]]);
+    NSArray *pair = @[@"c", @"a", @"a"];
+    OK([s selectIDs:pair]);
+    TFSourcePreferences *again = [[TFSourcePreferences alloc] initWithIDs:@[@"b",@"a",@"c",@"d"] defaults:defaults];
+    OK(!again.usesAll && [again.selectedIDs isEqual:(@[@"a", @"c"])]);
+    OK(![again.enabledIDs containsObject:@"b"]);
+    OK([again selectIDs:nil] && again.usesAll && again.selectedIDs.count == 3);
+    for (NSString *key in again.enabledIDs) [again setEnabled:NO source:key];
+    OK(!again.enabledIDs.count && !again.selectedIDs.count && ![again selectIDs:nil]);
+    [again setEnabled:YES source:@"b"];
+    OK([again.selectedIDs isEqual:@[@"b"]]);
+    [defaults removeObjectForKey:@"disabledSourceIDs"];
+    [defaults removeObjectForKey:@"searchSourceIDs"];
 }

@@ -11,6 +11,7 @@ static NSString *item(int id,NSString*t,NSString*date,NSString*size,int s,int l,
 #import "providers.h"
 int main(){@autoreleasepool{
  testProviders();
+ testSourcePreferences();
  EQ(Q(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"SubsPlease Sora no Tabi 1080p");
  OK([AFFeedURLString(@"sample",nil,nil) hasSuffix:@"q=sample&c=0_0&f=0"]);
  EQ(N(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"Sora no Tabi");

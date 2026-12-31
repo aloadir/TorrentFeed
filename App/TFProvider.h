@@ -1,3 +1,4 @@
+#import "TFSourcePreferences.h"
 #import "AFCore.h"
 
 // Search lifecycle and provider callbacks are serialized on the main thread.
@@ -18,6 +19,7 @@ typedef void (^TFProviderCompletion)(TFResponse *response);
 @protocol TFProvider <NSObject>
 @property (nonatomic, readonly) NSString *identifier;
 @property (nonatomic, readonly) NSString *name;
+@property (nonatomic, readonly) NSString *host, *testQuery;
 // Return a cancellation handle and deliver one asynchronous response on main.
 - (id<TFCancellable>)search:(NSString *)query options:(NSDictionary *)options completion:(TFProviderCompletion)done;
 @end
@@ -39,6 +41,7 @@ typedef void (^TFSearchCompletion)(NSArray *items, NSError *error, NSDictionary 
 @interface TFProviderManager : NSObject
 + (instancetype)shared;
 @property (nonatomic, readonly) NSArray *providers;
+@property (nonatomic, readonly) TFSourcePreferences *sources;
 - (id<TFProvider>)providerWithID:(NSString *)identifier;
 // nil IDs means all providers. An empty or unknown selection never widens a search.
 - (TFSearchCoordinator *)search:(NSString *)query sourceIDs:(NSArray *)ids options:(NSDictionary *)options

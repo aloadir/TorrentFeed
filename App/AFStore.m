@@ -127,6 +127,11 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     [self setSeen:items for:s]; s.newCount = 0; [self save];
 }
 - (void)refresh:(AFSeries *)s completion:(void (^)(NSArray *, NSError *))done {
+    if (![TFProviderManager shared].sources.enabledIDs.count) {
+        if (done) done(nil, [NSError errorWithDomain:@"TorrentFeed" code:3 userInfo:
+            @{NSLocalizedDescriptionKey: @"Enable a source in Settings to refresh."}]);
+        return;
+    }
     NSString *asked = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
     [[TFProviderManager shared] fetchQuery:[s fullQuery] category:s.category filter:s.filter completion:^(NSArray *items, NSError *error) {
         NSString *now = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
@@ -148,6 +153,11 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 }
 // One at a time with a short pause, to stay polite to the site.
 - (void)next:(NSArray *)list at:(NSUInteger)i failed:(NSInteger)failed done:(void (^)(NSInteger))done {
+    if (![TFProviderManager shared].sources.enabledIDs.count) {
+        _refreshing = NO;
+        if (done) done(0);
+        return;
+    }
     if (i >= list.count) {
         _refreshing = NO;
         if (list.count && failed < (NSInteger)list.count) [[NSUserDefaults standardUserDefaults] setObject:[NSDate date] forKey:@"lastRefreshAll"];

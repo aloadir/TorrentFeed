@@ -22,6 +22,12 @@ UIView *AFCountHeader(NSString *text, CGFloat width) {
     return v;
 }
 
+static NSString *const CategoryKey = @"searchNyaaCategory";
+NSString *TFSearchCategory(void) {
+    NSString *c = [[NSUserDefaults standardUserDefaults] stringForKey:CategoryKey];
+    return c && [AFCategoryCodes() containsObject:c] ? c : @"0_0";
+}
+
 @implementation AFItemFilterController { AFItemFilter *_f; NSString *_name; void (^_changed)(void); UISwitch *_dead; }
 // The order and the 0 seeders switch are remembered; the time interval lasts until the app closes.
 + (AFItemFilter *)filterNamed:(NSString *)name {
@@ -60,17 +66,18 @@ UIView *AFCountHeader(NSString *text, CGFloat width) {
 }
 - (void)flipped { _f.hideDead = _dead.on; [self save]; }
 - (void)clear {
+    if ([_name isEqualToString:@"search"]) [[NSUserDefaults standardUserDefaults] removeObjectForKey:CategoryKey];
     _f.order = AFOrderNewest; _f.span = 0; _f.hideDead = NO;
     [_dead setOn:NO animated:YES]; [self marks]; [self save];
 }
-- (BOOL)on:(NSIndexPath *)p { return p.section == 0 ? _f.order == p.row : p.section == 2 ? _f.span == p.row : NO; }
+- (BOOL)on:(NSIndexPath *)p { return p.section == 0 ? _f.order == p.row : p.section == 2 ? _f.span == p.row : p.section == 3 && [TFSearchCategory() isEqualToString:AFCategoryCodes()[p.row]]; }
 - (void)marks {
     for (NSIndexPath *p in self.tableView.indexPathsForVisibleRows)
         [self.tableView cellForRowAtIndexPath:p].accessoryType = [self on:p] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? AFOrderCount : s == 1 ? 1 : AFSpanCount; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Order", @"Seeders", @"Uploaded" ][s]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return [_name isEqualToString:@"search"] ? 4 : 3; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == 0 ? AFOrderCount : s == 1 ? 1 : s == 2 ? AFSpanCount : AFCategoryCodes().count; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Order", @"Seeders", @"Uploaded", @"Nyaa category" ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return s == 2 ? @"These options work on the results Nyaa sends, which are the 75 newest at most." : nil;
 }
@@ -78,7 +85,7 @@ UIView *AFCountHeader(NSString *text, CGFloat width) {
     UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"f"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"f"];
     AFStyleCell(c);
     c.tintColor = AFTint();
-    c.textLabel.text = p.section == 0 ? AFOrderName(p.row) : p.section == 1 ? @"Hide 0 seeders" : AFSpanName(p.row);
+    c.textLabel.text = p.section == 0 ? AFOrderName(p.row) : p.section == 1 ? @"Hide 0 seeders" : p.section == 2 ? AFSpanName(p.row) : AFCategoryName(AFCategoryCodes()[p.row]);
     c.accessoryView = p.section == 1 ? _dead : nil;
     c.selectionStyle = p.section == 1 ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
     c.accessoryType = [self on:p] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
@@ -87,7 +94,9 @@ UIView *AFCountHeader(NSString *text, CGFloat width) {
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
     if (p.section == 1) return;
-    if (p.section == 0) _f.order = p.row; else _f.span = p.row;
+    if (p.section == 0) _f.order = p.row;
+    else if (p.section == 2) _f.span = p.row;
+    else [[NSUserDefaults standardUserDefaults] setObject:AFCategoryCodes()[p.row] forKey:CategoryKey];
     [self marks]; [self save];
 }
 @end

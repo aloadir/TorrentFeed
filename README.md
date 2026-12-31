@@ -1,10 +1,18 @@
 # TorrentFeed
 
-TorrentFeed 1.0.1 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.0.2 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 2
+## Stage 3
 
-Install 1.0.1 over 1.0.0 to retain your saved searches, settings and history. Existing cached results are read as Nyaa entries. The search screen, previews, refreshes and connection test use the same provider manager.
+Install 1.0.2 over 1.0.1 to retain your saved searches, settings and history. Existing cached results are read as Nyaa entries. The search screen, previews, refreshes and connection test use the same provider manager.
+
+### Choosing sources
+
+Open Search → Sources to choose providers. All sources includes every enabled provider, including new ones added in future releases. To pin a specific list, clear All sources, check one or more names and tap Apply. Cancel or tap outside the panel to discard changes. The current search runs again when its selection changes.
+
+Settings → Sources controls which providers are available. Disabling the last source pauses searches and refreshes. Cached results, playback and History remain available. Enabling a previously selected source restores it unless you changed the selection. The Connection section offers a separate test for each provider.
+
+In Search → Filter, scroll to Nyaa category to choose Everything, Live action or an anime category. Clear all resets this category to Everything. Editing a saved search uses its own category.
 
 ### Provider development
 
@@ -15,7 +23,7 @@ TFSearchCoordinator runs up to three requests per search. It preserves source or
 ## Features
 
 - **Following** stores searches, checks for new releases and shows a badge.
-- **Search** uses Nyaa RSS. The initial category is Everything. Choose Live action to narrow results to live-action videos. Multiple providers and the Sources selector are planned for later stages.
+- **Search** uses Nyaa RSS. The initial category is Everything. Choose Live action to narrow results to live-action videos. Each result shows its source.
 - **Stream** accepts magnet links, plays compatible MP4 and MKV files and offers file selection, subtitles and audio tracks.
 - **History** keeps the most recent 50 torrents and remembers the playback position for each video.
 - **Settings** includes three themes, automatic refresh, stream logs and Nyaa diagnostics.
@@ -29,7 +37,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.1 in Settings.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.2 in Settings.
 3. Run the Nyaa test and copy the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
@@ -53,7 +61,7 @@ sudo apt install clang gobjc libgnustep-base-dev libblocksruntime-dev python3
 Tests/run.sh
 ```
 
-These tests use simulated sources for queueing, cancellation, late replies and partial failures. They also cover parsing, sorting, filtering, date corrections, magnet links and history. For the binary import check, install Python LIEF and run tools/check_imports.py with the executable and the unpacked iPhoneOS9.3.sdk directory. Playback and UI checks require an iPad.
+These tests cover source selection, restoring preferences, and disabling all sources. They use simulated sources for queueing, cancellation, late replies and partial failures. They also cover parsing, sorting, filtering, date corrections, magnet links and history. For the binary import check, install Python LIEF and run tools/check_imports.py with the executable and the unpacked iPhoneOS9.3.sdk directory. Playback and UI checks require an iPad.
 
 ## Credits
 

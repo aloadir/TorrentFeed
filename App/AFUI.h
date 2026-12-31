@@ -22,6 +22,7 @@ void AFPresent(UIViewController *vc, UIAlertController *a);
 UIKeyboardAppearance AFKeyboard(void);
 UIBarStyle AFBarStyle(void);
 NSString *AFDateText(NSDate *d);
+NSString *TFSearchCategory(void);
 NSString *AFCategoryName(NSString *code), *AFFilterName(NSString *code);
 NSArray *AFCategoryCodes(void), *AFFilterCodes(void);
 void AFToast(NSString *text);
@@ -49,6 +50,9 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 @interface AFTableController : UITableViewController
 @end
 @interface AFSeriesController : AFTableController
+@end
+@interface TFSourcesController : AFTableController
+- (instancetype)initWithApplied:(void (^)(void))applied;
 @end
 @interface AFSearchController : AFTableController
 @end

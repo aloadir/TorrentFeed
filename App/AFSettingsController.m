@@ -1,7 +1,7 @@
 #import "AFUI.h"
 #import "TFProvider.h"
 
-enum { SecTheme, SecCheck, SecStream, SecConnection, SecAbout, SecCount };
+enum { SecTheme, SecCheck, SecStream, SecSources, SecConnection, SecAbout, SecCount };
 
 @implementation AFSettingsController { UISwitch *_auto; NSString *_report; BOOL _busy; }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = @"Settings"; return self; }
@@ -28,34 +28,51 @@ enum { SecTheme, SecCheck, SecStream, SecConnection, SecAbout, SecCount };
     _report = [l componentsJoinedByString:@"\n"]; _busy = NO;
     [self.tableView reloadData];
 }
-- (void)testNyaa {
+- (void)toggleSource:(UISwitch *)sender {
+    TFProviderManager *manager = [TFProviderManager shared];
+    id<TFProvider> provider = manager.providers[sender.tag];
+    [manager.sources setEnabled:sender.on source:provider.identifier];
+    if (!_busy) _report = nil;
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:SecConnection] withRowAnimation:UITableViewRowAnimationNone];
+}
+- (NSInteger)sourceCount { return [TFProviderManager shared].providers.count; }
+- (void)testSource:(id<TFProvider>)provider {
     if (_busy) return;
-    [self begin:@"Connecting to nyaa.si…"];
+    if (![[TFProviderManager shared].sources.enabledIDs containsObject:provider.identifier]) {
+        AFToast(@"Enable this source first."); return;
+    }
+    [self begin:[NSString stringWithFormat:@"Connecting to %@…", provider.host]];
     AFClient *c = [AFClient shared];
     NSDate *start = [NSDate date];
-    [[TFProviderManager shared] search:@"1080p" sourceIDs:@[@"nyaa"] options:@{}
+    [[TFProviderManager shared] search:provider.testQuery sourceIDs:@[provider.identifier] options:@{}
                             completion:^(NSArray *items, NSError *e, NSDictionary *responses) {
-        TFResponse *result = responses[@"nyaa"];
+        TFResponse *result = responses[provider.identifier];
         NSMutableArray *l = [NSMutableArray array];
-        [l addObject:items ? @"It works: the app can read Nyaa's feed." : [@"It failed: " stringByAppendingString:AFExplain(e)]];
-        [l addObject:[@"Certificate: " stringByAppendingString:[c certificateNoteFor:@"nyaa.si"]]];
+        [l addObject:provider.name];
+        [l addObject:items ? @"Connection and search succeeded." : [@"It failed: " stringByAppendingString:AFExplain(e)]];
+        [l addObject:[@"Certificate: " stringByAppendingString:[c certificateNoteFor:provider.host]]];
         [l addObject:result.status ? [NSString stringWithFormat:@"Answer: HTTP %ld, %@, %lu bytes", (long)result.status, result.mimeType ?: @"no type", (unsigned long)result.bytes] : @"Answer: none"];
         if (items) [l addObject:[NSString stringWithFormat:@"Entries read: %lu, newest %@", (unsigned long)items.count, AFDateText([items.firstObject date])]];
         [self finish:l start:start error:e];
     }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return SecCount; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return s == SecTheme ? 3 : s == SecConnection ? (_report ? (_busy ? 2 : 3) : 1) : 1; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Connection", @"About" ][s]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    if (s == SecSources) return self.sourceCount;
+    if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
+    return s == SecTheme ? 3 : 1;
+}
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Sources", @"Connection", @"About" ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
               @"What the Stream tab did, in this session and the one before. It helps to find out why a video stopped or didn't open.",
+              @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad.",
               @"If something doesn't load, run the test and copy the report.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
-    if (p.section == SecConnection && p.row == 1) return ceil([_report boundingRectWithSize:CGSizeMake(t.bounds.size.width - 48, 2000)
+    if (p.section == SecConnection && p.row == self.sourceCount) return ceil([_report boundingRectWithSize:CGSizeMake(t.bounds.size.width - 48, 2000)
         options:NSStringDrawingUsesLineFragmentOrigin attributes:[self reportFont] context:nil].size.height) + 32;
     return 50;
 }
@@ -69,14 +86,33 @@ enum { SecTheme, SecCheck, SecStream, SecConnection, SecAbout, SecCount };
     else if (p.section == SecCheck) { c.textLabel.text = @"Check when the app opens"; c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.section == SecStream) { c.textLabel.text = @"Log"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
-    else if (p.row == 1) {
+    else if (p.section == SecSources) {
+        TFProviderManager *manager = [TFProviderManager shared];
+        id<TFProvider> provider = manager.providers[p.row];
+        UISwitch *toggle = [UISwitch new];
+        toggle.tag = p.row;
+        toggle.onTintColor = AFFill();
+        toggle.on = [manager.sources.enabledIDs containsObject:provider.identifier];
+        toggle.accessibilityLabel = provider.name;
+        [toggle addTarget:self action:@selector(toggleSource:) forControlEvents:UIControlEventValueChanged];
+        c.textLabel.text = provider.name;
+        c.detailTextLabel.text = provider.host;
+        c.accessoryView = toggle;
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+    }
+    else if (p.row == self.sourceCount) {
         c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
         AFStyleCell(c);
         c.textLabel.text = _report; c.textLabel.numberOfLines = 0; c.textLabel.font = [self reportFont][NSFontAttributeName];
         c.selectionStyle = UITableViewCellSelectionStyleNone;
     } else {
-        c.textLabel.text = @[ @"Test the connection to Nyaa", @"", @"Copy report" ][p.row];
-        c.textLabel.textColor = _busy ? AFSoft() : AFTint();
+        BOOL available = !_busy;
+        if (p.row < self.sourceCount) {
+            id<TFProvider> provider = [TFProviderManager shared].providers[p.row];
+            c.textLabel.text = [NSString stringWithFormat:@"Test the connection to %@", provider.name];
+            available = available && [[TFProviderManager shared].sources.enabledIDs containsObject:provider.identifier];
+        } else c.textLabel.text = @"Copy report";
+        c.textLabel.textColor = available ? AFTint() : AFSoft();
     }
     return c;
 }
@@ -89,7 +125,7 @@ enum { SecTheme, SecCheck, SecStream, SecConnection, SecAbout, SecCount };
     }
     if (p.section == SecStream) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
     if (p.section != SecConnection) return;
-    if (p.row == 0) [self testNyaa];
-    else if (p.row == 2) { [UIPasteboard generalPasteboard].string = _report; AFToast(@"Report copied"); }
+    if (p.row < self.sourceCount) [self testSource:[TFProviderManager shared].providers[p.row]];
+    else if (p.row == self.sourceCount + 1) { [UIPasteboard generalPasteboard].string = _report; AFToast(@"Report copied"); }
 }
 @end

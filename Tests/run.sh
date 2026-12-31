@@ -7,5 +7,5 @@ INC=$(ls -d /usr/lib/gcc/*/*/include/objc | tail -1)
 FLAGS=$(gnustep-config --objc-flags | tr ' ' '\n' | grep -vE '^-fblocks|^-M|^-g|^-O' | tr '\n' ' ')
 cd "$W"
 clang $FLAGS -isystem "$(dirname "$INC")" -fobjc-runtime=gcc -fblocks -fconstant-string-class=NSConstantString -w \
-  test.m AFCore.m AFHistory.m TFProvider.m TFNyaaFeed.m -o run -lBlocksRuntime $(gnustep-config --base-libs)
+  test.m AFCore.m AFHistory.m TFProvider.m TFNyaaFeed.m TFSourcePreferences.m -o run -lBlocksRuntime $(gnustep-config --base-libs)
 ./run

@@ -22,3 +22,6 @@ done(open('../App/TFProvider.h').read(),open('../App/TFSearchCoordinator.m').rea
 done(open('../App/AFHistory.h').read(),open('../App/AFHistory.m').read(),['AFWatch'],'AFHistory')
 open(f'{out}/test.m','w').write(open('test.m').read())
 open(f'{out}/providers.h','w').write(open('providers.h').read())
+for suffix in ('.h', '.m'):
+    filename = 'TFSourcePreferences' + suffix
+    open(f'{out}/{filename}', 'w').write(open('../App/' + filename).read())
