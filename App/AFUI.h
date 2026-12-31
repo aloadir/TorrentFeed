@@ -53,6 +53,7 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 @interface AFSeriesController : AFTableController
 @end
 @interface TFSourcesController : AFTableController
+- (instancetype)initWithSelection:(NSArray *)ids apply:(void (^)(NSArray *))apply;
 - (instancetype)initWithApplied:(void (^)(void))applied;
 @end
 @interface AFSearchController : AFTableController

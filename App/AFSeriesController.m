@@ -21,6 +21,19 @@
 }
 - (void)show:(AFSeries *)s {
     _name.text = s.name;
+    if (s.savedTorrent) {
+        AFItem *item = s.torrentItem;
+        NSMutableArray *labels = [NSMutableArray arrayWithObject:@"Saved torrent"];
+        if (item.sizeText.length) [labels addObject:item.sizeText];
+        for (NSString *key in item.providersForItem)
+            [labels addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
+        _query.text = [labels componentsJoinedByString:@"  ·  "];
+        _latest.textColor = AFSoft();
+        _latest.text = [s.name isEqual:item.title] ? @"Tap to play  ·  Hold for options" : item.title;
+        _badge.hidden = YES;
+        [self setNeedsLayout];
+        return;
+    }
     _query.text = [NSString stringWithFormat:@"Search: %@", [s fullQuery]];
     _latest.textColor = s.lastError ? AFRed() : AFSoft();
     _latest.text = s.lastError ? [@"Last check failed: " stringByAppendingString:s.lastError]
@@ -55,6 +68,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.tableView.rowHeight = 88;
+    [self.tableView addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(held:)]];
     self.tableView.tableFooterView = [UIView new];
     [self.tableView registerClass:[AFSeriesCell class] forCellReuseIdentifier:@"s"];
     self.navigationItem.leftBarButtonItem = self.editButtonItem;
@@ -63,7 +77,7 @@
     [self.refreshControl addTarget:self action:@selector(pull) forControlEvents:UIControlEventValueChanged];
     _empty = [UILabel new];
     _empty.numberOfLines = 0; _empty.textAlignment = NSTextAlignmentCenter; _empty.textColor = AFSoft(); _empty.font = [UIFont systemFontOfSize:18];
-    _empty.text = @"No saved searches yet.\n\nTap + to search for a movie or series, then tap a title to follow it.";
+    _empty.text = @"No saved searches or torrents yet.\n\nTap + to search for a movie or series, then tap a title to save the torrent or use Follow this search.";
     [self changed];
 }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self changed]; }
@@ -100,7 +114,51 @@
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
-    [self.navigationController pushViewController:[[AFResultsController alloc] initWithSeries:[AFStore shared].series[p.row]] animated:YES];
+    AFSeries *entry = [AFStore shared].series[p.row];
+    if (entry.savedTorrent) {
+        [t deselectRowAtIndexPath:p animated:YES];
+        AFPlay(entry.torrentItem);
+        return;
+    }
+    [self.navigationController pushViewController:[[AFResultsController alloc] initWithSeries:entry] animated:YES];
+}
+- (void)renameEntry:(AFSeries *)entry {
+    UIAlertController *dialog = [UIAlertController alertControllerWithTitle:@"Rename in Following" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [dialog addTextFieldWithConfigurationHandler:^(UITextField *field) { field.text = entry.name; }];
+    UITextField *field = dialog.textFields.firstObject;
+    [dialog addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *value = field.text;
+        if (![value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length) {
+            AFToast(@"Name unchanged. Enter a nonempty name."); return;
+        }
+        [[AFStore shared] rename:entry name:value];
+    }]];
+    [dialog addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    AFPresent(self,dialog);
+}
+- (void)held:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateBegan || self.tableView.editing || self.presentedViewController) return;
+    NSIndexPath *path = [self.tableView indexPathForRowAtPoint:[gesture locationInView:self.tableView]];
+    if (!path) return;
+    AFSeries *entry = [AFStore shared].series[path.row];
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:entry.name message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Rename" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self renameEntry:entry];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        UIAlertController *confirm = [UIAlertController alertControllerWithTitle:@"Remove from Following?" message:entry.name preferredStyle:UIAlertControllerStyleAlert];
+        [confirm addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *choice) {
+            [[AFStore shared] remove:entry];
+        }]];
+        [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        AFPresent(self,confirm);
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:entry.savedTorrent ? @"Copy magnet link" : @"Edit search" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        if (entry.savedTorrent) AFCopyMagnet(entry.torrentItem);
+        else [self.navigationController pushViewController:[[AFBuilderController alloc] initWithSeries:entry] animated:YES];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    AFPresent(self,menu);
 }
 - (void)tableView:(UITableView *)t commitEditingStyle:(UITableViewCellEditingStyle)e forRowAtIndexPath:(NSIndexPath *)p {
     if (e != UITableViewCellEditingStyleDelete) return;

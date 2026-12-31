@@ -1,10 +1,16 @@
 # TorrentFeed
 
-TorrentFeed 1.1.2 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.3 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 10 — Episodes in Following
+## Saved torrents and searches
 
-Install 1.1.2 over 1.1.1 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.3 over 1.1.2 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+
+Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
+
+A saved torrent keeps the original magnet, title and provider details. It does not download video or refresh with saved searches. Tap it in Following to open the player. Availability still depends on peers. Hold a row to rename or delete it, edit a search, or copy a saved magnet. Run all includes seven isolated checks for Following.
+
+## Episodes in Following
 
 Open a saved search in **Following**. Tap a season to collapse it or an episode to see ranked releases. The app remembers your choice of **Episodes** or **Releases** independently of Search. Episodes are ordered numerically within each series. Gap notices refer to numbers between episodes in the full cached feed, including hidden results. They do not establish whether an episode aired.
 
@@ -14,7 +20,7 @@ Watched marks apply across versions of the same episode. Use **Mark watched** or
 
 ## Grouped search
 
-In Search, choose **Grouped** below the search field. Tap a group to expand or collapse it. Each release keeps its Play button, long-press magnet copy and tap-to-follow action. Choose **Flat list** for the original order. Flat list is the initial default. The app remembers your view and language preference.
+In Search, choose **Grouped** below the search field. Tap a group to expand or collapse it. Each release keeps its Play button, long-press magnet copy and release menu. Choose **Flat list** for the original order. Flat list is the initial default. The app remembers your view and language preference.
 
 - Filters apply before grouping. Titles appear in the order of the first matching release. Episodes within a series sort by season and episode number. Movie years distinguish remakes. Names without clear markers and detected episode ranges stay separate.
 - The group summary shows the first pick. Releases with fewer compatibility warnings rank first, followed by those with seeders, the preferred language, and the higher seeder count. Use **Prefer language** to change ranking while keeping alternatives. Use **Filter** to restrict the list.
@@ -80,7 +86,7 @@ TFSearchCoordinator runs up to three requests per search. It preserves source or
 
 ## Features
 
-- **Following** stores searches, checks for new releases and shows a badge.
+- **Following** stores torrents and searches, checks for new releases and shows a badge.
 - **Search** uses YTS, EZTV, Knaben, Nyaa, The Pirate Bay, TorrentGalaxy, AnimeTosho, nekoBT and Rutor. Nyaa categories apply only to Nyaa. Each result shows its source.
 - **Stream** accepts magnet links, plays compatible MP4 and MKV files and offers file selection, subtitles and audio tracks.
 - **History** keeps the most recent 50 torrents and remembers the playback position for each video.

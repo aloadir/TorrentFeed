@@ -217,7 +217,7 @@
     AFItem *i = row;
     NSURL *magnet = [NSURL URLWithString:[i magnet] ?: @""];
     BOOL app = magnet && [[UIApplication sharedApplication] canOpenURL:magnet];
-    NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Play", @"Copy magnet link", nil];
+    NSMutableArray *n = [NSMutableArray arrayWithObjects:@"Play", @"Copy magnet link", @"Add to Following", nil];
     if (i.torrentURL.length) [n addObject:@"Copy .torrent address"];
     if (i.pageURL.length) [n addObject:@"Open source page in Safari"];
     [n addObject:@"Follow another search from this title"];
@@ -226,6 +226,10 @@
         NSString *action = n[k];
         if (k == 0) AFPlay(i);
         else if (k == 1) AFCopyMagnet(i);
+        else if ([action isEqual:@"Add to Following"]) {
+            if (!i.infoHash.length || !i.magnet.length) { AFToast(@"No magnet available"); return; }
+            AFToast([[AFStore shared] saveTorrent:i] ? @"Torrent added to Following" : @"Torrent already in Following");
+        }
         else if ([action isEqual:@"Copy .torrent address"]) { [UIPasteboard generalPasteboard].string = i.torrentURL; AFToast(@"Address copied"); }
         else if ([action isEqual:@"Open source page in Safari"]) {
             NSURL *u = [NSURL URLWithString:i.pageURL];

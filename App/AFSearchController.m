@@ -10,7 +10,7 @@
     NSMutableSet *_expanded;
     NSArray *_groups, *_rows;
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
-    NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
+    NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched, *_resultTitle; UIBarButtonItem *_follow, *_filterButton;
 }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = TFSearchCategory(); } return self; }
 - (void)viewDidLoad {
@@ -123,7 +123,7 @@
         [self.tableView reloadData];
         [self status:manager.sources.enabledIDs.count ? @"Choose a source in Sources." : @"No sources enabled. Turn on a source in Settings."];
     } else if (_searched) [self search:_searched];
-    else [self status:@"Search for a title. Tap Play to watch, tap a title to follow it, or hold it to copy its magnet link."];
+    else [self status:@"Search for a title. Tap Play to watch, tap a title for options, or hold it to copy its magnet link."];
 }
 - (void)openFilter {
     [_bar resignFirstResponder];
@@ -170,7 +170,7 @@
 }
 - (void)status:(NSString *)s { _status.text = s; _status.hidden = !s; }
 - (void)followSearch {
-    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:nil query:_searched category:_category filter:@"0" sourceIDs:_ids] animated:YES];
+    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:_resultTitle query:_searched category:_category filter:@"0" sourceIDs:_ids] animated:YES];
 }
 - (void)searchBarSearchButtonClicked:(UISearchBar *)b {
     [b resignFirstResponder];
@@ -178,6 +178,7 @@
     if (q.length) [self search:q];
 }
 - (void)search:(NSString *)q {
+    if (![_resultTitle isEqual:q]) _resultTitle = nil;
     if (!_ids.count) { _searched = q; return; }
     [_task cancel];
     NSInteger run = ++_run;
@@ -268,7 +269,22 @@
         return;
     }
     AFItem *i = row;
-    [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:i.title query:nil category:_category filter:@"0" sourceIDs:_ids] animated:YES];
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:i.title message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Add to Following" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        if (!i.infoHash.length || !i.magnet.length) { AFToast(@"No magnet available"); return; }
+        AFToast([[AFStore shared] saveTorrent:i] ? @"Torrent added to Following" : @"Torrent already in Following");
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Copy magnet link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        AFCopyMagnet(i);
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"New search from title" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        self->_resultTitle = i.title;
+        self->_bar.text = i.title;
+        self.tableView.contentOffset = CGPointMake(0,-self.tableView.contentInset.top);
+        [self search:i.title];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    AFPresent(self,menu);
 }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
     [super viewWillTransitionToSize:s withTransitionCoordinator:c];

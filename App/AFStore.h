@@ -3,6 +3,8 @@ extern NSString *const AFStoreChanged;
 
 @interface AFSeries : NSObject
 @property (nonatomic, copy) NSArray *sourceIDs;
+@property (nonatomic, copy) NSDictionary *savedTorrent;
+- (AFItem *)torrentItem;
 @property (nonatomic, copy) NSString *ident, *name, *query, *exclude, *category, *filter, *sourceTitle, *lastError, *latestTitle;
 @property (nonatomic) BOOL hideIncompatible;
 @property (nonatomic, strong) NSArray *seen;
@@ -17,6 +19,9 @@ extern NSString *const AFStoreChanged;
 @property (nonatomic, readonly) NSArray *series;
 @property (nonatomic, readonly) BOOL refreshing;
 - (NSInteger)totalNew;
+- (BOOL)saveTorrent:(AFItem *)item;
+- (void)rename:(AFSeries *)entry name:(NSString *)name;
++ (NSString *)followingReport;
 - (void)add:(AFSeries *)s items:(NSArray *)items;      // what is already listed counts as seen
 - (void)updated:(AFSeries *)s items:(NSArray *)items;  // after an edit: starts over
 - (void)touched:(AFSeries *)s;                         // name or hide switch changed

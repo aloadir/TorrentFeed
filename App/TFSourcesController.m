@@ -6,6 +6,7 @@
     NSMutableSet *_selected;
     BOOL _all;
     void (^_applied)(void);
+    void (^_local)(NSArray *);
 }
 - (instancetype)initWithApplied:(void (^)(void))applied {
     if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
@@ -18,6 +19,15 @@
     }
     return self;
 }
+- (instancetype)initWithSelection:(NSArray *)ids apply:(void (^)(NSArray *))apply {
+    if ((self = [self initWithApplied:nil])) {
+        _local = [apply copy];
+        _selected = [NSMutableSet setWithArray:ids];
+        [_selected intersectSet:[NSSet setWithArray:_available]];
+        _all = _available.count && _available.count == _selected.count;
+    }
+    return self;
+}
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.tableView.rowHeight = 50;
@@ -27,6 +37,14 @@
 }
 - (void)cancel { [self dismissViewControllerAnimated:YES completion:nil]; }
 - (void)apply {
+    if (_local) {
+        NSMutableArray *ids = [NSMutableArray array];
+        for (NSString *key in _available) if ([_selected containsObject:key]) [ids addObject:key];
+        if (!ids.count) return;
+        _local(ids);
+        [self cancel];
+        return;
+    }
     if ([[TFProviderManager shared].sources selectIDs:_all ? nil : _selected.allObjects])
         [self dismissViewControllerAnimated:YES completion:_applied];
 }
@@ -36,6 +54,7 @@
 - (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
     return !_available.count ? @"Enable a source in Settings first." :
         !_selected.count ? @"Select at least one source." :
+        _local ? @"Apply saves the selected enabled sources for this search only. Disabled sources are excluded." :
         @"All sources includes new sources as they become available. Use Settings to enable or disable sources.";
 }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)p {

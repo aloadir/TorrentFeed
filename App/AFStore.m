@@ -4,7 +4,7 @@
 NSString *const AFStoreChanged = @"AFStoreChanged";
 
 @implementation AFSeries
-+ (NSArray *)keys { return @[ @"ident", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
++ (NSArray *)keys { return @[ @"ident", @"savedTorrent", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
                               @"latestTitle", @"hideIncompatible", @"seen", @"baseline", @"lastChecked", @"latestDate", @"newCount" ]; }
 - (instancetype)init {
     if ((self = [super init])) { _sourceIDs = @[@"nyaa"]; _ident = [NSUUID UUID].UUIDString; _category = @"0_0"; _filter = @"0"; _query = @""; _exclude = @""; _seen = @[]; }
@@ -19,6 +19,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if ((self = [self init])) for (NSString *k in [AFSeries keys]) if (d[k]) [self setValue:d[k] forKey:k];
     return self;
 }
+- (AFItem *)torrentItem { return self.savedTorrent ? [AFItem itemWithDictionary:self.savedTorrent] : nil; }
 - (NSString *)fullQuery { return AFFullQuery(self.query, self.exclude); }
 - (NSArray *)visible:(NSArray *)items {
     if (!self.hideIncompatible) return items ?: @[];
@@ -28,13 +29,14 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 }
 @end
 
-@implementation AFStore { NSMutableArray *_series; NSString *_dir; dispatch_queue_t _io; NSMutableDictionary *_cache; }
+@implementation AFStore { NSMutableArray *_series; NSString *_dir; dispatch_queue_t _io; NSMutableDictionary *_cache; BOOL _isolated; }
 + (AFStore *)shared { static AFStore *s; static dispatch_once_t o; dispatch_once(&o, ^{ s = [AFStore new]; }); return s; }
-- (instancetype)init {
+- (instancetype)init { if ((self = [self initWithDirectory:[NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"TorrentFeed"]])) _isolated = NO; return self; }
+- (instancetype)initWithDirectory:(NSString *)dir {
     if ((self = [super init])) {
         _io = dispatch_queue_create("torrentfeed.io", DISPATCH_QUEUE_SERIAL);
         _cache = [NSMutableDictionary dictionary];
-        _dir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"TorrentFeed"];
+        _dir = dir; _isolated = YES;
         [[NSFileManager defaultManager] createDirectoryAtPath:_dir withIntermediateDirectories:YES attributes:nil error:NULL];
         _series = [NSMutableArray array];
         for (NSDictionary *d in [NSArray arrayWithContentsOfFile:[_dir stringByAppendingPathComponent:@"series.plist"]])
@@ -45,12 +47,37 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 - (NSArray *)series { return _series; }
 - (NSInteger)totalNew { NSInteger n = 0; for (AFSeries *s in _series) n += s.newCount; return n; }
 
+// Store the original release inline, independent of refreshable .items caches.
+- (BOOL)saveTorrent:(AFItem *)item {
+    if (!item.infoHash.length || !item.magnet.length) return NO;
+    for (AFSeries *entry in _series) {
+        if (entry.savedTorrent && [entry.torrentItem.infoHash caseInsensitiveCompare:item.infoHash] == NSOrderedSame) return NO;
+    }
+    AFSeries *entry = [AFSeries new];
+    entry.name = item.title.length ? item.title : item.infoHash;
+    entry.sourceIDs = item.providersForItem;
+    entry.savedTorrent = item.dictionary;
+    [_series insertObject:entry atIndex:0];
+    [self save];
+    return YES;
+}
+- (void)rename:(AFSeries *)entry name:(NSString *)name {
+    NSString *trimmed = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!trimmed.length || ![_series containsObject:entry]) return;
+    entry.name = trimmed;
+    [self save];
+}
+- (NSArray *)searches {
+    NSMutableArray *list = [NSMutableArray array];
+    for (AFSeries *entry in _series) if (!entry.savedTorrent) [list addObject:entry];
+    return list;
+}
 - (void)save {
     NSMutableArray *a = [NSMutableArray array];
     for (AFSeries *s in _series) [a addObject:[s dictionary]];
     NSString *path = [_dir stringByAppendingPathComponent:@"series.plist"];
     dispatch_async(_io, ^{ [a writeToFile:path atomically:YES]; });
-    [[NSNotificationCenter defaultCenter] postNotificationName:AFStoreChanged object:self];
+    if (!_isolated) [[NSNotificationCenter defaultCenter] postNotificationName:AFStoreChanged object:self];
 }
 - (NSString *)itemsPath:(AFSeries *)s { return [_dir stringByAppendingPathComponent:[s.ident stringByAppendingPathExtension:@"items"]]; }
 - (void)setItems:(NSArray *)items for:(AFSeries *)s {
@@ -63,6 +90,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     });
 }
 - (NSArray *)itemsFor:(AFSeries *)s {
+    if (s.savedTorrent) return @[s.torrentItem];
     NSArray *c = _cache[s.ident];
     if (!c) {
         NSMutableArray *a = [NSMutableArray array];
@@ -127,16 +155,18 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     [self setSeen:items for:s]; s.newCount = 0; [self save];
 }
 - (void)refresh:(AFSeries *)s completion:(void (^)(NSArray *, NSError *))done {
+    if (s.savedTorrent) { if (done) done(@[s.torrentItem],nil); return; }
     if (![TFProviderManager shared].sources.enabledIDs.count) {
         if (done) done(nil, [NSError errorWithDomain:@"TorrentFeed" code:3 userInfo:
             @{NSLocalizedDescriptionKey: @"Enable a source in Settings to refresh."}]);
         return;
     }
+    NSArray *sources = s.sourceIDs;
     NSString *asked = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
     NSDictionary *options = @{@"nyaa": @{@"category":s.category, @"filter":s.filter}};
     [[TFProviderManager shared] search:[s fullQuery] sourceIDs:s.sourceIDs options:options completion:^(NSArray *items, NSError *error, NSDictionary *responses) {
         NSString *now = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
-        if ([self->_series indexOfObjectIdenticalTo:s] != NSNotFound && [asked isEqualToString:now]) {   // not deleted or edited meanwhile
+        if ([self->_series indexOfObjectIdenticalTo:s] != NSNotFound && [sources isEqual:s.sourceIDs] && [asked isEqualToString:now]) {   // not deleted or edited meanwhile
             if (items) {
                 items = TFRefreshedItems(items, [self itemsFor:s], responses);
                 BOOL first = !s.baseline;          // saved while offline: today's list is the starting point
@@ -151,7 +181,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 - (void)refreshAll:(void (^)(NSInteger))done {
     if (_refreshing) { if (done) done(0); return; }
     _refreshing = YES;
-    [self next:[_series copy] at:0 failed:0 done:done];
+    [self next:[self searches] at:0 failed:0 done:done];
 }
 // One at a time with a short pause, to stay polite to the site.
 - (void)next:(NSArray *)list at:(NSUInteger)i failed:(NSInteger)failed done:(void (^)(NSInteger))done {
@@ -163,7 +193,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if (i >= list.count) {
         _refreshing = NO;
         if (list.count && failed < (NSInteger)list.count) [[NSUserDefaults standardUserDefaults] setObject:[NSDate date] forKey:@"lastRefreshAll"];
-        [[NSNotificationCenter defaultCenter] postNotificationName:AFStoreChanged object:self];
+        if (!_isolated) [[NSNotificationCenter defaultCenter] postNotificationName:AFStoreChanged object:self];
         if (done) done(failed);
         return;
     }
@@ -180,6 +210,36 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     NSUserDefaults *u = [NSUserDefaults standardUserDefaults];
     if ([u objectForKey:@"autoRefresh"] && ![u boolForKey:@"autoRefresh"]) return;
     NSDate *last = [u objectForKey:@"lastRefreshAll"];
-    if (_series.count && (!last || fabs([last timeIntervalSinceNow]) > 15 * 60)) [self refreshAll:nil];
+    if (self.searches.count && (!last || fabs([last timeIntervalSinceNow]) > 15 * 60)) [self refreshAll:nil];
+}
+// Use a separate directory and wait for queued writes before simulating a restart.
++ (NSString *)followingReport {
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+    AFStore *store = [[AFStore alloc] initWithDirectory:dir];
+    AFSeries *search = [AFSeries new]; search.query = @"Example"; search.name = @"Example";
+    [store add:search items:nil];
+    AFItem *item = [AFItem new]; item.title = @"Example S01 Complete";
+    item.infoHash = @"0123456789abcdef0123456789abcdef01234567";
+    item.originalMagnet = [item.magnet stringByAppendingString:@"&tr=udp%3A%2F%2Fexample.invalid"];
+    item.sourceID = @"yts";
+    NSInteger passed = [store saveTorrent:item] ? 1 : 0;
+    if (![store saveTorrent:item] && store.series.count == 2) passed++;
+    [store rename:store.series.firstObject name:@"Season one"];
+    [store rename:search name:@"My show"];
+    dispatch_sync(store->_io, ^{});
+    store = [[AFStore alloc] initWithDirectory:dir];
+    AFSeries *entry = store.series.firstObject, *other = store.series.lastObject;
+    if ([entry.name isEqual:@"Season one"] && [entry.torrentItem.title isEqual:item.title]) passed++;
+    if ([entry.torrentItem.magnet isEqual:item.magnet]) passed++;
+    if ([other.name isEqual:@"My show"] && [other.query isEqual:@"Example"]) passed++;
+    if (store.searches.count == 1 && store.searches.firstObject == other && !store.totalNew) passed++;
+    if (entry.savedTorrent) {
+        [store remove:entry];
+        dispatch_sync(store->_io, ^{});
+        store = [[AFStore alloc] initWithDirectory:dir];
+        if (store.series.count == 1 && ![store.series.firstObject savedTorrent]) passed++;
+    }
+    [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
+    return [NSString stringWithFormat:@"Following %@ | %ld/7 local checks\n",passed == 7 ? @"PASS" : @"FAIL",(long)passed];
 }
 @end
