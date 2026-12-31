@@ -71,6 +71,7 @@
         [_log appendString:TFAdvancedReport()];
         [_log appendString:TFGroupingReport()];
         [_log appendString:TFEpisodeReport()];
+        [_log appendString:[AFHistory packReport]];
         [_log appendString:[AFStore followingReport]];
         NSArray *input = TFMergeItems(_raw);
         NSArray *groups = TFReleaseGroups(input, nil);

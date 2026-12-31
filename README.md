@@ -1,6 +1,14 @@
 # TorrentFeed
 
-TorrentFeed 1.1.4 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.5 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+
+## Stage 11 — Multi-file torrents
+
+Open a saved torrent once to discover its playable files. Following then shows the watched count and percentage. Tap the entry to view the stored, numerically sorted file list, even before connecting to peers. Choose a file, continue the most recently interrupted video, or use Mark all. Each file has its own watched toggle. Manual changes reset the affected resume points.
+
+Progress belongs to the torrent hash and original file index. Reaching 90% by playback or seeking marks the file watched. Replaying keeps that mark. When playback ends, **Play now** and **Cancel** appear for ten seconds if another unwatched video follows. Leaving the app cancels the countdown. Episodes, extras and samples count if playable.
+
+Clearing History removes resume points and retains watched marks and multi-file lists. The file list contains names and sizes. Video data and MP4/MKV indexes are not retained. Run all includes 13 isolated multi-file tracking checks.
 
 ## Episode and season filters
 
@@ -12,11 +20,11 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.1.4 over 1.1.3 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.5 over 1.1.4 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
-A saved torrent keeps the original magnet, title and provider details. It does not download video or refresh with saved searches. Tap it in Following to open the player. Availability still depends on peers. Hold a row to rename or delete it, edit a search, or copy a saved magnet. Run all includes seven isolated checks for Following.
+A saved torrent keeps the original magnet, title and provider details. It does not download video or refresh with saved searches. Tap a single video in Following to open the player. Availability still depends on peers. Hold a row to rename or delete it, edit a search, or copy a saved magnet. Run all includes seven isolated checks for Following.
 
 ## Episodes in Following
 

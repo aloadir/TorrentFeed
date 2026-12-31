@@ -25,6 +25,9 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 
 @interface AFPlayer () <AFSubtitlePanelDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, weak) UIViewController *presenter;
+@property (nonatomic, strong) UIAlertController *nextDialog;
+@property (nonatomic, copy) void (^advance)(void);
+@property (nonatomic) NSTimeInterval deadline;
 @property (nonatomic, strong) AVPlayerViewController *playerVC;
 @property (nonatomic, readwrite) BOOL shown;
 @property (nonatomic) NSInteger waiting;   // seconds without appearing on screen
@@ -104,6 +107,12 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 - (void)tick {
     // Closed, or never appeared: don't leave the sound playing without a picture.
     if (self.playerVC && !self.playerVC.presentingViewController && (self.shown || ++self.waiting > 3)) { [self close]; return; }
+    if (self.nextDialog) {
+        NSInteger remaining = (NSInteger)ceil(self.deadline - [NSProcessInfo processInfo].systemUptime);
+        if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive) [self cancelNext];
+        else if (remaining <= 0) [self playNext];
+        else self.nextDialog.title = [NSString stringWithFormat:@"Next episode in %ld s",(long)remaining];
+    }
     if (!self.item || !self.positionKnown) return;
     CMTime t = self.item.currentTime;
     CMTime left = CMTimeSubtract(self.item.duration, t);
@@ -466,6 +475,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 }
 
 - (void)close {
+    [self cancelNext];
     if (!self.playerVC) return;
     [self removeSubtitleViews];
     [self.playerVC.player pause];
@@ -530,10 +540,44 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     });
 }
 
+- (void)cancelNext {
+    UIAlertController *dialog = self.nextDialog;
+    self.nextDialog = nil; self.advance = nil;
+    if (dialog.presentingViewController && !dialog.isBeingDismissed) [dialog dismissViewControllerAnimated:NO completion:nil];
+}
+- (void)playNext {
+    if (!self.advance || !self.playerVC.presentingViewController) return;
+    void (^advance)(void) = self.advance;
+    self.advance = nil; self.nextDialog = nil;
+    UIViewController *presenter = self.playerVC.presentingViewController;
+    [self close];
+    [presenter dismissViewControllerAnimated:YES completion:^{
+        if ([UIApplication sharedApplication].applicationState == UIApplicationStateActive) advance();
+    }];
+}
+- (void)offerNext:(NSString *)name play:(void (^)(void))play {
+    if (!self.playerVC.presentingViewController || self.playerVC.presentedViewController ||
+        [UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
+    self.advance = play;
+    self.deadline = [NSProcessInfo processInfo].systemUptime + 10;
+    UIAlertController *dialog = [UIAlertController alertControllerWithTitle:@"Next episode in 10 s" message:name preferredStyle:UIAlertControllerStyleAlert];
+    self.nextDialog = dialog;
+    __weak AFPlayer *weak = self;
+    [dialog addAction:[UIAlertAction actionWithTitle:@"Play now" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [weak playNext]; });
+    }]];
+    [dialog addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        weak.advance = nil; weak.nextDialog = nil;
+    }]];
+    [self.playerVC presentViewController:dialog animated:YES completion:nil];
+}
+
 - (void)playbackEnded:(NSNotification *)n {
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (n.object != self.item) return;
         self.lastTime = kCMTimeZero;
         AFLogAdd(@"end of the video");
+        if (self.ended) self.ended();
     });
 }
 

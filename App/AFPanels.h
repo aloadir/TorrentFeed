@@ -32,6 +32,7 @@
 
 // The list of videos inside a torrent.
 @interface AFFilePicker : AFTableController
+@property (nonatomic, copy) NSString *torrentHash;
 @property (nonatomic, copy) NSArray<AFFileRow *> *rows;
 @property (nonatomic) int current; // the video that is open, or was open last time, or -1
 @property (nonatomic, copy) void (^picked)(int index);

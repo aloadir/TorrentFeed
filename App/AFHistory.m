@@ -45,11 +45,13 @@ NSString *AFMagnetName(NSString *magnet) {
 @implementation AFWatch
 - (NSArray *)spot:(NSInteger)file { return [self.spots objectForKey:[NSString stringWithFormat:@"%ld", (long)file]]; }
 - (double)positionOf:(NSInteger)file { return [[[self spot:file] firstObject] doubleValue]; }
-- (double)lengthOf:(NSInteger)file { return [[[self spot:file] lastObject] doubleValue]; }
-// The credits don't count: 5% from the end, five minutes at most.
+- (double)lengthOf:(NSInteger)file { return [[[self spot:file] objectAtIndex:1] doubleValue]; }
+// Old records contain position and duration. New ones also keep peak fraction and update time.
 - (BOOL)watched:(NSInteger)file {
-    double l = [self lengthOf:file], rest = l * 0.05;
-    return l > 0 && l - [self positionOf:file] <= (rest > 300 ? 300 : rest);
+    NSArray *spot = [self spot:file];
+    if (spot.count >= 3) return [[spot objectAtIndex:2] doubleValue] >= 0.9;
+    double length = [self lengthOf:file];
+    return length > 0 && [self positionOf:file] >= length * 0.9;
 }
 - (double)resumeAt:(NSInteger)file { double p = [self positionOf:file]; return p < 10 || [self watched:file] ? 0 : p; }
 - (NSDictionary *)resumes {
@@ -95,6 +97,8 @@ NSString *AFMagnetName(NSString *magnet) {
 - (instancetype)initWithPath:(NSString *)path {
     if ((self = [super init])) {
         _path = [path copy]; _list = [NSMutableArray new];
+        _packPath = [path stringByAppendingPathExtension:@"files"];
+        _packs = [NSMutableDictionary dictionaryWithContentsOfFile:_packPath] ?: [NSMutableDictionary dictionary];
         _episodePath = [path stringByAppendingPathExtension:@"episodes"];
         _episodes = [NSMutableDictionary dictionaryWithContentsOfFile:_episodePath];
         BOOL upgrade = !_episodes;
@@ -102,8 +106,10 @@ NSString *AFMagnetName(NSString *magnet) {
         for (NSDictionary *d in [NSArray arrayWithContentsOfFile:path]) {
             AFWatch *w = [AFWatch watchWithDictionary:d];
             if (w) [_list addObject:w];
+            if (w.videos > 1 && ![_packs objectForKey:w.infoHash]) [self storePack:w];
             if (upgrade && w.date) [self storeCompletion:w];
         }
+        [self flushPacks];
         if (upgrade && _list.count) [_episodes writeToFile:_episodePath atomically:YES];
     }
     return self;
@@ -142,7 +148,71 @@ static TFReleaseGroup *WatchGroup(AFWatch *w) {
     [_episodes setObject:@{@"watched":@(YES),@"date":w.date} forKey:g.key];
     return YES;
 }
+- (NSArray *)filesFor:(NSString *)hash { return [[_packs objectForKey:hash] objectForKey:@"files"] ?: @[]; }
+- (void)flushPacks {
+    if (_dirty && [_packs writeToFile:_packPath atomically:YES]) _dirty = NO;
+}
+- (void)storePack:(AFWatch *)w {
+    if (w.videos < 2 && ![_packs objectForKey:w.infoHash]) return;
+    [_packs setObject:@{@"files":[self filesFor:w.infoHash], @"spots":[w.spots copy]} forKey:w.infoHash];
+    _dirty = YES;
+}
+- (void)registerFiles:(NSArray *)files hash:(NSString *)hash {
+    if (!hash.length || files.count < 2) return;
+    AFWatch *w = [self progressFor:hash];
+    [_packs setObject:@{@"files":[files copy],@"spots":[w.spots copy]} forKey:hash];
+    _dirty = YES; [self flushPacks];
+}
+- (AFWatch *)progressFor:(NSString *)hash {
+    AFWatch *w = [self find:hash];
+    if (w) return w;
+    w = [AFWatch new]; w.infoHash = hash; w.file = -1;
+    w.spots = [[[_packs objectForKey:hash] objectForKey:@"spots"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    return w;
+}
+- (void)markFiles:(NSArray *)files hash:(NSString *)hash watched:(BOOL)watched {
+    AFWatch *w = [self progressFor:hash];
+    for (NSDictionary *file in files) {
+        NSString *key = [[file objectForKey:@"index"] stringValue];
+        if (watched) [w.spots setObject:@[@0,@0,@1,[NSDate date]] forKey:key];
+        else [w.spots removeObjectForKey:key];
+    }
+    [self storePack:w]; [self save];
+}
+- (NSInteger)watchedCount:(NSString *)hash {
+    AFWatch *w = [self progressFor:hash];
+    NSInteger count = 0;
+    for (NSDictionary *f in [self filesFor:hash]) if ([w watched:[[f objectForKey:@"index"] integerValue]]) count++;
+    return count;
+}
+- (NSInteger)nextFile:(NSString *)hash after:(NSInteger)index {
+    BOOL found = index < 0;
+    AFWatch *w = [self progressFor:hash];
+    for (NSDictionary *f in [self filesFor:hash]) {
+        NSInteger i = [[f objectForKey:@"index"] integerValue];
+        if (found && ![w watched:i]) return i;
+        if (i == index) found = YES;
+    }
+    return -1;
+}
+- (NSInteger)continueFile:(NSString *)hash {
+    AFWatch *w = [self progressFor:hash];
+    NSDate *latest = nil;
+    NSInteger candidate = -1;
+    for (NSDictionary *f in [self filesFor:hash]) {
+        NSInteger i = [[f objectForKey:@"index"] integerValue];
+        if ([w resumeAt:i] <= 0) continue;
+        NSArray *spot = [w.spots objectForKey:[@(i) stringValue]];
+        NSDate *date = spot.count > 3 ? spot.lastObject : (i == w.file ? w.date : nil);
+        if (candidate < 0 || (date && (!latest || [date compare:latest] == NSOrderedDescending))) {
+            candidate = i; latest = date;
+        }
+    }
+    return candidate >= 0 ? candidate : [self nextFile:hash after:-1];
+}
 - (void)save {
+    if (_updated) [self storePack:_updated];
+    [self flushPacks];
     if (_updated && [self storeCompletion:_updated]) [_episodes writeToFile:_episodePath atomically:YES];
     _updated = nil;
     NSMutableArray *a = [NSMutableArray array];
@@ -157,7 +227,7 @@ static TFReleaseGroup *WatchGroup(AFWatch *w) {
     NSUInteger at = w ? [_list indexOfObjectIdenticalTo:w] : 0;
     if (!w) {
         w = [AFWatch new];
-        w.infoHash = h; w.file = -1; w.spots = [NSMutableDictionary dictionary]; w.fileName = @"";
+        w.infoHash = h; w.file = -1; w.spots = [self progressFor:h].spots; w.fileName = @"";
         [_list insertObject:w atIndex:0];
     } else if (at) { [_list insertObject:w atIndex:0]; [_list removeObjectAtIndex:at + 1]; }
     w.magnet = magnet; w.date = date;
@@ -181,11 +251,73 @@ static TFReleaseGroup *WatchGroup(AFWatch *w) {
 }
 - (void)torrent:(NSString *)h file:(NSInteger)file position:(double)p length:(double)l {
     if (!(p >= 0) || !(l > 0)) return;                  // also false when the player doesn't know them yet
+    if (file < 0 || !isfinite(p) || !isfinite(l)) return;
     _updated = [self find:h];
-    [_updated.spots setObject:@[ @(p), @(l) ] forKey:[NSString stringWithFormat:@"%ld", (long)file]];
+    if (!_updated) return;
+    NSString *key = [@(file) stringValue];
+    NSArray *old = [_updated.spots objectForKey:key];
+    double previousLength = [_updated lengthOf:file];
+    double peak = old.count >= 3 ? [[old objectAtIndex:2] doubleValue] :
+        (previousLength > 0 ? [_updated positionOf:file]/previousLength : 0);
+    double fraction = MIN(1.0,p/l);
+    [_updated.spots setObject:@[@(p),@(l),@(MAX(peak,fraction)),[NSDate date]] forKey:key];
+    if (peak < 0.9 && fraction >= 0.9) [self save];
 }
-- (void)remove:(AFWatch *)w { if (_updated == w) _updated = nil; [_list removeObjectIdenticalTo:w]; [self save]; }
-- (void)clear { _updated = nil; [_list removeAllObjects]; [self save]; }
++ (NSString *)packReport {
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+    NSString *hash = @"1234567890123456789012345678901234567890";
+    NSString *magnet = [@"magnet:?xt=urn:btih:" stringByAppendingString:hash];
+    NSArray *files = @[@{@"index":@8,@"name":@"Test S01E01"},@{@"index":@3,@"name":@"Test S01E02"},@{@"index":@11,@"name":@"Test S01E03"}];
+    AFHistory *h = [[AFHistory alloc] initWithPath:path];
+    AFWatch *w = [h opened:magnet title:@"Test S01" at:[NSDate date]];
+    [h torrent:hash title:@"Test S01" videos:3];
+    [h torrent:hash file:8 name:@"Test S01E01"];
+    [w.spots setObject:@[@899,@1000] forKey:@"8"];
+    [h save];
+    h = [[AFHistory alloc] initWithPath:path];
+    [h registerFiles:files hash:hash];
+    w = [h find:hash];
+    NSInteger passed = 0, total = 0;
+#define PACKCHECK(expr) do { total++; if (expr) passed++; } while (0)
+    PACKCHECK([w resumeAt:8] == 899 && ![w watched:8]);
+    PACKCHECK([h continueFile:hash] == 8);
+    [h torrent:hash file:8 position:900 length:1000];
+    PACKCHECK([w watched:8] && [h watchedCount:hash] == 1);
+    [h torrent:hash file:8 position:25 length:1000];
+    PACKCHECK([w watched:8] && ![w watched:3]);
+    [h torrent:hash file:3 name:@"Test S01E02"];
+    [h torrent:hash file:3 position:245 length:1000]; [h save];
+    h = [[AFHistory alloc] initWithPath:path];
+    PACKCHECK([h filesFor:hash].count == 3 && [h watchedCount:hash] == 1);
+    PACKCHECK([h continueFile:hash] == 3 && [[h progressFor:hash] resumeAt:3] == 245);
+    PACKCHECK([h nextFile:hash after:8] == 3 && [h nextFile:hash after:11] == -1);
+    [h markFiles:@[files.firstObject] hash:hash watched:NO];
+    PACKCHECK([h watchedCount:hash] == 0 && [h continueFile:hash] == 3);
+    [h markFiles:@[[files objectAtIndex:1]] hash:hash watched:YES];
+    PACKCHECK([h nextFile:hash after:8] == 11);
+    [h markFiles:files hash:hash watched:YES];
+    PACKCHECK([h watchedCount:hash] == 3 && [h continueFile:hash] == -1);
+    [h clear];
+    h = [[AFHistory alloc] initWithPath:path];
+    PACKCHECK(!h.list.count && [h watchedCount:hash] == 3);
+    [h markFiles:files hash:hash watched:NO];
+    PACKCHECK(![h watchedCount:hash] && [h continueFile:hash] == 8);
+    w = [h opened:magnet title:@"Test S01" at:[NSDate date]];
+    PACKCHECK(![w watched:8] && ![w resumeAt:3]);
+#undef PACKCHECK
+    for (NSString *suffix in @[@"",@".episodes",@".files"])
+        [[NSFileManager defaultManager] removeItemAtPath:[path stringByAppendingString:suffix] error:NULL];
+    return [NSString stringWithFormat:@"Multi-file tracking %@ | %@/%@ local checks\n",passed == total ? @"PASS" : @"FAIL",@(passed),@(total)];
+}
+- (void)discardPositions:(NSString *)hash {
+    if (![_packs objectForKey:hash]) return;
+    AFWatch *w = [self progressFor:hash];
+    NSMutableDictionary *marks = [NSMutableDictionary dictionary];
+    for (NSString *key in w.spots) if ([w watched:key.integerValue]) [marks setObject:@[@0,@0,@1] forKey:key];
+    [_packs setObject:@{@"files":[self filesFor:hash],@"spots":marks} forKey:hash]; _dirty = YES;
+}
+- (void)remove:(AFWatch *)w { [self discardPositions:w.infoHash]; if (_updated == w) _updated = nil; [_list removeObjectIdenticalTo:w]; [self save]; }
+- (void)clear { for (NSString *hash in _packs.allKeys) [self discardPositions:hash]; _updated = nil; [_list removeAllObjects]; [self save]; }
 @end
 
 @implementation TFEpisodePlan
@@ -314,6 +446,7 @@ NSString *TFEpisodeReport(void) {
     EPTEST([[plan state:three] isEqual:@"Watched"] && !plan.nextEpisode);
     EPTEST([[plan state:groups.lastObject] isEqual:@"Unwatched"]);
 #undef EPTEST
+    [[NSFileManager defaultManager] removeItemAtPath:[path stringByAppendingPathExtension:@"files"] error:NULL];
     [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
     [[NSFileManager defaultManager] removeItemAtPath:[path stringByAppendingPathExtension:@"episodes"] error:NULL];
     return [NSString stringWithFormat:@"Episode tracking %@ | %ld/%ld local checks\n",passed == total ? @"PASS" : @"FAIL",(long)passed,(long)total];

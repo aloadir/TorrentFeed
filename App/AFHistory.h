@@ -19,7 +19,7 @@ extern NSString *const AFHistoryChanged;
 - (NSString *)spotText:(NSInteger)file;                 // "Stopped at 12:34 of 23:40", "Watched" or nil
 @end
 
-@interface AFHistory : NSObject { NSMutableArray *_list; NSString *_path; NSMutableDictionary *_episodes; NSString *_episodePath; AFWatch *_updated; }
+@interface AFHistory : NSObject { NSMutableArray *_list; NSString *_path; NSMutableDictionary *_episodes; NSString *_episodePath; AFWatch *_updated; NSMutableDictionary *_packs; NSString *_packPath; BOOL _dirty; }
 + (AFHistory *)shared;
 - (instancetype)initWithPath:(NSString *)path;
 - (NSArray *)list;                                      // newest first
@@ -30,6 +30,14 @@ extern NSString *const AFHistoryChanged;
 - (void)torrent:(NSString *)infoHash file:(NSInteger)file position:(double)p length:(double)l;    // call save afterwards
 - (NSDictionary *)episodeRecord:(NSString *)key;
 - (void)markEpisode:(NSString *)key watched:(BOOL)watched;
+- (NSArray *)filesFor:(NSString *)hash;
+- (void)registerFiles:(NSArray *)files hash:(NSString *)hash;
+- (AFWatch *)progressFor:(NSString *)hash;
+- (void)markFiles:(NSArray *)files hash:(NSString *)hash watched:(BOOL)watched;
+- (NSInteger)nextFile:(NSString *)hash after:(NSInteger)index;
+- (NSInteger)continueFile:(NSString *)hash;
+- (NSInteger)watchedCount:(NSString *)hash;
++ (NSString *)packReport;
 - (void)remove:(AFWatch *)w;
 - (void)clear;
 - (void)save;

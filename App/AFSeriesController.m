@@ -1,3 +1,5 @@
+#import "AFHistory.h"
+#import "AFStream.h"
 #import "TFProvider.h"
 #import "AFUI.h"
 
@@ -30,6 +32,13 @@
         _query.text = [labels componentsJoinedByString:@"  ·  "];
         _latest.textColor = AFSoft();
         _latest.text = [s.name isEqual:item.title] ? @"Tap to play  ·  Hold for options" : item.title;
+        AFHistory *history = [AFHistory shared];
+        NSUInteger total = [history filesFor:item.infoHash.lowercaseString].count;
+        if (total > 1) {
+            NSInteger done = [history watchedCount:item.infoHash.lowercaseString];
+            _latest.text = [NSString stringWithFormat:@"%@/%@ watched  ·  %ld%%  ·  Tap for episodes",@(done),@(total),(long)(100*done/total)];
+            _latest.textColor = done == (NSInteger)total ? AFGreen() : AFTint();
+        }
         _badge.hidden = YES;
         [self setNeedsLayout];
         return;
@@ -61,6 +70,7 @@
     if ((self = [super initWithStyle:UITableViewStylePlain])) {
         self.title = @"Following";
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(changed) name:AFStoreChanged object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(changed) name:AFHistoryChanged object:[AFHistory shared]];
         [self badge];
     }
     return self;
@@ -117,7 +127,10 @@
     AFSeries *entry = [AFStore shared].series[p.row];
     if (entry.savedTorrent) {
         [t deselectRowAtIndexPath:p animated:YES];
-        AFPlay(entry.torrentItem);
+        AFItem *item = entry.torrentItem;
+        if ([[AFHistory shared] filesFor:item.infoHash.lowercaseString].count > 1)
+            [[AFStream shared] showFiles:item.magnet title:item.title];
+        else AFPlay(item);
         return;
     }
     [self.navigationController pushViewController:[[AFResultsController alloc] initWithSeries:entry] animated:YES];

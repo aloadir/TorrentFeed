@@ -14,6 +14,7 @@ typedef NS_ENUM(NSInteger, AFStreamState) { AFStreamIdle, AFStreamLooking, AFStr
 - (void)open:(NSString *)magnet title:(NSString *)title;    // asks first if it would delete a video that wasn't finished
 - (void)play;
 - (void)chooseVideo;
+- (void)showFiles:(NSString *)magnet title:(NSString *)title;
 - (void)stop;                               // and deletes the video
 - (void)screenReturned;                     // the player may have been closed
 - (void)appDidLeave;

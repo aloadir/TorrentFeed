@@ -8,6 +8,9 @@ NSString *AFText(std::string const &s);
 @property (nonatomic) ts::StreamCore *core;             // set to null before the engine is deleted
 @property (nonatomic, readonly) BOOL isOpen, shown;     // shown: the opening animation ended
 @property (nonatomic, readonly) double stoppedAt;       // seconds, for opening the same video again
+@property (nonatomic, copy) void (^ended)(void);
+- (void)cancelNext;
+- (void)offerNext:(NSString *)name play:(void (^)(void))play;
 - (void)forgetVideo;                                    // the next one is another video
 - (void)openFrom:(UIViewController *)vc at:(double)seconds;
 - (void)close;

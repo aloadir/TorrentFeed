@@ -21,6 +21,7 @@ int main(){@autoreleasepool{
  testGroupedAlternatives();
  NSString *groupReport = TFGroupingReport(); printf("%s",groupReport.UTF8String); OK([groupReport hasPrefix:@"Release grouping PASS"]);
  NSString *episodeReport=TFEpisodeReport(); printf("%s",episodeReport.UTF8String); OK([episodeReport hasPrefix:@"Episode tracking PASS"]);
+ NSString *packs=[AFHistory packReport];printf("%s",packs.UTF8String);OK([packs hasPrefix:@"Multi-file tracking PASS"]);
  testSourcePreferences();
  EQ(Q(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"SubsPlease Sora no Tabi 1080p");
  OK([AFFeedURLString(@"sample",nil,nil) hasSuffix:@"q=sample&c=0_0&f=0"]);
@@ -117,8 +118,8 @@ int main(){@autoreleasepool{
  [hs torrent:H file:4 position:754 length:1420];EQ([w spotText:4],@"Stopped at 12:34 of 23:40");OK([w resumeAt:4]==754);OK([[[w resumes] objectForKey:@4] doubleValue]==754);
  [hs torrent:H file:4 position:NAN length:1420];[hs torrent:H file:4 position:5 length:NAN];[hs torrent:H file:4 position:5 length:0];OK([w resumeAt:4]==754);
  [hs torrent:H file:5 position:1360 length:1420];EQ([w spotText:5],@"Watched");OK([w resumeAt:5]==0);     // only credits left
- [hs torrent:H file:6 position:1340 length:1420];OK([w resumeAt:6]==1340);[hs torrent:H file:7 position:6 length:1420];OK([w resumeAt:7]==0);OK(![w spotText:7]);
- [hs torrent:H file:8 position:6900 length:7200];EQ([w spotText:8],@"Watched");OK([w resumes].count==2);
+ [hs torrent:H file:6 position:1270 length:1420];OK([w resumeAt:6]==1270);[hs torrent:H file:7 position:6 length:1420];OK([w resumeAt:7]==0);OK(![w spotText:7]);
+ [hs torrent:H file:8 position:6400 length:7200];EQ([w spotText:8],@"Stopped at 1:46:40 of 2:00:00");OK([w resumes].count==3);
  for(int i=0;i<60;i++)[hs opened:[NSString stringWithFormat:@"magnet:?xt=urn:btih:%040x",i] title:[NSString stringWithFormat:@"T%d",i] at:dec];
  OK([hs list].count==AFHistoryMax);EQ([[[hs list] objectAtIndex:0] title],@"T59");OK(![hs find:H]);
  [hs opened:[NSString stringWithFormat:@"magnet:?xt=urn:btih:%040x",20] title:nil at:dec];OK([hs list].count==AFHistoryMax);EQ([[[hs list] objectAtIndex:0] title],@"T20");

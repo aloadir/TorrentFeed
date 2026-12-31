@@ -1,3 +1,4 @@
+#import "AFHistory.h"
 #import "AFPanels.h"
 
 #pragma mark Subtitles
@@ -246,6 +247,84 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
     return self;
 }
 
+- (void)refreshFiles {
+    if (!_torrentHash) return;
+    AFHistory *h = [AFHistory shared];
+    NSArray *files = [h filesFor:_torrentHash];
+    AFWatch *watch = [h progressFor:_torrentHash];
+    NSMutableArray *rows = [NSMutableArray array];
+    NSInteger target = [h continueFile:_torrentHash];
+    NSString *next = nil;
+    for (NSDictionary *file in files) {
+        AFFileRow *row = [AFFileRow new];
+        row.index = [file[@"index"] intValue]; row.playable = YES;
+        row.name = file[@"name"];
+        if (row.index == target) next = row.name;
+        NSString *status = [watch spotText:row.index] ?: @"Unwatched";
+        double length = [watch lengthOf:row.index];
+        if (length > 0 && [watch resumeAt:row.index] > 0)
+            status = [NSString stringWithFormat:@"In progress · %ld%% · %@",(long)(100 * [watch resumeAt:row.index]/length),status];
+        row.detail = [NSString stringWithFormat:@"%@  ·  %@",status,file[@"detail"]];
+        [rows addObject:row];
+    }
+    self.rows = rows;
+    self.title = [NSString stringWithFormat:@"%@ of %@ watched",@([h watchedCount:_torrentHash]),@(files.count)];
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.frame = CGRectMake(0,0,self.tableView.bounds.size.width,60);
+    button.contentEdgeInsets = UIEdgeInsetsMake(0,16,0,16);
+    button.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    button.titleLabel.font = [UIFont boldSystemFontOfSize:17];
+    [button setTitle:next ? [@"Continue watching  ·  " stringByAppendingString:next] : @"All videos watched" forState:UIControlStateNormal];
+    button.enabled = next != nil;
+    [button addTarget:self action:@selector(continueTapped) forControlEvents:UIControlEventTouchUpInside];
+    NSInteger following = target < 0 || [watch resumeAt:target] <= 0 ? -1 : [h nextFile:_torrentHash after:target];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0,0,self.tableView.bounds.size.width,following < 0 ? 60 : 106)];
+    button.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [header addSubview:button];
+    if (following >= 0) {
+        UIButton *skip = [UIButton buttonWithType:UIButtonTypeSystem];
+        skip.frame = CGRectMake(16,56,header.bounds.size.width-32,44);
+        skip.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        skip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        for (AFFileRow *row in rows) if (row.index == following)
+            [skip setTitle:[@"Play next episode  ·  " stringByAppendingString:row.name] forState:UIControlStateNormal];
+        skip.tag = following;
+        [skip addTarget:self action:@selector(nextTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [header addSubview:skip];
+    }
+    self.tableView.tableHeaderView = header;
+    [self.tableView reloadData];
+}
+- (void)nextTapped:(UIButton *)button {
+    int index = (int)button.tag;
+    void (^picked)(int) = self.picked;
+    [self dismissViewControllerAnimated:YES completion:^{ if (picked) picked(index); }];
+}
+- (void)continueTapped {
+    NSInteger target = [[AFHistory shared] continueFile:_torrentHash];
+    if (target < 0) return;
+    void (^picked)(int) = self.picked;
+    [self dismissViewControllerAnimated:YES completion:^{ if (picked) picked((int)target); }];
+}
+- (void)markTapped:(UIButton *)sender {
+    NSArray *files = [[AFHistory shared] filesFor:_torrentHash];
+    NSDictionary *file = files[sender.tag];
+    BOOL watched = [[[AFHistory shared] progressFor:_torrentHash] watched:[file[@"index"] integerValue]];
+    [[AFHistory shared] markFiles:@[file] hash:_torrentHash watched:!watched];
+    [self refreshFiles];
+}
+- (void)markAll {
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Update all videos?" message:@"This resets individual resume points." preferredStyle:UIAlertControllerStyleAlert];
+    for (NSNumber *choice in @[@(YES),@(NO)]) {
+        [menu addAction:[UIAlertAction actionWithTitle:choice.boolValue ? @"Mark all watched" : @"Mark all unwatched" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            AFHistory *h = [AFHistory shared];
+            [h markFiles:[h filesFor:self.torrentHash] hash:self.torrentHash watched:choice.boolValue];
+            [self refreshFiles];
+        }]];
+    }
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    AFPresent(self,menu);
+}
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Choose a video";
@@ -254,6 +333,10 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
     self.tableView.tableFooterView = [[UIView alloc] init];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancelTapped)];
+    if (_torrentHash) {
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Mark all" style:UIBarButtonItemStylePlain target:self action:@selector(markAll)];
+        [self refreshFiles];
+    }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -281,6 +364,16 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
     cell.infoLabel.textColor = AFSoft();
     cell.contentView.alpha = r.playable ? 1 : 0.5;
     cell.selectionStyle = r.playable ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+    if (_torrentHash) {
+        BOOL watched = [[[AFHistory shared] progressFor:_torrentHash] watched:r.index];
+        UIButton *toggle = [UIButton buttonWithType:UIButtonTypeSystem];
+        [toggle setTitle:watched ? @"Mark unwatched" : @"Mark watched" forState:UIControlStateNormal];
+        [toggle sizeToFit]; toggle.tag = p.row;
+        [toggle addTarget:self action:@selector(markTapped:) forControlEvents:UIControlEventTouchUpInside];
+        cell.accessoryView = toggle;
+        cell.infoLabel.textColor = watched ? AFGreen() : AFSoft();
+        return cell;
+    }
     cell.accessoryType = r.index == self.current ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     return cell;
 }
