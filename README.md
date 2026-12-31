@@ -1,8 +1,18 @@
 # TorrentFeed
 
-TorrentFeed 1.0.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.0.1 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 1
+## Stage 2
+
+Install 1.0.1 over 1.0.0 to retain your saved searches, settings and history. Existing cached results are read as Nyaa entries. The search screen, previews, refreshes and connection test use the same provider manager.
+
+### Provider development
+
+Implement TFProvider and register the instance in TFProviderManager. Give it a stable identifier. Each search returns a cancellation handle and calls its completion asynchronously on the main thread. Return an empty array for a successful search with no matches or a nil array with an error for a failure. Store each original magnet in AFItem when available.
+
+TFSearchCoordinator runs up to three requests per search. It preserves source order, reports individual errors and ignores late completions after cancellation. Nyaa is the only registered source in this build.
+
+## Features
 
 - **Following** stores searches, checks for new releases and shows a badge.
 - **Search** uses Nyaa RSS. The initial category is Everything. Choose Live action to narrow results to live-action videos. Multiple providers and the Sources selector are planned for later stages.
@@ -19,7 +29,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.0 in Settings.
+2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.0.1 in Settings.
 3. Run the Nyaa test and copy the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
@@ -39,11 +49,11 @@ The package appears in packages/. Library compilation is required only on the fi
 ## Test
 
 ```sh
-sudo apt install clang gobjc libgnustep-base-dev python3
+sudo apt install clang gobjc libgnustep-base-dev libblocksruntime-dev python3
 Tests/run.sh
 ```
 
-These tests cover parsing, sorting, filtering, date corrections, magnet links and history. For the binary import check, install Python LIEF and run tools/check_imports.py with the executable and the unpacked iPhoneOS9.3.sdk directory. Playback and UI checks require an iPad.
+These tests use simulated sources for queueing, cancellation, late replies and partial failures. They also cover parsing, sorting, filtering, date corrections, magnet links and history. For the binary import check, install Python LIEF and run tools/check_imports.py with the executable and the unpacked iPhoneOS9.3.sdk directory. Playback and UI checks require an iPad.
 
 ## Credits
 

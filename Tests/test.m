@@ -1,3 +1,4 @@
+#import "TFNyaaFeed.h"
 #import "AFCore.h"
 #import "AFHistory.h"
 static int bad;
@@ -7,7 +8,9 @@ static NSString *Q(NSString*t){return AFQueryFromPieces(AFPiecesFromTitle(t));}
 static NSString *N(NSString*t){return AFNameFromPieces(AFPiecesFromTitle(t));}
 static NSString *item(int id,NSString*t,NSString*date,NSString*size,int s,int l,NSString*h){
  return [NSString stringWithFormat:@"<item><title>%@</title><link>https://nyaa.si/download/%d.torrent</link><guid isPermaLink=\"true\">https://nyaa.si/view/%d</guid><pubDate>%@</pubDate><nyaa:seeders>%d</nyaa:seeders><nyaa:leechers>%d</nyaa:leechers><nyaa:downloads>9</nyaa:downloads><nyaa:infoHash>%@</nyaa:infoHash><nyaa:categoryId>1_2</nyaa:categoryId><nyaa:category>Anime - English-translated</nyaa:category><nyaa:size>%@</nyaa:size><nyaa:comments>0</nyaa:comments><nyaa:trusted>Yes</nyaa:trusted><nyaa:remake>No</nyaa:remake><description><![CDATA[<a href=\"x\">#1 | A & B</a>]]></description></item>",t,id,id,date,s,l,h,size];}
+#import "providers.h"
 int main(){@autoreleasepool{
+ testProviders();
  EQ(Q(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"SubsPlease Sora no Tabi 1080p");
  OK([AFFeedURLString(@"sample",nil,nil) hasSuffix:@"q=sample&c=0_0&f=0"]);
  EQ(N(@"[SubsPlease] Sora no Tabi - 05 (1080p) [A1B2C3D4].mkv"),@"Sora no Tabi");
@@ -45,6 +48,14 @@ int main(){@autoreleasepool{
  OK([a.magnet hasPrefix:@"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=%5BG%5D%20Fish%20%26%20Chips%20%2724"]);
  OK([a.magnet componentsSeparatedByString:@"&tr="].count==6);
  EQ([AFItem itemWithDictionary:a.dictionary].magnet,a.magnet);
+ EQ(a.sourceID,@"nyaa");
+ NSMutableDictionary *legacy=[NSMutableDictionary dictionaryWithDictionary:a.dictionary];
+ [legacy removeObjectForKey:@"source"]; [legacy removeObjectForKey:@"magnet"];
+ EQ([AFItem itemWithDictionary:legacy].magnet,a.magnet);
+ AFItem *other=[AFItem new]; other.sourceID=@"other"; other.infoHash=a.infoHash;
+ OK([other.magnet rangeOfString:@"nyaa"].location==NSNotFound);
+ other.originalMagnet=[other.magnet stringByAppendingString:@"&tr=udp%3A%2F%2Fexample.org"];
+ EQ([AFItem itemWithDictionary:other.dictionary].magnet,other.originalMagnet);
  // stray control char, truncated feed, HTML page, empty feed
  NSArray*c=[AFFeedParser itemsFromData:[[[x stringByAppendingString:item(1,@"bad\x01 title",@"Tue, 15 Dec 2026 19:41:18 -0000",@"1 GiB",1,1,@"ccc")] stringByAppendingString:tail] dataUsingEncoding:4] error:&e];OK(c.count==3);
  c=[AFFeedParser itemsFromData:[[x stringByAppendingString:@"<item><tit"] dataUsingEncoding:4] error:&e];OK(c.count==2);

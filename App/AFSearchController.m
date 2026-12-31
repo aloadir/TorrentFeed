@@ -1,9 +1,10 @@
+#import "TFProvider.h"
 #import "AFUI.h"
 
 @interface AFSearchController () <UISearchBarDelegate>
 @end
 @implementation AFSearchController {
-    UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; NSURLSessionTask *_task; NSInteger _run;
+    UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
     NSString *_category, *_searched; UIBarButtonItem *_follow, *_filterButton;
 }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = @"0_0"; } return self; }
@@ -75,7 +76,7 @@
     NSInteger run = ++_run;
     _searched = q; _items = nil; _all = nil; _follow.enabled = YES;
     [self.tableView reloadData]; [self status:@"Searching…"];
-    _task = [[AFClient shared] fetchQuery:q category:_category filter:@"0" completion:^(NSArray *items, NSError *error) {
+    _task = [[TFProviderManager shared] fetchQuery:q category:_category filter:@"0" completion:^(NSArray *items, NSError *error) {
         if (run != self->_run) return;
         self->_all = items;
         [self status:error ? AFExplain(error) : items.count ? nil : @"Nothing found. Try fewer words, another spelling or another category."];

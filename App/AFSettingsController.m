@@ -1,4 +1,5 @@
 #import "AFUI.h"
+#import "TFProvider.h"
 
 enum { SecTheme, SecCheck, SecStream, SecConnection, SecAbout, SecCount };
 
@@ -31,13 +32,14 @@ enum { SecTheme, SecCheck, SecStream, SecConnection, SecAbout, SecCount };
     if (_busy) return;
     [self begin:@"Connecting to nyaa.si…"];
     AFClient *c = [AFClient shared];
-    c.lastType = nil; c.lastStatus = 0; c.lastBytes = 0;
     NSDate *start = [NSDate date];
-    [c fetchQuery:@"1080p" category:@"0_0" filter:@"0" completion:^(NSArray *items, NSError *e) {
+    [[TFProviderManager shared] search:@"1080p" sourceIDs:@[@"nyaa"] options:@{}
+                            completion:^(NSArray *items, NSError *e, NSDictionary *responses) {
+        TFResponse *result = responses[@"nyaa"];
         NSMutableArray *l = [NSMutableArray array];
         [l addObject:items ? @"It works: the app can read Nyaa's feed." : [@"It failed: " stringByAppendingString:AFExplain(e)]];
         [l addObject:[@"Certificate: " stringByAppendingString:[c certificateNoteFor:@"nyaa.si"]]];
-        [l addObject:c.lastStatus ? [NSString stringWithFormat:@"Answer: HTTP %ld, %@, %lu bytes", (long)c.lastStatus, c.lastType ?: @"no type", (unsigned long)c.lastBytes] : @"Answer: none"];
+        [l addObject:result.status ? [NSString stringWithFormat:@"Answer: HTTP %ld, %@, %lu bytes", (long)result.status, result.mimeType ?: @"no type", (unsigned long)result.bytes] : @"Answer: none"];
         if (items) [l addObject:[NSString stringWithFormat:@"Entries read: %lu, newest %@", (unsigned long)items.count, AFDateText([items.firstObject date])]];
         [self finish:l start:start error:e];
     }];

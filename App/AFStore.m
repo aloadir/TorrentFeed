@@ -1,3 +1,4 @@
+#import "TFProvider.h"
 #import "AFStore.h"
 #import "AFClient.h"
 NSString *const AFStoreChanged = @"AFStoreChanged";
@@ -127,7 +128,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 }
 - (void)refresh:(AFSeries *)s completion:(void (^)(NSArray *, NSError *))done {
     NSString *asked = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
-    [[AFClient shared] fetchQuery:[s fullQuery] category:s.category filter:s.filter completion:^(NSArray *items, NSError *error) {
+    [[TFProviderManager shared] fetchQuery:[s fullQuery] category:s.category filter:s.filter completion:^(NSArray *items, NSError *error) {
         NSString *now = [NSString stringWithFormat:@"%@|%@|%@", [s fullQuery], s.category, s.filter];
         if ([self->_series indexOfObjectIdenticalTo:s] != NSNotFound && [asked isEqualToString:now]) {   // not deleted or edited meanwhile
             if (items) {

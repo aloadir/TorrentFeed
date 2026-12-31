@@ -1,3 +1,4 @@
+#import "TFProvider.h"
 #import "AFUI.h"
 
 typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview };
@@ -8,7 +9,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     AFSeries *_editing; NSString *_title, *_category, *_filter, *_generated;
     AFPiecesView *_piecesView; UITableViewCell *_piecesCell, *_queryCell, *_excludeCell, *_nameCell, *_hideCell;
     UITextField *_query, *_exclude, *_name; UISwitch *_hide; BOOL _nameTouched;
-    NSArray *_preview; NSString *_previewKey, *_previewStatus; NSURLSessionTask *_task; NSInteger _run;
+    NSArray *_preview; NSString *_previewKey, *_previewStatus; TFSearchCoordinator *_task; NSInteger _run;
 }
 - (void)setup:(NSString *)title query:(NSString *)q category:(NSString *)c filter:(NSString *)f {
     _title = title.length ? title : nil; _category = c ?: @"0_0"; _filter = f ?: @"0";
@@ -110,6 +111,8 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 - (BOOL)textFieldShouldReturn:(UITextField *)f { [f resignFirstResponder]; return YES; }
 - (void)hideChanged { [self showPreview]; }
 - (void)soon {
+    // Stop an obsolete preview immediately, before the typing delay.
+    [_task cancel];
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(load) object:nil];
     [self performSelector:@selector(load) withObject:nil afterDelay:1.0];
 }
@@ -124,7 +127,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     _preview = nil; _previewKey = nil;
     if (!AFWords(_query.text ?: @"").count) { _previewStatus = @"Choose at least one piece, or type something to search for."; [self showPreview]; return; }
     _previewStatus = @"Checking Nyaa…"; [self showPreview];
-    _task = [[AFClient shared] fetchQuery:[self full] category:_category filter:_filter completion:^(NSArray *items, NSError *error) {
+    _task = [[TFProviderManager shared] fetchQuery:[self full] category:_category filter:_filter completion:^(NSArray *items, NSError *error) {
         if (run != self->_run) return;
         self->_preview = items; self->_previewKey = items ? key : nil;
         self->_previewStatus = error ? AFExplain(error) : nil;

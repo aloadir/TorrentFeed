@@ -12,7 +12,9 @@ typedef NS_ENUM(NSInteger, AFPieceKind) {
 @property (nonatomic) BOOL selected;
 @end
 
+// Common result for every source. sourceID is stable across app versions.
 @interface AFItem : NSObject
+@property (nonatomic, copy) NSString *sourceID, *originalMagnet;
 @property (nonatomic, copy) NSString *title, *infoHash, *torrentURL, *pageURL, *sizeText, *category;
 @property (nonatomic, strong) NSDate *date;
 @property (nonatomic) NSInteger seeders, leechers;
@@ -24,10 +26,6 @@ typedef NS_ENUM(NSInteger, AFPieceKind) {
 - (NSString *)incompatibility;                  // nil, or "HEVC", "10-bit", "AV1", "4K"
 @end
 
-@interface AFFeedParser : NSObject <NSXMLParserDelegate>
-+ (NSArray *)itemsFromData:(NSData *)data error:(NSError **)error;
-@end
-
 NSArray  *AFPiecesFromTitle(NSString *title);
 NSString *AFQueryFromPieces(NSArray *pieces);
 NSString *AFNameFromPieces(NSArray *pieces);
@@ -35,7 +33,6 @@ NSArray  *AFWords(NSString *s);
 BOOL      AFQueryHasTerm(NSString *query, NSString *term);
 NSString *AFQueryRemovingTerm(NSString *query, NSString *term);
 NSString *AFFullQuery(NSString *query, NSString *exclude);
-NSString *AFFeedURLString(NSString *fullQuery, NSString *category, NSString *filter);
 NSString *AFEncode(NSString *s);
 // Items not seen before. Old uploads that slide back into the 75-item window don't count.
 NSArray  *AFNewItems(NSArray *items, NSArray *seenHashes, NSDate *baseline);

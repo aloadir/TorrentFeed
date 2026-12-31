@@ -27,7 +27,7 @@ NSString *AFExplain(NSError *e) {
         c.timeoutIntervalForRequest = 25;
         c.HTTPMaximumConnectionsPerHost = 3;
         c.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
-        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0 (iPad; iOS 9)" };
+        c.HTTPAdditionalHeaders = @{ @"User-Agent": @"TorrentFeed/1.0.1 (iPad; iOS 9)" };
         _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:nil];
     }
     return self;
@@ -81,28 +81,10 @@ static BOOL Trusted(SecTrustRef t) {
     NSMutableURLRequest *q = [NSMutableURLRequest requestWithURL:url];
     for (NSString *k in h) [q setValue:h[k] forHTTPHeaderField:k];
     NSURLSessionTask *t = [_session dataTaskWithRequest:q completionHandler:^(NSData *data, NSURLResponse *r, NSError *error) {
-        if (error.code == NSURLErrorCancelled && [error.domain isEqualToString:NSURLErrorDomain]) return;
         done(data, [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0, r.MIMEType, error);
     }];
     [t resume];
     return t;
 }
 
-- (NSURLSessionTask *)fetchQuery:(NSString *)q category:(NSString *)c filter:(NSString *)f completion:(void (^)(NSArray *, NSError *))done {
-    NSURL *url = [NSURL URLWithString:AFFeedURLString(q, c, f)];
-    return [self get:url headers:@{ @"Accept": @"application/rss+xml, application/xml;q=0.9, */*;q=0.5" }
-          completion:^(NSData *data, NSInteger status, NSString *type, NSError *error) {
-        NSArray *items = nil;
-        self.lastStatus = status; self.lastType = type; self.lastBytes = data.length;
-        if (!error && status != 200) {
-            NSString *m = status == 429 ? @"Nyaa asked the app to slow down (429). Try again in a few minutes."
-                : status == 403 ? @"Nyaa refused the request (403). It may be asking for a browser check."
-                : [NSString stringWithFormat:@"Nyaa answered with error %ld. Try again later.", (long)status];
-            error = [NSError errorWithDomain:@"TorrentFeed" code:status userInfo:@{ NSLocalizedDescriptionKey: m }];
-        }
-        if (!error) items = [AFFeedParser itemsFromData:data ?: [NSData data] error:&error];
-        if (items) error = nil;
-        dispatch_async(dispatch_get_main_queue(), ^{ done(items, error); });
-    }];
-}
 @end
