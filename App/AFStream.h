@@ -25,6 +25,8 @@ typedef NS_ENUM(NSInteger, AFStreamState) { AFStreamIdle, AFStreamLooking, AFStr
 #ifdef __cplusplus
 extern "C" {
 #endif
+NSInteger TFBufferMode(void);
+NSInteger TFBufferSeconds(void);
 NSInteger TFCacheLimit(void);
 BOOL TFCacheEnabled(NSString *key);
 void TFConfigureCache(void);

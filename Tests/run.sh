@@ -5,6 +5,8 @@ cd "$(dirname "$0")"; W=$PWD/../obj/tests; mkdir -p "$W"
 python3 gen.py "$W"
 c++ -std=c++14 cache.cpp ../Engine/IndexCache.cpp -lz -pthread -o "$W/cache"
 "$W/cache"
+c++ -std=c++14 resume.cpp ../Engine/Subtitles.cpp -o "$W/resume"
+"$W/resume"
 cc probe.c -o "$W/probe"
 "$W/probe"
 INC=$(ls -d /usr/lib/gcc/*/*/include/objc | tail -1)

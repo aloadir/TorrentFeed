@@ -64,7 +64,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return SecCount; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
-    if (s == SecStream) return 2;
+    if (s == SecStream) return 3;
     if (s == SecCache) return 6;
     if (s == SecSources) return self.sourceCount;
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
@@ -74,7 +74,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
-              @"TorrentFeed puts the seek bar below the playback buttons. Enable native controls to use the iOS layout the next time you open a video. Log shows recent playback activity.",
+              @"TorrentFeed puts the seek bar below the playback buttons. Enable native controls to use the iOS layout the next time you open a video. Startup strategy applies to the next video. Presets adapt to the connection. Custom keeps your target fixed.",
               @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
               @"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback.",
               @"If something doesn't load, run the test and copy the report.",
@@ -122,6 +122,11 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         c.accessoryView = toggle;
         c.selectionStyle = UITableViewCellSelectionStyleNone;
     }
+    else if (p.section == SecStream && p.row == 1) {
+        c.textLabel.text = @"Startup strategy";
+        c.detailTextLabel.text = [self bufferOptions][TFBufferMode()];
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    }
     else if (p.section == SecStream) { c.textLabel.text = @"Log"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecDiagnostics) { c.textLabel.text = @"Source diagnostics"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
@@ -154,6 +159,40 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         c.textLabel.textColor = available ? AFTint() : AFSoft();
     }
     return c;
+}
+- (NSArray *)bufferOptions {
+    return @[@"Balanced · 10 s", @"Fast · 5 s", @"Stable · 20 s",
+             [NSString stringWithFormat:@"Custom · %@ s",@(TFBufferSeconds())]];
+}
+- (void)chooseBuffer {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Startup strategy"
+        message:@"Fast can start sooner. Stable buffers more to reduce pauses. For a fixed target, enter 3 to 60 seconds and tap Use custom."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.keyboardType = UIKeyboardTypeNumberPad;
+        field.accessibilityLabel = @"Custom buffer in seconds";
+        field.text = [@(TFBufferSeconds()) stringValue];
+        field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    UITextField *field = a.textFields.firstObject;
+    NSArray *options = [self bufferOptions];
+    for (NSInteger mode = 0; mode < 4; ++mode) {
+        NSString *title = mode == 3 ? @"Use custom" : options[mode];
+        [a addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+            if (mode == 3) {
+                NSInteger seconds = field.text.integerValue;
+                if (seconds < 3 || seconds > 60 || [field.text rangeOfCharacterFromSet:[NSCharacterSet decimalDigitCharacterSet].invertedSet].location != NSNotFound) {
+                    AFToast(@"Strategy unchanged. Enter 3 to 60 whole seconds."); return;
+                }
+                [defaults setInteger:seconds forKey:@"bufferSeconds"];
+            }
+            [defaults setInteger:mode forKey:@"bufferMode"];
+            [self.tableView reloadData];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    AFPresent(self,a);
 }
 - (void)cacheSwitched:(UISwitch *)toggle {
     [[NSUserDefaults standardUserDefaults] setBool:toggle.on forKey:@[@"cacheMetadata",@"cacheIndexes",@"cacheDiscovery"][toggle.tag]];
@@ -195,7 +234,8 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         if (p.row != AFCurrentTheme()) dispatch_async(dispatch_get_main_queue(), ^{ AFSetTheme(p.row); });
         return;
     }
-    if (p.section == SecStream && p.row == 1) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
+    if (p.section == SecStream && p.row == 1) { [self chooseBuffer]; return; }
+    if (p.section == SecStream && p.row == 2) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
     if (p.section == SecDiagnostics) { [self.navigationController pushViewController:[TFDiagnosticsController new] animated:YES]; return; }
     if (p.section != SecConnection) return;
     if (p.row < self.sourceCount) [self testSource:[TFProviderManager shared].providers[p.row]];

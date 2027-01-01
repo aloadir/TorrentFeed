@@ -24,6 +24,8 @@ struct TextTrack {
 	std::vector<Cue> cues;
 };
 
+// Offset of the preceding video sync sample, or -1.
+std::int64_t videoSyncOffset(std::string const& moov, double seconds);
 // `moov` is the whole box, header included.
 std::vector<TextTrack> findTextTracks(std::string const& moov);
 // One line per track of any kind (video, audio, text...), for the log.

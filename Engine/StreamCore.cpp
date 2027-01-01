@@ -59,8 +59,6 @@ namespace {
 int64_t const MB = 1024 * 1024;
 int64_t const kPieceCacheBytes = 16 * MB; // the iPad 2 has 512 MB in total
 int64_t const kReadAheadBytes = 16 * MB;
-int64_t const kMinStartBytes = 2 * MB;
-int64_t const kMaxStartBytes = 24 * MB;
 double elapsed(Clock::time_point since) {
 	return std::chrono::duration<double>(Clock::now()-since).count();
 }
@@ -153,6 +151,7 @@ using Piece = std::shared_ptr<PieceBuffer const>;
 
 // Everything that belongs to one magnet link.
 struct Job {
+	startup::Policy initialPolicy, policy;
 	unsigned cacheEpoch = indexCache().epoch();
 	bool restored = false;
 	int indexFD = -1;
@@ -393,13 +392,6 @@ struct StreamCore::Impl {
 		if (snapshot) saveDiscovery(j);
 	}
 
-	double startupWindow(Job& j, double duration) {
-		auto s = j.handle.status({});
-		double seconds = startup::seconds(j.fileSize,duration,s.download_payload_rate,s.num_peers);
-		log(fmt("startup buffer target: %.0f s | %d KiB/s | %d peers",seconds,s.download_payload_rate/1024,s.num_peers));
-		return seconds;
-	}
-
 	void openSession() {
 		lt::settings_pack p;
 		p.set_int(lt::settings_pack::alert_mask, static_cast<int>(std::uint32_t(
@@ -547,7 +539,7 @@ struct StreamCore::Impl {
 			j->fail(other ? "The videos in this torrent are in a format that this app cannot play. It plays MP4 and MKV."
 				: "There is no MP4 or MKV video in this torrent.");
 		}
-		if (count == 1) select(j, only);
+		if (count == 1) select(j, only, j->initialPolicy);
 	}
 
 	// ----------------------------------------------------------------- pieces
@@ -777,13 +769,14 @@ struct StreamCore::Impl {
 
 	// -------------------------------------------------------------- selection
 
-	void select(JobPtr const& j, int index) {
+	void select(JobPtr const& j, int index, startup::Policy policy) {
 		auto initial = j->handle.status({});
 		{
 			std::lock_guard<std::mutex> l(j->mutex);
 			if (!j->info || j->file >= 0 || j->state == State::Error) return;
 			auto const& fs = j->info->files();
 			if (index < 0 || index >= fs.num_files()) return;
+			j->policy = policy;
 			j->file = index;
 			j->fileOffset = fs.file_offset(lt::file_index_t(index));
 			j->fileSize = fs.file_size(lt::file_index_t(index));
@@ -958,17 +951,21 @@ struct StreamCore::Impl {
 			return;
 		}
 
+		double resume = resumePoint(j,mp4.seconds);
+		int64_t chunk = videoSyncOffset(moov,resume);
 		findSubtitles(j, moov, pos);
 		moov.clear();
 		moov.shrink_to_fit();
 
-		// Then buffer the first seconds of the video itself.
-		double target = startupWindow(j,mp4.seconds);
-		int64_t need = kMinStartBytes;
-		if (mp4.seconds > 1) need = int64_t(double(j.fileSize) / mp4.seconds * target);
-		need = std::max(kMinStartBytes, std::min(kMaxStartBytes, need));
 		int64_t from = std::min(mdat, j.fileSize - 1);
-		bufferStart(j, {{from, std::min(j.fileSize - 1, from + need)}});
+		bool seek = chunk>from && chunk<j.fileSize;
+		if (resume>3) log(seek ? "MP4 resume: using indexed sync sample" : "MP4 resume: no chunk hint, using opening range");
+		bufferStart(j,mp4.seconds,[&](int target) {
+			int64_t length = startup::bytesFor(j.fileSize,mp4.seconds,target);
+			if (!seek) return Areas{startup::bounded(j.fileSize,from,length)};
+			return Areas{startup::bounded(j.fileSize,from,256*1024),
+						 startup::bounded(j.fileSize,chunk,length)};
+		});
 	}
 
 	// The bytes of the chosen file, as the torrent delivers them.
@@ -1026,59 +1023,86 @@ struct StreamCore::Impl {
 		}
 		findSubtitles(j, "", 0);
 
-		double resume = 0;
-		{
-			std::lock_guard<std::mutex> l(j.mutex);
-			auto r = j.resume.find(j.file);
-			if (r != j.resume.end()) resume = r->second;
-		}
-		// The player always opens the beginning first, even when it then jumps to where the viewer stopped.
-		std::vector<Area> areas;
-		double target = startupWindow(j,m->mkv.seconds);
-		if (resume > target) {
-			areas.push_back(mkvArea(j, *m, 0, target / 2));
-			areas.push_back(mkvArea(j, *m, resume, target));
-			log(fmt("also buffering the part at %.0f s, where it stopped last time", resume));
-		} else {
-			areas.push_back(mkvArea(j, *m, 0, target));
-		}
-		bufferStart(j, areas);
+		double resume = resumePoint(j,m->mkv.seconds);
+		if (resume>3) log(fmt("MKV resume: opening segment and range at %.1f s",resume));
+		bufferStart(j,m->mkv.seconds,[&](int target) {
+			if (resume<=3) return Areas{mkvArea(j,*m,0,target)};
+			return Areas{mkvArea(j,*m,0,0),mkvArea(j,*m,resume,target)};
+		});
 	}
 
-	using Area = std::pair<int64_t, int64_t>; // first and last byte
-
-	// The bytes of an MKV from the index point at or before `start`, for about this many seconds.
-	static Area mkvArea(Job const& j, MkvPlayer const& m, double start, double seconds) {
-		int64_t from = m.mkv.firstCluster, to = j.fileSize - 1;
-		for (MkvSegment const& s : m.mkv.segments) {
-			double t = double(s.time) / 1e9 - m.startTime();
-			if (start > 0 && t <= start) from = s.cluster;
-			if (t >= start + seconds) { to = s.cluster; break; }
-		}
-		to = std::max(from + kMinStartBytes, std::min(from + kMaxStartBytes, to));
-		return {from, std::min(j.fileSize - 1, to)};
+	using Areas = std::vector<startup::Area>;
+	static double resumePoint(Job& j, double duration) {
+		std::lock_guard<std::mutex> l(j.mutex);
+		auto r = j.resume.find(j.file);
+		return r!=j.resume.end() && r->second>3 && r->second<duration ? r->second : 0;
 	}
 
-	// Waits until these areas are here; then the video is ready.
-	void bufferStart(Job& j, std::vector<Area> const& areas) {
-		auto bufferBegan = Clock::now();
+	// Zero seconds means just the first playable segment for the AVPlayer probe.
+	static startup::Area mkvArea(Job const& j, MkvPlayer const& m, double start, int seconds) {
+		return startup::mkvArea(j.fileSize,m.mkv.firstCluster,m.mkv.segments,m.startTime(),start,seconds);
+	}
+
+	void bufferStart(Job& j, double duration, std::function<Areas(int)> plan) {
+		auto bufferBegan=Clock::now(), nextSample=bufferBegan;
+		int target=0;
 		std::set<int> need;
-		for (Area const& a : areas) for (int p = j.pieceAt(a.first); p <= j.pieceAt(a.second); ++p) need.insert(p);
+		bool measured=false;
+		double flowStart=-1;
 		for (;;) {
-			for (Area const& a : areas) readAhead(j, a.first, a.second - a.first);
-			std::vector<int> firsts;
-			{
-				std::unique_lock<std::mutex> l(j.mutex);
-				if (j.cancelled || quit || j.state == State::Error) return;
-				size_t got = 0;
-				for (int p : need) got += j.have[size_t(p)] ? 1 : 0;
-				j.buffer = float(got) / float(need.size());
-				if (got == need.size()) { j.state = State::Ready; break; }
-				for (Area const& a : areas) if (!j.have[size_t(j.pieceAt(a.first))]) firsts.push_back(j.pieceAt(a.first));
+			if (j.cancelled || quit) return;
+			// Revisit an empty initial rate once useful payload is flowing.
+			// Commit once to avoid oscillating as individual pieces finish.
+			if (!target || (!measured && Clock::now()>=nextSample)) {
+				auto status=j.handle.status({});
+				int rate=status.download_payload_rate;
+				auto received=status.total_payload_download-j.baseline;
+				if (flowStart<0 && received>0) flowStart=elapsed(bufferBegan);
+				measured=j.policy.mode==3 || (rate>0 && status.num_peers>0 && received>=65536 &&
+					(received>=524288 || elapsed(bufferBegan)-flowStart>=2));
+				nextSample=Clock::now()+std::chrono::milliseconds(500);
+				int updated=j.policy.target(j.fileSize,duration,measured?rate:0,status.num_peers);
+				if (updated!=target) {
+					auto areas=plan(updated);
+					std::set<int> revised;
+					for (auto a : areas) {
+						if (a.first<0 || a.second<a.first || a.second>=j.fileSize) {
+							j.fail("Invalid video startup range."); return;
+						}
+						for (int p=j.pieceAt(a.first);p<=j.pieceAt(a.second);++p) revised.insert(p);
+					}
+					for (int p:need) if (!revised.count(p)) j.handle.reset_piece_deadline(lt::piece_index_t(p));
+					need.swap(revised);
+					target=updated;
+					log(fmt("Buffer plan | %s | %d s | %d ranges | %d unique pieces | %d KiB/s | %d peers",
+						j.policy.name(),target,int(areas.size()),int(need.size()),rate/1024,status.num_peers));
+					// Give the first piece of each range equal urgency.
+					std::map<int,int> deadlines;
+					for (auto a:areas) {
+						int first=j.pieceAt(a.first);
+						for (int p=first;p<=j.pieceAt(a.second);++p) {
+							int ms=(p-first)*500;
+							auto entry=deadlines.emplace(p,ms);
+							if (!entry.second) entry.first->second=std::min(entry.first->second,ms);
+						}
+					}
+					{
+						std::lock_guard<std::mutex> l(j.mutex);
+						for (auto it=deadlines.begin();it!=deadlines.end();)
+							if (j.have[size_t(it->first)]) it=deadlines.erase(it); else ++it;
+					}
+					for (auto d:deadlines) j.handle.set_piece_deadline(lt::piece_index_t(d.first),d.second);
+				}
+				if (measured && j.policy.mode!=3)
+					log(fmt("Buffer measured | %d KiB/s | %d peers | final target %d s",rate/1024,status.num_peers,target));
 			}
-			for (int p : firsts) j.handle.set_piece_deadline(lt::piece_index_t(p), 0);
 			std::unique_lock<std::mutex> l(j.mutex);
-			j.cv.wait_for(l, std::chrono::milliseconds(500));
+			if (j.cancelled || quit || j.state==State::Error) return;
+			size_t got=0;
+			for (int p:need) if (j.have[size_t(p)]) ++got;
+			j.buffer=float(got)/float(need.size());
+			if (got==need.size()) { j.state=State::Ready; break; }
+			j.cv.wait_for(l,std::chrono::milliseconds(500));
 		}
 		double peer, data;
 		{
@@ -1461,7 +1485,7 @@ StreamCore::~StreamCore() {
 	d->ses.reset();
 }
 
-std::string StreamCore::start(std::string const& magnet, std::map<int, double> const& resume) {
+std::string StreamCore::start(std::string const& magnet, std::map<int, double> const& resume, startup::Policy policy) {
 	if (strncasecmp(magnet.c_str(), "http", 4) == 0)
 		return "This is the address of a web page. Open the page in Safari and tap its magnet link (the magnet icon), "
 			"or copy that link and paste it here.";
@@ -1477,6 +1501,7 @@ std::string StreamCore::start(std::string const& magnet, std::map<int, double> c
 	for (auto const& t : p.trackers) https += t.compare(0, 6, "https:") == 0;
 
 	auto j = std::make_shared<Job>();
+	j->initialPolicy = policy;
 	j->resume = resume;
 	j->title = j->torrentName = p.name;
 	for (char c : p.info_hash.to_string()) j->hash += fmt("%02x", unsigned((unsigned char)c));
@@ -1528,7 +1553,7 @@ std::vector<FileItem> StreamCore::videoFiles() const {
 	return out;
 }
 
-void StreamCore::selectFile(int index, double resume) {
+void StreamCore::selectFile(int index, double resume, startup::Policy policy) {
 	JobPtr j = d->current();
 	if (!j) return;
 	try {
@@ -1548,7 +1573,7 @@ void StreamCore::selectFile(int index, double resume) {
 			std::lock_guard<std::mutex> l(j->mutex);
 			j->resume[index] = resume;
 		}
-		d->select(j, index);
+		d->select(j, index, policy);
 	}
 	catch (std::exception const& e) { j->fail(fmt("Internal error: %s", e.what())); }
 }

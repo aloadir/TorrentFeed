@@ -25,6 +25,7 @@ public:
     static bool range(int fd, int64_t offset, size_t count, std::string& out);
 };
 IndexCache& indexCache();
+std::string bufferChecks();
 std::string startupChecks(std::string const& dir);
 std::string cacheChecks(std::string const& temporaryDirectory);
 }

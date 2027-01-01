@@ -197,11 +197,11 @@ std::string startupChecks(std::string const& dir) {
     check(startup::endpoints(data,1).empty() && startup::endpoints(ep+"?",2).empty());
     auto token = startup::token("tracker1");
     check(startup::known(token,"tracker1") && !startup::known(token,"tracker2"));
-    check(startup::seconds(10000,10,0,0)==15);
-    check(startup::seconds(10000,10,3000,3)==8);
-    check(startup::seconds(10000,10,1500,2)==12);
-    check(startup::seconds(10000,10,800,3)==20);
-    check(startup::seconds(10000,10,3000,1)==20);
+    check(startup::Policy{}.target(10000,10,0,0)==10);
+    check(startup::Policy{}.target(10000,10,3000,3)==6);
+    check(startup::Policy{}.target(10000,10,1500,2)==8);
+    check(startup::Policy{}.target(10000,10,800,3)==15);
+    check(startup::Policy{}.target(10000,10,3000,1)==15);
     IndexCache test;
     test.configure(dir,1024,true,true,true);
     auto e = test.epoch();
@@ -226,6 +226,40 @@ std::string startupChecks(std::string const& dir) {
     rmdir(dir.c_str());
     char result[128];
     snprintf(result,sizeof(result),"Startup optimization %s | %d/%d local checks\n",passed==total?"PASS":"FAIL",passed,total);
+    return result;
+}
+}
+
+namespace ts {
+std::string bufferChecks() {
+    int passed=0, total=0;
+    auto check=[&](bool ok){ ++total; if (ok) ++passed; };
+    using namespace startup;
+    Policy fast{1,10}, stable{2,10}, custom{3,17};
+    check(Policy{}.target()==10);
+    check(fast.target()==5);
+    check(stable.target()==20);
+    check(custom.target()==17 && custom.target(1000,10,500,5)==17);
+    check(Policy{3,-1}.target()==3 && Policy{3,100}.target()==60);
+    check(fast.target(1000,10,500,4)==3);
+    check(stable.target(1000,10,50,2)==30);
+    check(Policy{}.target(1000,10,110,3)==10);
+    check(bytesFor(10000,100,5)==500);
+    check(bytesFor(10000,0,5)==2*1024*1024);
+    check(bounded(4096,0,2048)==Area(0,2047));
+    check(bounded(4096,4000,500)==Area(4000,4095));
+    check(bounded(50000000,0,50000000).second==24*1024*1024-1);
+    struct Segment { int64_t time,cluster; };
+    std::vector<Segment> segments{{0,10},{5000000000LL,100},{10000000000LL,200},{15000000000LL,300}};
+    auto range=[&](double start,int seconds){ return mkvArea(400,10,segments,0,start,seconds); };
+    check(range(0,0)==Area(10,99));
+    check(range(0,10)==Area(10,199));
+    check(range(6,3)==Area(100,199));
+    check(range(10,5)==Area(200,299));
+    check(range(16,10)==Area(300,399));
+    check(mkvArea(400,10,segments,5,5,5)==Area(200,299));
+    char result[128];
+    snprintf(result,sizeof(result),"Intelligent buffering %s | %d/%d local checks\n",passed==total?"PASS":"FAIL",passed,total);
     return result;
 }
 }

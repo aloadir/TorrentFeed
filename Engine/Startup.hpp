@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <utility>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -45,13 +46,44 @@ inline bool known(std::string const& tokens, std::string const& url) {
     for (size_t i=0;i+4<=tokens.size();i+=4) if (!tokens.compare(i,4,id)) return true;
     return false;
 }
-inline double seconds(int64_t size, double duration, int rate, int peers) {
-    if (!(duration > 1) || size <= 0 || rate <= 0 || peers <= 0) return 15;
-    double ratio = rate * duration / double(size);
-    if (peers >= 3 && ratio >= 2.5) return 8;
-    if (ratio >= 1.5 && peers >= 2) return 12;
-    if (ratio < 1 || peers == 1) return 20;
-    return 15;
+// Presets use one measured adjustment during startup. Custom stays fixed.
+struct Policy {
+    int mode = 0, custom = 10;
+    char const* name() const {
+        return mode==1 ? "Fast" : mode==2 ? "Stable" : mode==3 ? "Custom" : "Balanced";
+    }
+    int target(int64_t size=0, double duration=0, int rate=0, int peers=0) const {
+        if (mode==3) return std::max(3,std::min(60,custom));
+        int base = mode==1 ? 5 : mode==2 ? 20 : 10;
+        if (!(duration>1) || size<=0 || rate<=0 || peers<=0) return base;
+        double ratio = rate * duration / double(size);
+        if (ratio<1 || peers==1) return base + base/2;
+        if (ratio>=2.5 && peers>=3) return base/2 + 1;
+        if (ratio>=1.5 && peers>=2) return base*4/5;
+        return base;
+    }
+};
+using Area = std::pair<int64_t,int64_t>; // inclusive, relative to the selected file
+inline Area bounded(int64_t size, int64_t from, int64_t length) {
+    // Never demand a whole extra piece when the end falls on a boundary.
+    int64_t cap = 24*1024*1024;
+    return {from,from+std::min(size-from,std::min(cap,std::max<int64_t>(1,length)))-1};
+}
+// The player probes the opening segment even on resume.
+template<class Segments>
+Area mkvArea(int64_t size, int64_t first, Segments const& segments, double origin, double start, int seconds) {
+    int64_t from=first, end=size;
+    for (auto const& s:segments) {
+        double t=double(s.time)/1e9-origin;
+        if (s.cluster<0 || s.cluster>=size) continue;
+        if (start>0 && t<=start) from=s.cluster;
+        if (t>=start+seconds && s.cluster>from && t>start) { end=s.cluster; break; }
+    }
+    if (from<0 || from>=size) return {0,-1};
+    return bounded(size,from,end-from);
+}
+inline int64_t bytesFor(int64_t size, double duration, int seconds) {
+    return duration>1 ? int64_t(std::min(24.*1024*1024,double(size)*seconds/duration)) : 2*1024*1024;
 }
 }
 }

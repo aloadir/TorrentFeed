@@ -7,6 +7,18 @@
 #import <AVFoundation/AVFoundation.h>
 #include "../Engine/IndexCache.hpp"
 
+NSInteger TFBufferMode(void) {
+    NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:@"bufferMode"];
+    return mode >= 0 && mode <= 3 ? mode : 0;
+}
+NSInteger TFBufferSeconds(void) {
+    NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:@"bufferSeconds"];
+    return value >= 3 && value <= 60 ? value : 10;
+}
+static ts::startup::Policy bufferPolicy() {
+    return {int(TFBufferMode()),int(TFBufferSeconds())};
+}
+
 NSInteger TFCacheLimit(void) {
     NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:@"cacheLimitMB"];
     return value >= 25 && value <= 2000 ? value : 250;
@@ -26,7 +38,7 @@ void TFClearCache(void) { ts::indexCache().clear(); }
 NSString *TFCacheReport(void) {
     NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
     NSString *temp = [dir stringByAppendingString:@"-startup"];
-    return [AFText(ts::cacheChecks(dir.fileSystemRepresentation)) stringByAppendingString:AFText(ts::startupChecks(temp.fileSystemRepresentation))];
+    return [AFText(ts::cacheChecks(dir.fileSystemRepresentation)) stringByAppendingString:AFText(ts::startupChecks(temp.fileSystemRepresentation)+ts::bufferChecks())];
 }
 
 NSString *const AFStreamChanged = @"AFStreamChanged";
@@ -171,7 +183,7 @@ static NSString *Videos(void) {
     NSDictionary *spots = [[[AFHistory shared] progressFor:AFMagnetHash(magnet)] resumes];
     for (NSNumber *file in spots) resume[file.intValue] = [spots[file] doubleValue];
     std::string error;
-    try { error = _core->start(magnet.UTF8String, resume); }
+    try { error = _core->start(magnet.UTF8String, resume, bufferPolicy()); }
     catch (std::exception const &e) { error = e.what(); }
     if (!error.empty()) {
         if (fresh) [self stop];
@@ -364,7 +376,7 @@ static NSString *Videos(void) {
     }
     [self newVideo];
     if (_status.file >= 0) _startupBegan = [NSProcessInfo processInfo].systemUptime;
-    _core->selectFile(index, [self.watch resumeAt:index]);
+    _core->selectFile(index, [self.watch resumeAt:index], bufferPolicy());
     [self tick];
 }
 

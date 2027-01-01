@@ -206,6 +206,79 @@ bool parseTime(char const*& p, double& out) {
 
 } // namespace
 
+// Use decoding time as a seek hint. Never allocate a per-frame table.
+int64_t videoSyncOffset(std::string const& moov, double seconds) {
+	if (!(seconds>3) || moov.size()<8) return -1;
+	Span root{moov.data(),moov.data()+moov.size()};
+	if (root.u32(0)!=moov.size() || memcmp(root.p+4,"moov",4)) return -1;
+	int64_t result = -1;
+	eachBox({moov.data()+8,moov.data()+moov.size()},[&](std::string const& type, Span track, char const*) {
+		if (type!="trak" || result>=0) return;
+		Span mdia = child(track,"mdia"), h = child(mdia,"hdlr"), md = child(mdia,"mdhd");
+		if (h.size()<12 || memcmp(h.p+8,"vide",4) || md.size()<16) return;
+		unsigned scale = md.u32(md.p[0]==1 ? 20 : 12);
+		if (!scale) return;
+		Span table = child(child(mdia,"minf"),"stbl");
+		Span times = child(table,"stts"), keys = child(table,"stss"), runs = child(table,"stsc");
+		Span offsets = child(table,"co64");
+		bool wide = bool(offsets);
+		if (!wide) offsets = child(table,"stco");
+		auto valid = [](Span x, unsigned width) {
+			return x && x.size()>=8 && x.u32(4)>0 && x.u32(4)<=(x.size()-8)/width;
+		};
+		if (!valid(times,8) || !valid(runs,12) || !valid(offsets,wide?8:4) || runs.u32(8)!=1) return;
+		double ticks = seconds*scale;
+		uint64_t sample = 1;
+		bool found = false;
+		for (size_t i=0;i<times.u32(4);++i) {
+			unsigned count = times.u32(8+i*8), delta = times.u32(12+i*8);
+			if (!delta || !count) return;
+			if (ticks<double(count)*delta) { sample+=uint64_t(ticks/delta); found=true; break; }
+			sample+=count;
+			ticks-=double(count)*delta;
+		}
+		if (!found) return;
+		if (keys) {
+			if (!valid(keys,4) || keys.u32(8)>sample) return;
+			size_t lo=0, hi=keys.u32(4);
+			while (lo+1<hi) {
+				size_t mid=(lo+hi)/2;
+				if (keys.u32(8+mid*4)<=sample) lo=mid; else hi=mid;
+			}
+			sample=keys.u32(8+lo*4);
+		}
+		if (!sample) return;
+		--sample;
+		Span sizes=child(table,"stsz");
+		if (!sizes || sizes.size()<12 || sample>=sizes.u32(8)) return;
+		uint64_t selected=sample;
+		for (size_t i=0;i<runs.u32(4);++i) {
+			unsigned first=runs.u32(8+12*i), per=runs.u32(12+12*i);
+			unsigned next=i+1<runs.u32(4)?runs.u32(20+12*i):offsets.u32(4)+1;
+			if (!per || !first || next<=first || next>offsets.u32(4)+1) return;
+			uint64_t count=uint64_t(next-first)*per;
+			if (sample<count) {
+				size_t chunk=first-1+size_t(sample/per);
+				uint64_t off=wide?offsets.u64(8+chunk*8):offsets.u32(8+chunk*4);
+				// Multiple frames can share a chunk. Advance to the sync
+				// sample itself, even for files with very large chunks.
+				if (off>INT64_MAX) return;
+				uint64_t within=sample%per;
+				uint64_t skip=within*sizes.u32(4);
+				if (!sizes.u32(4)) {
+					if (sizes.u32(8)>(sizes.size()-12)/4) return;
+					for (size_t n=size_t(selected-within);n<selected;++n)
+						skip+=sizes.u32(12+n*4);
+				}
+				if (skip<=INT64_MAX-off) result=int64_t(off+skip);
+				return;
+			}
+			sample-=count;
+		}
+	});
+	return result;
+}
+
 std::vector<TextTrack> findTextTracks(std::string const& moov) {
 	std::vector<std::pair<uint32_t, TextTrack>> found;
 	std::set<uint32_t> chapters;

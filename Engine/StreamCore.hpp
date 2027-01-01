@@ -1,6 +1,7 @@
 // Torrent streaming engine: no iOS code in here, so it can also be tested on Linux.
 // magnet link -> libtorrent -> http://127.0.0.1:<port>/... that a video player can open.
 #pragma once
+#include "Startup.hpp"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -58,13 +59,13 @@ public:
 	// Starts a new magnet link and drops the previous one. Returns "" or an error text.
 	// `resume`: seconds where each video stopped last time, by its number in the torrent. An MKV is
 	// then buffered there too, so that the jump does not have to wait.
-	std::string start(std::string const& magnet, std::map<int, double> const& resume = {});
+	std::string start(std::string const& magnet, std::map<int, double> const& resume = {}, startup::Policy policy = {});
 	// Stops and deletes what was downloaded.
 	void stop();
 
 	std::vector<FileItem> videoFiles() const;
 	// Can be called again to change to another video; what was downloaded is kept.
-	void selectFile(int index, double resume = 0);
+	void selectFile(int index, double resume = 0, startup::Policy policy = {});
 
 	// Subtitles of the chosen video; complete once the state is Ready.
 	std::vector<SubtitleInfo> subtitles() const;
