@@ -1,3 +1,4 @@
+#include "../Engine/PieceStore.hpp"
 #include "../Engine/IndexCache.hpp"
 #include <cstdio>
 #include <unistd.h>
@@ -8,5 +9,7 @@ int main() {
     std::fputs(startup.c_str(),stdout);
     auto buffer = ts::bufferChecks();
     std::fputs(buffer.c_str(),stdout);
-    return buffer.find("Intelligent buffering PASS") != 0 || report.find("Index cache PASS") != 0 || startup.find("Startup optimization PASS") != 0;
+    auto pieces = ts::pieceChecks("/tmp/tf-pieces-"+std::to_string(getpid()));
+    std::fputs(pieces.c_str(),stdout);
+    return pieces.find("Video piece cache PASS") != 0 || buffer.find("Intelligent buffering PASS") != 0 || report.find("Index cache PASS") != 0 || startup.find("Startup optimization PASS") != 0;
 }

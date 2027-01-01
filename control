@@ -1,6 +1,6 @@
 Package: app.torrentfeed
 Name: TorrentFeed
-Version: 1.1.9
+Version: 1.2.0
 Architecture: iphoneos-arm
 Description: Follow saved searches and stream video from magnet links on iPad.
 Maintainer: TorrentFeed

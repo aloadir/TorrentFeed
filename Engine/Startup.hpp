@@ -47,6 +47,20 @@ inline bool known(std::string const& tokens, std::string const& url) {
     return false;
 }
 // Presets use one measured adjustment during startup. Custom stays fixed.
+struct RateSample {
+    double since = -1;
+    int64_t baseline = 0;
+    // Discard the first partial burst. Measure new payload for at least two
+    // seconds, allowing slow peers up to six seconds to deliver 256 KiB.
+    int observe(double now, int64_t received) {
+        if (received<=0) return 0;
+        if (since<0 || received<baseline) { since=now; baseline=received; return 0; }
+        double span=now-since;
+        int64_t bytes=received-baseline;
+        if (span<2 || (span<6 && bytes<262144) || bytes<=0) return 0;
+        return int(std::min(2147483647.,bytes/span));
+    }
+};
 struct Policy {
     int mode = 0, custom = 10;
     char const* name() const {
@@ -64,14 +78,13 @@ struct Policy {
     }
 };
 using Area = std::pair<int64_t,int64_t>; // inclusive, relative to the selected file
-inline Area bounded(int64_t size, int64_t from, int64_t length) {
+inline Area bounded(int64_t size, int64_t from, int64_t length, int64_t cap=24*1024*1024) {
     // Never demand a whole extra piece when the end falls on a boundary.
-    int64_t cap = 24*1024*1024;
     return {from,from+std::min(size-from,std::min(cap,std::max<int64_t>(1,length)))-1};
 }
 // The player probes the opening segment even on resume.
 template<class Segments>
-Area mkvArea(int64_t size, int64_t first, Segments const& segments, double origin, double start, int seconds) {
+Area mkvArea(int64_t size, int64_t first, Segments const& segments, double origin, double start, int seconds, int64_t cap=24*1024*1024) {
     int64_t from=first, end=size;
     for (auto const& s:segments) {
         double t=double(s.time)/1e9-origin;
@@ -80,7 +93,7 @@ Area mkvArea(int64_t size, int64_t first, Segments const& segments, double origi
         if (t>=start+seconds && s.cluster>from && t>start) { end=s.cluster; break; }
     }
     if (from<0 || from>=size) return {0,-1};
-    return bounded(size,from,end-from);
+    return bounded(size,from,end-from,cap);
 }
 inline int64_t bytesFor(int64_t size, double duration, int seconds) {
     return duration>1 ? int64_t(std::min(24.*1024*1024,double(size)*seconds/duration)) : 2*1024*1024;

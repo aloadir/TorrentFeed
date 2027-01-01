@@ -19,6 +19,7 @@ extern NSString *const AFStoreChanged;
 @property (nonatomic, readonly) NSArray *series;
 @property (nonatomic, readonly) BOOL refreshing;
 - (NSInteger)totalNew;
+- (NSSet *)followingHashes;
 - (BOOL)saveTorrent:(AFItem *)item;
 - (void)rename:(AFSeries *)entry name:(NSString *)name;
 + (NSString *)followingReport;

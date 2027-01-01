@@ -2,7 +2,7 @@
 #import "AFUI.h"
 #import "TFProvider.h"
 
-enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection, SecCache, SecAbout, SecCount };
+enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection, SecCache, SecPieces, SecAbout, SecCount };
 
 @implementation AFSettingsController { UISwitch *_auto; NSString *_report; BOOL _busy; }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = @"Settings"; return self; }
@@ -66,11 +66,12 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
     if (s == SecStream) return 3;
     if (s == SecCache) return 6;
+    if (s == SecPieces) return 3;
     if (s == SecSources) return self.sourceCount;
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
     return s == SecTheme ? 3 : 1;
 }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Sources", @"Automatic tests", @"Connection", @"Storage and cache", @"About" ][s]; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Sources", @"Automatic tests", @"Connection", @"Storage and cache", @"Video piece cache", @"About" ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
@@ -78,7 +79,8 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
               @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
               @"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback.",
               @"If something doesn't load, run the test and copy the report.",
-              @"The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index.", @"" ][s];
+              @"The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index.",
+              @"For Following only. Keeps opening pieces and about one minute near your playback position when available. Removing the last matching follow removes its pieces. Tap usage to refresh. Clearing these pieces keeps video indexes, History and watched status.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
@@ -89,19 +91,21 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
     AFStyleCell(c);
-    if (p.section == SecCache) {
-        c.textLabel.text = @[@"Cache torrent metadata",@"Cache video indexes",@"Remember peer connections",@"Maximum cache size",@"Current cache usage",@"Clear cache"][p.row];
-        if (p.row < 3) {
+    if (p.section == SecCache || p.section == SecPieces) {
+        BOOL video = p.section == SecPieces;
+        NSInteger row = video ? p.row+3 : p.row;
+        c.textLabel.text = video ? @[@"Maximum video cache size",@"Video cache usage",@"Clear video cache"][p.row] : @[@"Cache torrent metadata",@"Cache video indexes",@"Remember peer connections",@"Maximum index cache size",@"Index cache usage",@"Clear index cache"][p.row];
+        if (row < 3) {
             UISwitch *toggle = [UISwitch new]; toggle.tag = p.row;
             toggle.onTintColor = AFFill();
             toggle.on = TFCacheEnabled(@[@"cacheMetadata",@"cacheIndexes",@"cacheDiscovery"][p.row]);
             [toggle addTarget:self action:@selector(cacheSwitched:) forControlEvents:UIControlEventValueChanged];
             c.accessoryView = toggle; c.selectionStyle = UITableViewCellSelectionStyleNone;
-        } else if (p.row == 3) {
-            c.detailTextLabel.text = [NSString stringWithFormat:@"%@ MB",@(TFCacheLimit())];
+        } else if (row == 3) {
+            c.detailTextLabel.text = [NSString stringWithFormat:@"%@ MB",@(video ? TFPieceLimit() : TFCacheLimit())];
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        } else if (p.row == 4) {
-            long long bytes = TFCacheUsage();
+        } else if (row == 4) {
+            long long bytes = video ? TFPieceUsage() : TFCacheUsage();
             c.detailTextLabel.text = bytes < 100000 ? [NSString stringWithFormat:@"%lld bytes",bytes] :
                 [NSString stringWithFormat:@"%.1f MB",bytes/1000000.0];
             c.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -199,27 +203,27 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     TFConfigureCache();
     [self.tableView reloadData];
 }
-- (void)cacheAction:(NSInteger)row {
+- (void)cacheAction:(NSInteger)row video:(BOOL)video {
     if (row < 3) return;
     if (row == 4) { [self.tableView reloadData]; return; }
     BOOL clear = row == 5;
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:clear ? @"Clear cache?" : @"Maximum cache size"
-        message:clear ? @"This removes cached metadata, indexes and connection data. Following and History are kept." : @"Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries."
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:clear ? (video ? @"Clear video cache?" : @"Clear index cache?") : (video ? @"Maximum video cache size" : @"Maximum index cache size")
+        message:clear ? (video ? @"Remove saved video pieces? Indexes, Following and History are kept." : @"This removes metadata, indexes and connection data. Saved video pieces are kept.") : @"Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries."
         preferredStyle:UIAlertControllerStyleAlert];
     if (!clear) [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
         f.keyboardType = UIKeyboardTypeNumberPad;
-        f.text = [@(TFCacheLimit()) stringValue];
+        f.text = [@(video ? TFPieceLimit() : TFCacheLimit()) stringValue];
     }];
     UITextField *field = a.textFields.firstObject;
     [a addAction:[UIAlertAction actionWithTitle:clear ? @"Clear" : @"Apply" style:clear ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        if (clear) TFClearCache();
+        if (clear) { if (video) TFClearPieces(); else TFClearCache(); }
         else {
             NSInteger limit = field.text.integerValue;
             if (limit < 25 || limit > 2000 || [field.text rangeOfCharacterFromSet:[NSCharacterSet decimalDigitCharacterSet].invertedSet].location != NSNotFound) {
                 AFToast(@"Limit unchanged. Enter 25 to 2000 MB."); return;
             }
-            [[NSUserDefaults standardUserDefaults] setInteger:limit forKey:@"cacheLimitMB"];
-            TFConfigureCache();
+            [[NSUserDefaults standardUserDefaults] setInteger:limit forKey:video ? @"pieceLimitMB" : @"cacheLimitMB"];
+            if (video) TFConfigurePieces(); else TFConfigureCache();
         }
         [self.tableView reloadData];
     }]];
@@ -228,7 +232,8 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
-    if (p.section == SecCache) { [self cacheAction:p.row]; return; }
+    if (p.section == SecCache) { [self cacheAction:p.row video:NO]; return; }
+    if (p.section == SecPieces) { [self cacheAction:p.row+3 video:YES]; return; }
     if (p.section == SecTheme) {
         // Afterwards, because this rebuilds the screen that is handling the tap.
         if (p.row != AFCurrentTheme()) dispatch_async(dispatch_get_main_queue(), ^{ AFSetTheme(p.row); });

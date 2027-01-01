@@ -99,6 +99,18 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     }
     return c;
 }
+// Only current releases qualify. Avoid keeping every saved search in RAM
+// just to determine which video cache entries are still eligible.
+- (NSSet *)followingHashes {
+    NSMutableSet *hashes = [NSMutableSet set];
+    for (AFSeries *s in _series) @autoreleasepool {
+        BOOL loaded = [_cache objectForKey:s.ident] != nil;
+        for (AFItem *item in [s visible:[self itemsFor:s]])
+            if (item.infoHash.length == 40) [hashes addObject:item.infoHash.lowercaseString];
+        if (!loaded) [_cache removeObjectForKey:s.ident];
+    }
+    return hashes;
+}
 - (void)applyItems:(NSArray *)items to:(AFSeries *)s {
     [self setItems:items for:s];
     AFItem *top = [s visible:items].firstObject;
@@ -233,13 +245,22 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if ([entry.torrentItem.magnet isEqual:item.magnet]) passed++;
     if ([other.name isEqual:@"My show"] && [other.query isEqual:@"Example"]) passed++;
     if (store.searches.count == 1 && store.searches.firstObject == other && !store.totalNew) passed++;
+    if ([[store followingHashes] containsObject:item.infoHash]) passed++;
     if (entry.savedTorrent) {
         [store remove:entry];
         dispatch_sync(store->_io, ^{});
         store = [[AFStore alloc] initWithDirectory:dir];
         if (store.series.count == 1 && ![store.series.firstObject savedTorrent]) passed++;
     }
+    if (![store followingHashes].count) passed++;
+    [store setItems:@[item] for:store.series.firstObject];
+    dispatch_sync(store->_io, ^{});
+    store = [[AFStore alloc] initWithDirectory:dir];
+    if ([[store followingHashes] containsObject:item.infoHash]) passed++;
+    [store setItems:@[] for:store.series.firstObject];
+    if (![store followingHashes].count) passed++;
+    dispatch_sync(store->_io, ^{});
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
-    return [NSString stringWithFormat:@"Following %@ | %ld/7 local checks\n",passed == 7 ? @"PASS" : @"FAIL",(long)passed];
+    return [NSString stringWithFormat:@"Following %@ | %ld/11 local checks\n",passed == 11 ? @"PASS" : @"FAIL",(long)passed];
 }
 @end

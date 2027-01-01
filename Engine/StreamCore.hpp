@@ -71,6 +71,7 @@ public:
 	std::vector<SubtitleInfo> subtitles() const;
 	void selectSubtitle(int id); // -1 = off
 	// Text to show at this moment (seconds). Never blocks: the text is loaded in the background.
+	void playhead(double seconds);
 	std::string subtitleAt(double seconds);
 	bool subtitleLoading() const;
 

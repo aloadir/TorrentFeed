@@ -208,11 +208,14 @@ bool parseTime(char const*& p, double& out) {
 
 // Use decoding time as a seek hint. Never allocate a per-frame table.
 int64_t videoSyncOffset(std::string const& moov, double seconds) {
-	if (!(seconds>3) || moov.size()<8) return -1;
-	Span root{moov.data(),moov.data()+moov.size()};
-	if (root.u32(0)!=moov.size() || memcmp(root.p+4,"moov",4)) return -1;
+	return videoSyncOffset(moov.data(),moov.size(),seconds);
+}
+int64_t videoSyncOffset(char const* data, size_t size, double seconds) {
+	if (!(seconds>3) || size<8) return -1;
+	Span root{data,data+size};
+	if (root.u32(0)!=size || memcmp(root.p+4,"moov",4)) return -1;
 	int64_t result = -1;
-	eachBox({moov.data()+8,moov.data()+moov.size()},[&](std::string const& type, Span track, char const*) {
+	eachBox({data+8,data+size},[&](std::string const& type, Span track, char const*) {
 		if (type!="trak" || result>=0) return;
 		Span mdia = child(track,"mdia"), h = child(mdia,"hdlr"), md = child(mdia,"mdhd");
 		if (h.size()<12 || memcmp(h.p+8,"vide",4) || md.size()<16) return;

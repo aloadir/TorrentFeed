@@ -1,4 +1,7 @@
 #include "Startup.hpp"
+#include "PieceStore.hpp"
+#include <libtorrent/hasher.hpp>
+#include <sys/mman.h>
 #include <libtorrent/entry.hpp>
 #include <libtorrent/peer_info.hpp>
 #include "IndexCache.hpp"
@@ -141,10 +144,12 @@ bool namesVideo(std::string const& path, std::string const& stem) {
 // The read alert owns a shared array. Retain its owner across alert batches
 // and HTTP writes, without allocating a second piece-sized buffer.
 struct PieceBuffer {
+	PieceStore::Mapping mapped;
+	PieceBuffer(PieceStore::Mapping p,int n):mapped(std::move(p)),length(n) {}
 	boost::shared_array<char> bytes;
 	int length;
 	explicit PieceBuffer(lt::read_piece_alert const& alert) : bytes(alert.buffer), length(alert.size) {}
-	char const* data() const { return bytes.get(); }
+	char const* data() const { return mapped ? mapped.get() : bytes.get(); }
 	int size() const { return length; }
 };
 using Piece = std::shared_ptr<PieceBuffer const>;
@@ -153,6 +158,10 @@ using Piece = std::shared_ptr<PieceBuffer const>;
 struct Job {
 	startup::Policy initialPolicy, policy;
 	unsigned cacheEpoch = indexCache().epoch();
+	PieceStore::File persist{};
+	std::set<int> local, missing;
+	double playhead=0, duration=0;
+	int64_t mediaStart=0, moovStart=0;
 	bool restored = false;
 	int indexFD = -1;
 	int64_t indexStart = 0, indexEnd = 0;
@@ -555,8 +564,134 @@ struct StreamCore::Impl {
 		}
 	}
 
+	// File-backed mappings use the same bounded LRU as network reads. They
+	// never change libtorrent's have bits or advertise data to other peers.
+	Piece restorePiece(Job& j, int p) {
+		if (p<j.pieceAt(0) || p>j.lastPiece() || !pieceStore().allowed(j.persist)) return {};
+		{
+			std::lock_guard<std::mutex> l(j.mutex);
+			if (j.missing.count(p)) return {};
+			for (auto const& item:j.cache) if (item.first==p) return item.second;
+		}
+		auto index=lt::piece_index_t(p);
+		int length=j.info->piece_size(index);
+		auto data=pieceStore().load(j.persist,p,length,[&](char const* src,int size) {
+			return lt::hasher(src,size).final()==j.info->hash_for_piece(index);
+		});
+		std::lock_guard<std::mutex> l(j.mutex);
+		if (!data) {
+			j.missing.insert(p);
+			j.local.erase(p);
+			return {};
+		}
+		auto piece=std::make_shared<PieceBuffer>(std::move(data),length);
+		j.local.insert(p);
+		putCache(j,p,piece);
+		return piece;
+	}
+
+	// Requested playback position, not the ahead-of-playback HTTP cursor.
+	// Keep the opening bytes and a rolling minute starting at the seek point.
+	std::set<int> retainedPieces(Job& j, double position) {
+		std::set<int> keep;
+		auto include=[&](startup::Area range) {
+			if (range.first<0 || range.second<range.first || range.second>=j.fileSize) return;
+			for (int p=j.pieceAt(range.first);p<=j.pieceAt(range.second);++p) keep.insert(p);
+		};
+		include({0,0});
+		if (j.mkv) {
+			include(mkvArea(j,*j.mkv,0,0));
+			include(startup::mkvArea(j.fileSize,j.mkv->mkv.firstCluster,j.mkv->mkv.segments,
+				j.mkv->startTime(),position,60,64*MB));
+		} else {
+			include(startup::bounded(j.fileSize,j.mediaStart,256*1024));
+			int64_t from=-1;
+			if (position>3 && j.indexFD>=0) {
+				size_t length=size_t(j.indexEnd-j.indexStart)+4;
+				void* mem=mmap(nullptr,length,PROT_READ,MAP_PRIVATE,j.indexFD,0);
+				if (mem!=MAP_FAILED) {
+					size_t skip=size_t(j.moovStart-j.indexStart)+4;
+					from=videoSyncOffset(static_cast<char const*>(mem)+skip,length-skip,position);
+					munmap(mem,length);
+				}
+			}
+			if (from<0 || from>=j.fileSize)
+				from=j.duration>position && position>3 ? int64_t(double(j.fileSize)*position/j.duration) : j.mediaStart;
+			int64_t length=j.duration>1 ? int64_t(std::min(double(64*MB),double(j.fileSize)*60/j.duration)) : 2*MB;
+			include(startup::bounded(j.fileSize,from,length,64*MB));
+		}
+		return keep;
+	}
+
+	// Read only completed pieces from the local torrent. One small outstanding
+	// read at most. Large pieces must already be in the shared playback cache.
+	void persistLoop(Job& j) {
+		std::set<int> keep, attempted;
+		double last=-100;
+		while (!j.cancelled && !quit && pieceStore().allowed(j.persist)) {
+			double position;
+			{
+				std::lock_guard<std::mutex> l(j.mutex);
+				if (j.state!=State::Ready) return;
+				position=j.playhead;
+			}
+			if (std::abs(position-last)>=5) {
+				auto next=retainedPieces(j,position);
+				if (next!=keep) {
+					keep=std::move(next);
+					pieceStore().retain(j.persist,keep);
+					for (auto it=attempted.begin();it!=attempted.end();)
+						if (!keep.count(*it)) it=attempted.erase(it); else ++it;
+					std::lock_guard<std::mutex> l(j.mutex);
+					for (auto it=j.local.begin();it!=j.local.end();)
+						if (!keep.count(*it)) it=j.local.erase(it); else ++it;
+				}
+				last=position;
+			}
+			Piece data;
+			int piece=-1;
+			{
+				std::unique_lock<std::mutex> l(j.mutex);
+				for (int p:keep) {
+					if (attempted.count(p) || j.local.count(p) || !j.have[size_t(p)]) continue;
+					for (auto const& item:j.cache) if (item.first==p) { data=item.second; break; }
+					if (!data && (j.pieceLength>4*MB || j.requested.count(p))) continue;
+					piece=p;
+					break;
+				}
+				if (piece<0) {
+					j.cv.wait_for(l,std::chrono::milliseconds(500));
+					continue;
+				}
+			}
+			if (!data) {
+				auto began=Clock::now();
+				data=getPiece(j,piece,[&]{ return elapsed(began)>3; });
+			}
+			if (!data || j.cancelled || quit) continue;
+			attempted.insert(piece);
+			if (data->size()!=j.info->piece_size(lt::piece_index_t(piece))) continue;
+			if (pieceStore().save(j.persist,piece,data->data(),data->size())) {
+				{
+					std::lock_guard<std::mutex> l(j.mutex);
+					j.local.insert(piece);
+					j.missing.erase(piece);
+				}
+				log(fmt("video cache: saved piece %d (%.1f MiB)",piece,double(data->size())/MB));
+			}
+		}
+	}
+
 	// Waits until the piece is here. Returns null if the job was stopped or `gone` says so.
 	Piece getPiece(Job& j, int p, std::function<bool()> const& gone) {
+		{
+			std::lock_guard<std::mutex> l(j.mutex);
+			for (auto it=j.cache.begin();it!=j.cache.end();++it) if (it->first==p) {
+				j.cache.splice(j.cache.begin(),j.cache,it);
+				return j.cache.front().second;
+			}
+		}
+		if (auto hit=restorePiece(j,p)) return hit;
 		std::unique_lock<std::mutex> l(j.mutex);
 		while (!j.cancelled && !quit && j.state != State::Error) {
 			for (auto it = j.cache.begin(); it != j.cache.end(); ++it) {
@@ -593,7 +728,7 @@ struct StreamCore::Impl {
 		{
 			std::lock_guard<std::mutex> l(j.mutex);
 			for (int p = first + 1; p <= last; ++p)
-				if (!j.have[size_t(p)] && !j.requested.count(p)) want.push_back(p);
+				if (!j.have[size_t(p)] && !j.local.count(p) && !j.requested.count(p)) want.push_back(p);
 		}
 		for (int p : want) j.handle.set_piece_deadline(lt::piece_index_t(p), 1000 + (p - first) * 500);
 	}
@@ -778,6 +913,8 @@ struct StreamCore::Impl {
 			if (index < 0 || index >= fs.num_files()) return;
 			j->policy = policy;
 			j->file = index;
+			j->persist=pieceStore().open(j->hash,index);
+			j->playhead=j->resume[index];
 			j->fileOffset = fs.file_offset(lt::file_index_t(index));
 			j->fileSize = fs.file_size(lt::file_index_t(index));
 			j->title = fs.file_name(lt::file_index_t(index)).to_string();
@@ -803,6 +940,16 @@ struct StreamCore::Impl {
 				{
 					std::lock_guard<std::mutex> l(j->mutex);
 					any = j->state == State::Ready && !j->subs.empty();
+				}
+				if (!j->cancelled && pieceStore().allowed(j->persist)) {
+					++workers;
+					try {
+						std::thread([this,j] {
+							try { persistLoop(*j); }
+							catch (...) { log("video cache: skipping unavailable pieces"); }
+							--workers;
+						}).detach();
+					} catch (...) { --workers; }
 				}
 				if (any) subtitleLoop(*j);
 			}
@@ -958,6 +1105,7 @@ struct StreamCore::Impl {
 		moov.shrink_to_fit();
 
 		int64_t from = std::min(mdat, j.fileSize - 1);
+		j.mediaStart=from; j.moovStart=pos; j.duration=mp4.seconds;
 		bool seek = chunk>from && chunk<j.fileSize;
 		if (resume>3) log(seek ? "MP4 resume: using indexed sync sample" : "MP4 resume: no chunk hint, using opening range");
 		bufferStart(j,mp4.seconds,[&](int target) {
@@ -1048,18 +1196,15 @@ struct StreamCore::Impl {
 		int target=0;
 		std::set<int> need;
 		bool measured=false;
-		double flowStart=-1;
+		startup::RateSample sample;
 		for (;;) {
 			if (j.cancelled || quit) return;
 			// Revisit an empty initial rate once useful payload is flowing.
 			// Commit once to avoid oscillating as individual pieces finish.
 			if (!target || (!measured && Clock::now()>=nextSample)) {
 				auto status=j.handle.status({});
-				int rate=status.download_payload_rate;
-				auto received=status.total_payload_download-j.baseline;
-				if (flowStart<0 && received>0) flowStart=elapsed(bufferBegan);
-				measured=j.policy.mode==3 || (rate>0 && status.num_peers>0 && received>=65536 &&
-					(received>=524288 || elapsed(bufferBegan)-flowStart>=2));
+				int rate=sample.observe(elapsed(bufferBegan),status.total_payload_download-j.baseline);
+				measured=j.policy.mode==3 || (rate>0 && status.num_peers>0);
 				nextSample=Clock::now()+std::chrono::milliseconds(500);
 				int updated=j.policy.target(j.fileSize,duration,measured?rate:0,status.num_peers);
 				if (updated!=target) {
@@ -1073,6 +1218,15 @@ struct StreamCore::Impl {
 					}
 					for (int p:need) if (!revised.count(p)) j.handle.reset_piece_deadline(lt::piece_index_t(p));
 					need.swap(revised);
+					int hits=0;
+					if (pieceStore().allowed(j.persist)) {
+						for (int p:need) {
+							if (j.cancelled || quit) return;
+							Piece piece=restorePiece(j,p);
+							if (piece && piece->mapped) ++hits;
+						}
+						log(fmt("video cache: %d/%d verified startup pieces | Following",hits,int(need.size())));
+					} else log("video cache: skipped for this stream");
 					target=updated;
 					log(fmt("Buffer plan | %s | %d s | %d ranges | %d unique pieces | %d KiB/s | %d peers",
 						j.policy.name(),target,int(areas.size()),int(need.size()),rate/1024,status.num_peers));
@@ -1089,7 +1243,7 @@ struct StreamCore::Impl {
 					{
 						std::lock_guard<std::mutex> l(j.mutex);
 						for (auto it=deadlines.begin();it!=deadlines.end();)
-							if (j.have[size_t(it->first)]) it=deadlines.erase(it); else ++it;
+							if (j.have[size_t(it->first)] || j.local.count(it->first)) it=deadlines.erase(it); else ++it;
 					}
 					for (auto d:deadlines) j.handle.set_piece_deadline(lt::piece_index_t(d.first),d.second);
 				}
@@ -1099,7 +1253,7 @@ struct StreamCore::Impl {
 			std::unique_lock<std::mutex> l(j.mutex);
 			if (j.cancelled || quit || j.state==State::Error) return;
 			size_t got=0;
-			for (int p:need) if (j.have[size_t(p)]) ++got;
+			for (int p:need) if (j.have[size_t(p)] || j.local.count(p)) ++got;
 			j.buffer=float(got)/float(need.size());
 			if (got==need.size()) { j.state=State::Ready; break; }
 			j.cv.wait_for(l,std::chrono::milliseconds(500));
@@ -1290,7 +1444,7 @@ struct StreamCore::Impl {
 			bool jump;
 			{
 				std::lock_guard<std::mutex> l(j.mutex);
-				jump = !j.have[size_t(j.pieceAt(first))];
+				jump = !j.have[size_t(j.pieceAt(first))] && !j.local.count(j.pieceAt(first));
 			}
 			if (jump) forgetPlan(j);
 		}
@@ -1403,7 +1557,7 @@ struct StreamCore::Impl {
 		{
 			std::lock_guard<std::mutex> l(j.mutex);
 			// Anything but the next part is a jump: stop downloading what the viewer skipped.
-			jump = !j.have[size_t(j.pieceAt(at))] && part != j.lastPart && part != j.lastPart + 1;
+			jump = !j.have[size_t(j.pieceAt(at))] && !j.local.count(j.pieceAt(at)) && part != j.lastPart && part != j.lastPart + 1;
 			j.lastPart = part;
 		}
 		if (jump) forgetPlan(j);
@@ -1594,6 +1748,13 @@ void StreamCore::selectSubtitle(int id) {
 	std::lock_guard<std::mutex> l(j->mutex);
 	j->subChosen = id >= 0 && id < int(j->subs.size()) ? id : -1;
 	j->cv.notify_all();
+}
+
+void StreamCore::playhead(double seconds) {
+	JobPtr j=d->current();
+	if (!j || !std::isfinite(seconds) || seconds<0) return;
+	std::lock_guard<std::mutex> l(j->mutex);
+	if (j->state==State::Ready) j->playhead=seconds;
 }
 
 std::string StreamCore::subtitleAt(double seconds) {

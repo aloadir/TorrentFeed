@@ -2,6 +2,8 @@
 #import "AFStream.h"
 #import "AFPlayer.h"
 #import "AFHistory.h"
+#import "AFStore.h"
+#include "../Engine/PieceStore.hpp"
 #import "AFLog.h"
 #import "AFPanels.h"
 #import <AVFoundation/AVFoundation.h>
@@ -18,6 +20,20 @@ NSInteger TFBufferSeconds(void) {
 static ts::startup::Policy bufferPolicy() {
     return {int(TFBufferMode()),int(TFBufferSeconds())};
 }
+
+NSInteger TFPieceLimit(void) {
+    NSInteger n = [[NSUserDefaults standardUserDefaults] integerForKey:@"pieceLimitMB"];
+    return n >= 25 && n <= 2000 ? n : 500;
+}
+void TFConfigurePieces(void) {
+    NSString *root = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory,NSUserDomainMask,YES).firstObject stringByAppendingPathComponent:@"TorrentFeed/Pieces"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:NULL];
+    ts::PieceStore::Hashes hashes;
+    for (NSString *hash in [[AFStore shared] followingHashes]) hashes.insert(hash.UTF8String);
+    ts::pieceStore().configure(root.fileSystemRepresentation,TFPieceLimit()*1000000LL,std::move(hashes));
+}
+long long TFPieceUsage(void) { return ts::pieceStore().usage(); }
+void TFClearPieces(void) { ts::pieceStore().clear(); }
 
 NSInteger TFCacheLimit(void) {
     NSInteger value = [[NSUserDefaults standardUserDefaults] integerForKey:@"cacheLimitMB"];
@@ -38,7 +54,9 @@ void TFClearCache(void) { ts::indexCache().clear(); }
 NSString *TFCacheReport(void) {
     NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
     NSString *temp = [dir stringByAppendingString:@"-startup"];
-    return [AFText(ts::cacheChecks(dir.fileSystemRepresentation)) stringByAppendingString:AFText(ts::startupChecks(temp.fileSystemRepresentation)+ts::bufferChecks())];
+    NSString *pieces = [dir stringByAppendingString:@"-pieces"];
+    return AFText(ts::cacheChecks(dir.fileSystemRepresentation)+ts::startupChecks(temp.fileSystemRepresentation)
+        +ts::bufferChecks()+ts::pieceChecks(pieces.fileSystemRepresentation));
 }
 
 NSString *const AFStreamChanged = @"AFStreamChanged";
@@ -66,6 +84,8 @@ static NSString *Videos(void) {
 - (instancetype)init {
     if ((self = [super init])) {
         TFConfigureCache();
+        TFConfigurePieces();
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(followingChanged:) name:AFStoreChanged object:[AFStore shared]];
         _player = [AFPlayer new];
         // Videos left behind when iOS closed the app. Each engine has its own folder, so this can't touch a new one.
         NSFileManager *f = [NSFileManager defaultManager];
@@ -124,7 +144,7 @@ static NSString *Videos(void) {
         used += size.unsignedLongLongValue;
     }
     NSDictionary *disk = [[NSFileManager defaultManager] attributesOfFileSystemForPath:_folder error:nil];
-    _storage = [NSString stringWithFormat:@"Storage used: %.0f MB   Free on the iPad: %.1f GB", used / 1048576.0, [disk[NSFileSystemFreeSize] unsignedLongLongValue] / 1073741824.0];
+    _storage = [NSString stringWithFormat:@"Temporary video: %.0f MB   Free on the iPad: %.1f GB", used / 1048576.0, [disk[NSFileSystemFreeSize] unsignedLongLongValue] / 1073741824.0];
     return _storage;
 }
 
@@ -168,7 +188,7 @@ static NSString *Videos(void) {
     BOOL loses = (now == AFStreamBuffering || now == AFStreamReady) && _status.fileProgress > 0.02 && ![self.watch watched:_status.file];
     if (!loses) { [self begin:magnet title:title file:file]; return; }
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Open this video instead?"
-        message:[NSString stringWithFormat:@"“%@” will be deleted from the iPad. History remembers where you stopped.", self.title] preferredStyle:UIAlertControllerStyleAlert];
+        message:[NSString stringWithFormat:@"The temporary download for “%@” will be deleted. Saved cache entries and your progress are kept.", self.title] preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Open" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self begin:magnet title:title file:file]; }]];
     AFPresent(AFTabs(), a);
@@ -255,9 +275,13 @@ static NSString *Videos(void) {
     [self react];
     [self changed];
 }
+- (void)followingChanged:(NSNotification *)note { TFConfigurePieces(); }
 - (void)notePosition {
     double p = 0, l = 0;
-    if ([_player position:&p length:&l]) [[AFHistory shared] torrent:self.infoHash file:_status.file position:p length:l];
+    if ([_player position:&p length:&l]) {
+        if (_core) _core->playhead(p);
+        [[AFHistory shared] torrent:self.infoHash file:_status.file position:p length:l];
+    }
 }
 - (void)savePosition {
     if (!_core || !_player.isOpen) return;

@@ -44,7 +44,7 @@ static UIColor *Shade(CGFloat r, CGFloat g, CGFloat b) { return [UIColor colorWi
     _start = [self button:@"Start" color:AFFill() action:@selector(start)];
     _play = [self button:@"Play" color:Shade(29, 118, 77) action:@selector(play)];
     _videos = [self button:@"Videos" color:Shade(86, 92, 112) action:@selector(videos)];
-    _stop = [self button:@"Stop & delete" color:Shade(160, 52, 48) action:@selector(stop)];
+    _stop = [self button:@"Stop stream" color:Shade(160, 52, 48) action:@selector(stop)];
     _title = [self label:[UIFont boldSystemFontOfSize:20] color:AFInk() lines:3];
     _state = [self label:[UIFont systemFontOfSize:18] color:AFOrange() lines:4];
     _detail = [self label:[UIFont systemFontOfSize:16] color:AFSoft() lines:4];

@@ -1,6 +1,6 @@
 # TorrentFeed
 
-TorrentFeed 1.1.9 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 13 — Player controls
 
@@ -10,13 +10,25 @@ The outer buttons move to the previous or next playable file in the torrent, inc
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
 
+## Stage 16 video piece cache
+
+**Settings → Video piece cache** has its own usage display, clear button and 500 MB default limit. You can set it to 25–2000 MB. The separate 250 MB index cache and your selected startup strategy are unchanged. Balanced remains the default.
+
+Only torrents saved in Following and releases currently visible in a followed search qualify, regardless of where playback starts. Adding a follow alone downloads nothing. When a refresh or removal drops the last matching entry, TorrentFeed removes those cached pieces. Save a release directly in Following if you want it to stay eligible after search results change.
+
+For each eligible file, TorrentFeed keeps the opening pieces and attempts to retain approximately 60 seconds from the current playback position. It uses the MKV segment index or an MP4 sync sample when available. The actual coverage depends on completed pieces, bitrate, piece boundaries and disk space. The rolling range is capped at 64 MiB before rounding to whole pieces. Pieces above 32 MiB are skipped. The app avoids extra large reads and retains large pieces only when already present in the playback buffer. Older entries are evicted to stay within the limit. iOS can reclaim cache files.
+
+On reopen, TorrentFeed verifies each reused piece against the torrent metadata. Missing or invalid data falls back to streaming. Peers are still needed for uncached portions and the underlying torrent session can download overlapping bytes. **Stop stream** removes temporary downloads and keeps eligible cached pieces. **Clear video cache** blocks further writes for the current file until it is reopened. An in-use mapping can remain readable until released. Neither clear button removes history, followed items or watched marks.
+
+**Run all** includes 23 isolated video cache checks and 11 Following checks. To test on device, play a saved episode for a minute, stop the stream, relaunch and resume the same episode. Compare “video cache”, “verified startup pieces” and “startup total” in **Settings → Stream → Log**. The separate Linux test `Tests/pieces.sh` uses the libtorrent sources from the build to check 4 and 32 MiB pieces.
+
 ## Stage 15 intelligent buffering
 
-Choose **Settings → Stream → Startup strategy**. Balanced starts at 10 seconds, Fast at 5 and Stable at 20. On the next video, the preset can adjust once after a useful download rate is available. A faster connection can shorten the target, while slow transfers or a single peer can increase it. Custom keeps a fixed target of 3–60 whole seconds. These are targets for video buffered ahead. They do not specify how long opening the video will take.
+Choose **Settings → Stream → Startup strategy**. Balanced starts at 10 seconds, Fast at 5 and Stable at 20. On the next video, the preset can adjust once after measuring payload over at least two seconds. Slower transfers get up to six seconds to produce a larger sample. A faster connection can shorten the target, while slow transfers or a single peer can increase it. Custom keeps a fixed target of 3–60 whole seconds. These are targets for video buffered ahead. They do not specify how long opening the video will take.
 
 When resuming, the engine requests the opening data and the resume region together. MKV uses the opening segment and the indexed segment containing the resume time. MP4 uses a video sync sample when the index allows it, falling back to normal player requests otherwise. Overlapping pieces count once. Whole pieces, keyframe spacing, file length and a 24 MiB cap per range affect the actual amount buffered.
 
-**Run all** includes 19 offline buffering checks. In **Settings → Stream → Log**, compare “Buffer plan”, “Buffer measured” and “startup total” across opens. A fixed target or a stream that finishes buffering before a rate sample is available can omit “Buffer measured”.
+**Run all** includes 24 offline buffering checks. In **Settings → Stream → Log**, compare “Buffer plan”, “Buffer measured” and “startup total” across opens. A fixed target or a stream that finishes buffering before a rate sample is available can omit “Buffer measured”.
 
 ## Stage 14 streaming startup
 
@@ -28,7 +40,7 @@ For a comparison, start a video, stop the stream, quit the app and reopen the sa
 
 ## Faster reopening
 
-**Settings → Storage and cache** controls torrent metadata and video indexes independently. Both start enabled with a shared 250 MB limit, adjustable from 25 to 2000 MB. Tap the usage row to refresh it. The oldest accessed entries are removed first. Turning a switch off stops reuse and writes for that category on subsequent opens. **Clear cache** removes metadata, video indexes and connection data while keeping Following, file lists, watched marks and History. An already open file handle may remain in use until playback ends. iOS can reclaim cache files under storage pressure.
+**Settings → Storage and cache** controls torrent metadata and video indexes independently. Both start enabled with a shared 250 MB limit, adjustable from 25 to 2000 MB. Tap the usage row to refresh it. The oldest accessed entries are removed first. Turning a switch off stops reuse and writes for that category on subsequent opens. **Clear index cache** removes metadata, video indexes and connection data while keeping Following, file lists, watched marks and History. An already open file handle may remain in use until playback ends. iOS can reclaim cache files under storage pressure.
 
 The first open retrieves metadata from peers and indexes only the video selected. Reopening the same torrent can reuse the file layout after checking the info hash. MP4 stores box headers, the movie index and up to 64 KiB of adjacent data for aligned player requests. MKV stores the byte ranges needed to parse its headers and seek table. No full video download is scheduled by caching. Playback still requires video data from peers. Files without usable indexes and damaged cache entries fall back to the ordinary read path.
 
@@ -40,7 +52,7 @@ Open a saved torrent once to discover its playable files. Following then shows t
 
 Progress belongs to the torrent hash and original file index. Reaching 90% by playback or seeking marks the file watched. Replaying keeps that mark. When playback ends, **Play now** and **Cancel** appear for ten seconds if another unwatched video follows. Leaving the app cancels the countdown. Episodes, extras and samples count if playable.
 
-Clearing History removes resume points and retains watched marks and multi-file lists. The file list contains names and sizes. Video downloads are temporary. Index caching is controlled separately in Settings. Run all includes 13 isolated multi-file tracking checks.
+Clearing History removes resume points and retains watched marks and multi-file lists. The file list contains names and sizes. Temporary downloads and persistent video pieces are managed separately. Run all includes 13 isolated multi-file tracking checks.
 
 ## Episode and season filters
 
@@ -52,7 +64,7 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.1.9 over 1.1.8 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.0 over 1.1.9 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -140,7 +152,7 @@ TFSearchCoordinator runs up to three requests per search. It preserves source or
 - **History** keeps the most recent 50 torrents and remembers the playback position for each video.
 - **Settings** includes three themes, automatic refresh, stream logs, automatic tests and individual provider diagnostics.
 
-Nyaa returns at most 75 recent matches. Some results may contain no video. Prefer H.264 up to 1080p on iPad 2. HEVC, AV1, 10-bit and 4K video are unsupported. Temporary videos are cleared on launch, on opening a different torrent or via Stop & delete. The engine does not support HTTPS trackers.
+Nyaa returns at most 75 recent matches. Some results may contain no video. Prefer H.264 up to 1080p on iPad 2. HEVC, AV1, 10-bit and 4K video are unsupported. Temporary videos are cleared on launch, on opening a different torrent or via Stop stream. The engine does not support HTTPS trackers.
 
 BitTorrent shares pieces while downloading. Only use material you have permission to download and share.
 

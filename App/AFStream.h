@@ -27,6 +27,10 @@ extern "C" {
 #endif
 NSInteger TFBufferMode(void);
 NSInteger TFBufferSeconds(void);
+NSInteger TFPieceLimit(void);
+void TFConfigurePieces(void);
+long long TFPieceUsage(void);
+void TFClearPieces(void);
 NSInteger TFCacheLimit(void);
 BOOL TFCacheEnabled(NSString *key);
 void TFConfigureCache(void);

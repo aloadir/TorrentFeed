@@ -235,6 +235,13 @@ std::string bufferChecks() {
     int passed=0, total=0;
     auto check=[&](bool ok){ ++total; if (ok) ++passed; };
     using namespace startup;
+    RateSample sample;
+    check(!sample.observe(0,0) && !sample.observe(1,65536));
+    check(!sample.observe(2,65536+524288));
+    check(sample.observe(3,65536+524288)==262144);
+    RateSample slow;
+    check(!slow.observe(1,1024) && !slow.observe(3,2048));
+    check(slow.observe(7,7168)==1024);
     Policy fast{1,10}, stable{2,10}, custom{3,17};
     check(Policy{}.target()==10);
     check(fast.target()==5);
