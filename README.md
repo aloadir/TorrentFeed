@@ -2,7 +2,9 @@
 
 TorrentFeed 1.3.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 25 — Stabilization and developer handoff
+## Stage 25 — Stable release and developer handoff
+
+The owner confirmed all manual checks for 1.3.0 on iPad 2 running iOS 9.3.5. All nine providers and 316 numbered local checks passed in the January 1, 2027 device report. See [device verification](docs/VERIFICATION.md) for scope and build identity.
 
 Start with [AI_START_HERE.md](AI_START_HERE.md) for the reusable prompt or [HANDOFF.md](HANDOFF.md) for build instructions. The [recreation blueprint](docs/RECREATE.md), [storage contract](docs/DATA.md) and [verification guide](docs/VERIFICATION.md) document the reference implementation.
 

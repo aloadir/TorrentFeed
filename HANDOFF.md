@@ -12,7 +12,7 @@ The source tree builds a native iPad app. It has no Xcode project, JS runtime, c
 
 ## Pick the correct starting point
 
-The Stage 24 baseline is commit 132967100e3792c97a25d5b732fc7703d46101f2. Its owner tested the full checklist on iOS 9.3.5. Stage 25 is the 1.3.0 stabilization and handoff revision. In an exported ZIP, SOURCE.txt identifies its exact commit. The live main branch can move. For a clean branch, use the following in a new directory. Substitute the commit from SOURCE.txt if reproducing the archive.
+The Stage 24 baseline is commit 132967100e3792c97a25d5b732fc7703d46101f2. Its owner tested the full checklist on iOS 9.3.5. Stage 25 is the stable 1.3.0 release. The owner confirmed all manual checks on iPad 2 running iOS 9.3.5. The tested binary came from b3dee99288e824d7ccf9097c8adc5c4f62c19e6f. The subsequent acceptance update changes documentation only. In an exported ZIP, SOURCE.txt identifies its exact commit. The live main branch can move. For a clean branch, use the following in a new directory. Substitute the commit from SOURCE.txt if reproducing the archive.
 
 ~~~sh
 git clone https://github.com/aloadir/TorrentFeed.git

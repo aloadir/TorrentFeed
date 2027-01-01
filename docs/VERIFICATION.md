@@ -3,7 +3,17 @@
 ## Evidence by version
 
 - **1.2.7** was installed and tested by the owner on iPad 2, iOS 9.3.5. The owner confirmed backup export, Filza preview, cancel, merge, replace, safety copy, watch progress, settings and Run all. The supplied log was a playback log. It showed two verified startup pieces, three MKV index hits, a 2.58-second player startup and 35.1 MiB resident at readiness. These are one warm-cache observation, not a guaranteed target. UDP timeouts and an unsupported HTTPS tracker were present. This log cannot establish current source availability.
-- **1.3.0** keeps the same app and schema. Local checks ran in a Linux environment with unpacked Debian dependencies, the Theos toolchain and prepared native libraries. A fresh device run is pending. No live source PASS counts, full-session memory profile, independent native-speaker review or cold dependency downloads are claimed for this release.
+- **1.3.0 — stable**. The owner confirmed all ten Stage 25 checklist items on a jailbroken iPad 2 running iOS 9.3.5 after upgrading from 1.2.7. These covered version and launch, data preservation, consecutive searches, theme changes during a search, season packs and progress, playback, seeking, subtitles, JSON export and restore, Run all and report delivery.
+
+### Device report · January 1, 2027 at 18:35:58 UTC
+
+All nine providers returned HTTP 200 and passed. No partial, empty, failed or skipped sources were recorded. The batch merged 376 releases into 369 unique results, removing seven duplicates. Grouping preserved all 369 results in 222 groups. All 316 numbered checks passed, including Backup 23/23, Multi-file tracking 16/16 and Home 20/20. The catalog passed for 461 entries across seven languages.
+
+A separate cold-start log recorded 55.12 seconds to player readiness, 32.27 seconds fetching metadata, and 50.7 MiB resident at readiness. No startup pieces were cached. This was a different video from the previous warm-start observation. These timings are examples, not a controlled comparison. Device acceptance does not establish future provider uptime, leak-free operation or an independent translation review.
+
+Tested source commit: b3dee99288e824d7ccf9097c8adc5c4f62c19e6f
+
+Debian package SHA-256: 36bf07122ffd8dabb7915255eeb369ce49fba8a561769c05f9ffbdfa01121a7f
 
 ## Stage 25 changes and how to verify them
 
