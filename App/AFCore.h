@@ -70,3 +70,5 @@ NSArray *TFReleaseGroups(NSArray *items, NSString *preferredLanguage);
 NSArray *TFLanguageChoices(void);
 NSString *TFReleaseDetails(AFItem *item);
 NSString *TFGroupingReport(void);
+NSString *TFFollowTitle(AFItem *item);
+BOOL TFFollowSeries(AFItem *item);

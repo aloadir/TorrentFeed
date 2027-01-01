@@ -1,6 +1,6 @@
 # TorrentFeed
 
-TorrentFeed 1.2.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.1 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 13 — Player controls
 
@@ -9,6 +9,14 @@ Tap the video to show or hide controls. The top bar shows Done, the filename, So
 The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. Controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
+
+## Stage 17 Following
+
+Following opens in List mode by default. Grid uses locally generated title cards and adapts to rotation. The app remembers your layout, favorites filter and sort order. Search matches renamed entries, original titles and saved queries. Pull down to check for new releases.
+
+Saved torrents are grouped into Movies and Series using release title markers. Unrecognized titles default to Movies. Hold a torrent and choose **Change section** to correct the classification or return to Automatic. A custom name takes priority over the shorter title shown on a card. The original title and magnet are preserved. Saved searches have their own section with new release counts. Video cards show progress from playback history. For a season, the progress bar includes partially played files and the count shows completed files.
+
+Hold an entry to pin it within its section or add it to Favorites. Use **Select** to apply these actions to several items, or to remove them after confirmation. **Select all** applies only to the filtered view. **Reorder** temporarily shows the full list and lets you drag entries into manual order. Choose Manual in the sort menu to see that order within each section. Pins take precedence over all sort options.
 
 ## Stage 16 video piece cache
 
@@ -20,7 +28,7 @@ For each eligible file, TorrentFeed keeps the opening pieces and attempts to ret
 
 On reopen, TorrentFeed verifies each reused piece against the torrent metadata. Missing or invalid data falls back to streaming. Peers are still needed for uncached portions and the underlying torrent session can download overlapping bytes. **Stop stream** removes temporary downloads and keeps eligible cached pieces. **Clear video cache** blocks further writes for the current file until it is reopened. An in-use mapping can remain readable until released. Neither clear button removes history, followed items or watched marks.
 
-**Run all** includes 23 isolated video cache checks and 11 Following checks. To test on device, play a saved episode for a minute, stop the stream, relaunch and resume the same episode. Compare “video cache”, “verified startup pieces” and “startup total” in **Settings → Stream → Log**. The separate Linux test `Tests/pieces.sh` uses the libtorrent sources from the build to check 4 and 32 MiB pieces.
+**Run all** includes 23 isolated video cache checks and 20 Following checks. To test on device, play a saved episode for a minute, stop the stream, relaunch and resume the same episode. Compare “video cache”, “verified startup pieces” and “startup total” in **Settings → Stream → Log**. The separate Linux test `Tests/pieces.sh` uses the libtorrent sources from the build to check 4 and 32 MiB pieces.
 
 ## Stage 15 intelligent buffering
 
@@ -64,11 +72,11 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.2.0 over 1.1.9 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.1 over 1.2.0 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
-A saved torrent keeps the original magnet, title and provider details. It does not download video or refresh with saved searches. Tap a single video in Following to open the player. Availability still depends on peers. Hold a row to rename or delete it, edit a search, or copy a saved magnet. Run all includes seven isolated checks for Following.
+A saved torrent keeps the original magnet, title and provider details. It does not download video or refresh with saved searches. Tap a single video in Following to open the player. Availability still depends on peers. Hold a row to rename or delete it, edit a search, or copy a saved magnet. Run all includes 20 isolated checks for Following.
 
 ## Episodes in Following
 

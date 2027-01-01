@@ -552,6 +552,18 @@ static NSString *Identify(AFItem *i, TFReleaseGroup *g) {
     return family;
 }
 
+NSString *TFFollowTitle(AFItem *item) {
+    TFReleaseGroup *group = [TFReleaseGroup new];
+    Identify(item,group);
+    return group.label.length ? group.label : item.title;
+}
+BOOL TFFollowSeries(AFItem *item) {
+    if (TFReleaseScope(item.title ?: @"")) return YES;
+    if (GroupMatch(item.title ?: @"", @"(?<![a-z0-9])s[0-9]{1,2}e[0-9]{1,4}")) return YES;
+    return [Identify(item,[TFReleaseGroup new]) hasPrefix:@"series/"];
+}
+
+
 static NSInteger EpisodeOrder(id x, id y, void *unused) {
     TFReleaseGroup *a = x, *b = y;
     if (a.season != b.season) return a.season < b.season ? NSOrderedAscending : NSOrderedDescending;

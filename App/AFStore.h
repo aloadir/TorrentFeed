@@ -2,6 +2,10 @@
 extern NSString *const AFStoreChanged;
 
 @interface AFSeries : NSObject
+@property (nonatomic) BOOL favorite, pinned;
+@property (nonatomic) NSInteger displayType; // 0 automatic, 1 movie, 2 series
+- (NSString *)displayName;
+- (NSString *)sectionName;
 @property (nonatomic, copy) NSArray *sourceIDs;
 @property (nonatomic, copy) NSDictionary *savedTorrent;
 - (AFItem *)torrentItem;
@@ -27,6 +31,10 @@ extern NSString *const AFStoreChanged;
 - (void)updated:(AFSeries *)s items:(NSArray *)items;  // after an edit: starts over
 - (void)touched:(AFSeries *)s;                         // name or hide switch changed
 - (void)remove:(AFSeries *)s;
+- (void)setDisplayType:(NSInteger)type forEntry:(AFSeries *)entry;
+- (void)removeEntries:(NSArray *)entries;
+- (void)updateEntries:(NSArray *)entries favorite:(NSNumber *)favorite pinned:(NSNumber *)pinned;
+- (NSArray *)followingSections:(NSString *)query favorites:(BOOL)favorites sort:(NSInteger)sort;
 - (void)moveFrom:(NSInteger)a to:(NSInteger)b;
 - (NSArray *)itemsFor:(AFSeries *)s;
 - (void)markSeen:(AFSeries *)s items:(NSArray *)items;

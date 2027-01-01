@@ -4,7 +4,7 @@
 NSString *const AFStoreChanged = @"AFStoreChanged";
 
 @implementation AFSeries
-+ (NSArray *)keys { return @[ @"ident", @"savedTorrent", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
++ (NSArray *)keys { return @[ @"ident", @"favorite", @"pinned", @"displayType", @"savedTorrent", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
                               @"latestTitle", @"hideIncompatible", @"seen", @"baseline", @"lastChecked", @"latestDate", @"newCount" ]; }
 - (instancetype)init {
     if ((self = [super init])) { _sourceIDs = @[@"nyaa"]; _ident = [NSUUID UUID].UUIDString; _category = @"0_0"; _filter = @"0"; _query = @""; _exclude = @""; _seen = @[]; }
@@ -20,6 +20,15 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     return self;
 }
 - (AFItem *)torrentItem { return self.savedTorrent ? [AFItem itemWithDictionary:self.savedTorrent] : nil; }
+- (NSString *)displayName {
+    AFItem *item = self.torrentItem;
+    return item && [self.name isEqual:item.title] ? TFFollowTitle(item) : self.name;
+}
+- (NSString *)sectionName {
+    if (!self.savedTorrent) return @"Saved searches";
+    BOOL series = self.displayType ? self.displayType == 2 : TFFollowSeries(self.torrentItem);
+    return series ? @"Series" : @"Movies";
+}
 - (NSString *)fullQuery { return AFFullQuery(self.query, self.exclude); }
 - (NSArray *)visible:(NSArray *)items {
     if (!self.hideIncompatible) return items ?: @[];
@@ -154,11 +163,58 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     s.newCount = s.baseline ? AFNewItems(v, s.seen, s.baseline).count : 0;
     [self save];
 }
-- (void)remove:(AFSeries *)s {
-    [_series removeObject:s]; [_cache removeObjectForKey:s.ident];
-    NSString *path = [self itemsPath:s];
-    dispatch_async(_io, ^{ [[NSFileManager defaultManager] removeItemAtPath:path error:NULL]; });
+- (void)remove:(AFSeries *)s { [self removeEntries:@[s]]; }
+- (void)setDisplayType:(NSInteger)type forEntry:(AFSeries *)entry {
+    if (!entry.savedTorrent || ![_series containsObject:entry] || type<0 || type>2) return;
+    entry.displayType = type;
     [self save];
+}
+- (void)removeEntries:(NSArray *)entries {
+    for (AFSeries *s in [entries copy]) {
+        if (![_series containsObject:s]) continue;
+        [_series removeObject:s]; [_cache removeObjectForKey:s.ident];
+        NSString *path = [self itemsPath:s];
+        dispatch_async(_io, ^{ [[NSFileManager defaultManager] removeItemAtPath:path error:NULL]; });
+    }
+    [self save];
+}
+- (void)updateEntries:(NSArray *)entries favorite:(NSNumber *)favorite pinned:(NSNumber *)pinned {
+    for (AFSeries *s in entries) {
+        if (favorite) s.favorite = favorite.boolValue;
+        if (pinned) s.pinned = pinned.boolValue;
+    }
+    [self save];
+}
+// Derived sections never reorder the saved list. Ties retain manual order.
+- (NSArray *)followingSections:(NSString *)query favorites:(BOOL)favorites sort:(NSInteger)sort {
+    NSString *term = [query stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSMutableDictionary *groups = [NSMutableDictionary dictionary], *names = [NSMutableDictionary dictionary];
+    for (AFSeries *s in _series) {
+        if (favorites && !s.favorite) continue;
+        NSString *name = s.displayName ?: @"";
+        if (term.length) {
+            NSString *text = [NSString stringWithFormat:@"%@ %@ %@",name,s.name,s.torrentItem.title ?: s.query ?: @""];
+            if ([text.lowercaseString rangeOfString:term.lowercaseString options:NSDiacriticInsensitiveSearch].location == NSNotFound) continue;
+        }
+        NSString *key = s.sectionName;
+        if (![groups objectForKey:key]) [groups setObject:[NSMutableArray array] forKey:key];
+        [[groups objectForKey:key] addObject:s];
+        [names setObject:name forKey:s.ident];
+    }
+    NSMutableArray *result = [NSMutableArray array];
+    for (NSString *key in @[@"Movies",@"Series",@"Saved searches"]) {
+        NSMutableArray *entries = [groups objectForKey:key];
+        if (!entries.count) continue;
+        [entries sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(AFSeries *a, AFSeries *b) {
+            if (a.pinned != b.pinned) return a.pinned ? NSOrderedAscending : NSOrderedDescending;
+            if (sort == 2 && a.favorite != b.favorite) return a.favorite ? NSOrderedAscending : NSOrderedDescending;
+            if (sort == 3 && a.newCount != b.newCount) return a.newCount>b.newCount ? NSOrderedAscending : NSOrderedDescending;
+            if (sort == 1) return [[names objectForKey:a.ident] compare:[names objectForKey:b.ident] options:NSCaseInsensitiveSearch|NSNumericSearch];
+            return NSOrderedSame;
+        }];
+        [result addObject:@{@"title":key,@"entries":entries}];
+    }
+    return result;
 }
 - (void)moveFrom:(NSInteger)a to:(NSInteger)b {
     AFSeries *s = _series[a]; [_series removeObjectAtIndex:a]; [_series insertObject:s atIndex:b]; [self save];
@@ -236,6 +292,8 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     item.sourceID = @"yts";
     NSInteger passed = [store saveTorrent:item] ? 1 : 0;
     if (![store saveTorrent:item] && store.series.count == 2) passed++;
+    [store updateEntries:store.series favorite:@(YES) pinned:nil];
+    [store updateEntries:@[store.series.firstObject] favorite:nil pinned:@(YES)];
     [store rename:store.series.firstObject name:@"Season one"];
     [store rename:search name:@"My show"];
     dispatch_sync(store->_io, ^{});
@@ -246,6 +304,17 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if ([other.name isEqual:@"My show"] && [other.query isEqual:@"Example"]) passed++;
     if (store.searches.count == 1 && store.searches.firstObject == other && !store.totalNew) passed++;
     if ([[store followingHashes] containsObject:item.infoHash]) passed++;
+    if (entry.favorite && other.favorite && entry.pinned && !other.pinned) passed++;
+    if ([entry.sectionName isEqual:@"Series"] && [other.sectionName isEqual:@"Saved searches"]) passed++;
+    if ([[store followingSections:@"EXAMPLE" favorites:YES sort:0] count] == 2) passed++;
+    if ([[store followingSections:@"Season one" favorites:NO sort:0] count] == 1) passed++;
+    [store setDisplayType:1 forEntry:entry];
+    dispatch_sync(store->_io, ^{});
+    store = [[AFStore alloc] initWithDirectory:dir];
+    entry = store.series.firstObject;
+    if ([entry.sectionName isEqual:@"Movies"]) passed++;
+    [store updateEntries:@[entry] favorite:@(NO) pinned:nil];
+    if ([[store followingSections:@"" favorites:YES sort:0] count] == 1) passed++;
     if (entry.savedTorrent) {
         [store remove:entry];
         dispatch_sync(store->_io, ^{});
@@ -260,7 +329,17 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     [store setItems:@[] for:store.series.firstObject];
     if (![store followingHashes].count) passed++;
     dispatch_sync(store->_io, ^{});
+    AFSeries *extra = [AFSeries new]; extra.name = @"Alpha"; extra.query = @"alpha";
+    [store add:extra items:nil];
+    NSArray *sorted = [[[store followingSections:@"" favorites:NO sort:1] firstObject] objectForKey:@"entries"];
+    if (sorted.firstObject == extra) passed++;
+    [store updateEntries:@[store.series.lastObject] favorite:nil pinned:@(YES)];
+    sorted = [[[store followingSections:@"" favorites:NO sort:1] firstObject] objectForKey:@"entries"];
+    if (sorted.lastObject == extra && store.series.firstObject == extra) passed++;
+    [store removeEntries:store.series];
+    if (!store.series.count) passed++;
+    dispatch_sync(store->_io, ^{});
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
-    return [NSString stringWithFormat:@"Following %@ | %ld/11 local checks\n",passed == 11 ? @"PASS" : @"FAIL",(long)passed];
+    return [NSString stringWithFormat:@"Following %@ | %ld/20 local checks\n",passed == 20 ? @"PASS" : @"FAIL",(long)passed];
 }
 @end
