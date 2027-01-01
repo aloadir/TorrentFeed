@@ -1,3 +1,5 @@
+#import "TFPlayerControls.h"
+#import "TFPlayerLogic.h"
 #import "AFPlayer.h"
 #import <mach/mach.h>
 #import "AFLog.h"
@@ -36,6 +38,10 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 @property (nonatomic) BOOL itemReady;      // iOS repeats "ready" for MKV; only the first one counts
 @property (nonatomic) BOOL positionKnown;  // the item is where it should be, so its time can be trusted
 @property (nonatomic) BOOL playWhenReady;
+@property (nonatomic, strong) TFPlayerControls *controls;
+@property (nonatomic, strong) NSLayoutConstraint *subtitleClearance;
+@property (nonatomic) BOOL scrubbing, seeking;
+@property (nonatomic) NSInteger seekNumber;
 @property (nonatomic, strong) UIView *playerButtons;
 @property (nonatomic, strong) UIButton *soundButton;
 @property (nonatomic) NSInteger retries;
@@ -88,6 +94,8 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     self.presenter = vc;
     AFLogAdd(seconds > 3 ? [NSString stringWithFormat:@"opening the player at %.0f s", seconds] : @"opening the player");
     self.playerVC = [[AVPlayerViewController alloc] init];
+    self.playerVC.showsPlaybackControls = [[NSUserDefaults standardUserDefaults] boolForKey:@"nativePlayerControls"];
+    AFLogAdd(self.playerVC.showsPlaybackControls ? @"controls: native" : @"controls: custom");
     [self loadItem:[NSURL URLWithString:AFText(url)]];
     __weak AFPlayer *weakSelf = self;
     [vc presentViewController:self.playerVC animated:YES completion:^{
@@ -201,7 +209,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     _core->selectAudio((int)index);
     CMTime now = self.item.currentTime;
     if (self.positionKnown && CMTIME_IS_NUMERIC(now)) self.lastTime = now;
-    self.playWhenReady = self.playerVC.player.rate != 0 || self.stalled || !self.itemReady; // stay paused if it was
+    if (!self.controls) self.playWhenReady = self.playerVC.player.rate != 0 || self.stalled || !self.itemReady;
     [self loadItem:[NSURL URLWithString:AFText(_core->url())]]; // continues from the same moment
 }
 
@@ -278,6 +286,12 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     self.subtitleText = nil;
 
     UIView *view = self.playerVC.view;
+    if (!self.playerVC.showsPlaybackControls) {
+        [self installControls:view];
+        self.subtitleClearance = [label.bottomAnchor constraintLessThanOrEqualToAnchor:overlay.bottomAnchor];
+        self.subtitleClearance.priority = 950;
+        self.subtitleClearance.active = YES;
+    }
     UIView *buttons = [[UIView alloc] init];
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
     self.soundButton = [self playerButton:@"Sound" action:@selector(soundButtonTapped)];
@@ -286,7 +300,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     [buttons addSubview:self.subtitleButton];
     [view addSubview:buttons];
     [NSLayoutConstraint activateConstraints:@[
-        [buttons.topAnchor constraintEqualToAnchor:view.topAnchor constant:84], // below the player's top bar
+        [buttons.topAnchor constraintEqualToAnchor:view.topAnchor constant:self.controls ? 24 : 84],
         [buttons.trailingAnchor constraintEqualToAnchor:view.trailingAnchor constant:-20],
         [buttons.heightAnchor constraintEqualToConstant:44],
         [self.soundButton.leadingAnchor constraintEqualToAnchor:buttons.leadingAnchor],
@@ -302,7 +316,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     self.playerButtons = buttons;
 
     // A tap anywhere brings the button back, together with the player's controls.
-    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(showSubtitleButton)];
+    UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapSurface)];
     tap.cancelsTouchesInView = NO;
     tap.delegate = self;
     UITapGestureRecognizer *skip = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(skipVideo:)];
@@ -324,6 +338,8 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     [self.subtitleTimer invalidate];
     self.subtitleTimer = nil;
     [self.subtitleLabel removeFromSuperview];
+    [self.controls removeFromSuperview]; self.controls = nil;
+    self.subtitleClearance = nil; self.subtitleHeight = nil;
     [self.playerButtons removeFromSuperview];
     self.playerButtons = nil;
     self.soundButton = nil;
@@ -332,9 +348,9 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
-    if ([(UITapGestureRecognizer *)gesture numberOfTapsRequired] != 2) return YES;
+    if (!self.controls && [(UITapGestureRecognizer *)gesture numberOfTapsRequired] != 2) return YES;
     for (UIView *v = touch.view; v; v = v.superview)
-        if ([v isKindOfClass:[UIControl class]] || v == self.playerButtons) return NO;
+        if ([v isKindOfClass:[UIControl class]] || v == self.playerButtons || v == self.controls) return NO;
     return !self.playerVC.presentedViewController;
 }
 
@@ -345,8 +361,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     BOOL forward = [gesture locationInView:view].x >= CGRectGetMidX(view.bounds);
     double target = MAX(0.0, MIN(duration, now + (forward ? 10.0 : -10.0)));
     if (target == now) return;
-    [self.item seekToTime:CMTimeMakeWithSeconds(target,600) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
-    AFLogAdd([NSString stringWithFormat:@"double tap seek %.1f to %.1f s",now,target]);
+    [self seekSeconds:target];
     UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(0,0,104,48)];
     hint.center = CGPointMake(view.bounds.size.width * (forward ? 0.75 : 0.25), CGRectGetMidY(view.bounds));
     hint.text = forward ? @"+10 s" : @"−10 s";
@@ -370,15 +385,139 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     return YES;
 }
 
-- (void)showSubtitleButton {
-    [self.playerButtons.superview bringSubviewToFront:self.playerButtons];
-    [UIView animateWithDuration:0.2 animations:^{ self.playerButtons.alpha = 1; }];
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideSubtitleButton) object:nil];
-    [self performSelector:@selector(hideSubtitleButton) withObject:nil afterDelay:5];
+- (void)installControls:(UIView *)view {
+    TFPlayerControls *c = [[TFPlayerControls alloc] initWithTitle:self.videoTitle];
+    self.controls = c;
+    c.frame = view.bounds;
+    c.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [view addSubview:c];
+    [c.done addTarget:self action:@selector(exitPlayer:) forControlEvents:UIControlEventTouchUpInside];
+    [c.previous addTarget:self action:@selector(exitPlayer:) forControlEvents:UIControlEventTouchUpInside];
+    [c.next addTarget:self action:@selector(exitPlayer:) forControlEvents:UIControlEventTouchUpInside];
+    c.previous.enabled = self.previousFile >= 0;
+    c.next.enabled = self.nextFile >= 0;
+    c.previous.alpha = c.previous.enabled ? 1 : 0.28;
+    c.next.alpha = c.next.enabled ? 1 : 0.28;
+    [c.toggle addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
+    [c.back addTarget:self action:@selector(skipButton:) forControlEvents:UIControlEventTouchUpInside];
+    [c.forward addTarget:self action:@selector(skipButton:) forControlEvents:UIControlEventTouchUpInside];
+    [c.slider addTarget:self action:@selector(beginScrub:) forControlEvents:UIControlEventTouchDown];
+    [c.slider addTarget:self action:@selector(previewTime:) forControlEvents:UIControlEventValueChanged];
+    [c.slider addTarget:self action:@selector(commitTime:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+    [c.slider addTarget:self action:@selector(cancelScrub) forControlEvents:UIControlEventTouchCancel];
+    [self syncControls];
 }
-
+- (void)exitPlayer:(UIButton *)button {
+    if (!self.playerVC.presentingViewController || self.playerVC.isBeingDismissed || self.playerVC.presentedViewController) return;
+    NSInteger file = button == self.controls.previous ? self.previousFile : button == self.controls.next ? self.nextFile : -1;
+    double now, duration;
+    if ([self position:&now length:&duration]) self.lastTime = now < duration-3 ? self.item.currentTime : kCMTimeZero;
+    if (self.leave) self.leave(-1);
+    [self.playerVC.player pause];
+    self.playWhenReady = NO;
+    self.stalled = NO;
+    void (^leave)(NSInteger) = self.leave;
+    UIViewController *host = self.playerVC.presentingViewController;
+    [self close];
+    [host dismissViewControllerAnimated:YES completion:^{
+        if (file >= 0 && leave) leave(file);
+    }];
+}
+- (void)syncControls {
+    if (!self.controls || !self.item) return;
+    BOOL ready = self.positionKnown && self.itemReady;
+    BOOL busy = TFNeedsSpinner(ready,self.playWhenReady,self.stalled,self.item.playbackBufferEmpty,self.seeking);
+    [self.controls playing:self.playWhenReady buffering:busy];
+    if (self.scrubbing || self.seeking) return;
+    double now, duration;
+    if ([self position:&now length:&duration]) [self.controls displayTime:now duration:duration preview:NO];
+    else [self.controls displayTime:0 duration:0 preview:NO];
+}
+- (void)togglePlay {
+    self.playWhenReady = !self.playWhenReady;
+    self.stalled = NO;
+    if (!self.playWhenReady) [self.playerVC.player pause];
+    else if (self.itemReady) {
+        double now, duration;
+        if ([self position:&now length:&duration] && now >= duration - 0.1) [self seekSeconds:0];
+        [self.playerVC.player play];
+    }
+    [self showSubtitleButton];
+    [self syncControls];
+}
+- (void)seekSeconds:(double)target {
+    double now, duration;
+    if (![self position:&now length:&duration]) return;
+    target = TFSeekTarget(target,duration);
+    self.seeking = YES;
+    NSInteger run = ++self.seekNumber;
+    AVPlayerItem *item = self.item;
+    __weak AFPlayer *weak = self;
+    [item seekToTime:CMTimeMakeWithSeconds(target,600) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero completionHandler:^(BOOL finished) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            AFPlayer *owner = weak;
+            if (!owner || owner.item != item || owner.seekNumber != run) return;
+            owner.seeking = NO;
+            if (finished && owner.controls && owner.playWhenReady && !owner.stalled) [owner.playerVC.player play];
+            [owner syncControls];
+        });
+    }];
+    [self.controls displayTime:target duration:duration preview:NO];
+    if (self.controls.visible) [self showSubtitleButton];
+    AFLogAdd([NSString stringWithFormat:@"seek %.1f to %.1f s",now,target]);
+}
+- (void)skipButton:(UIButton *)sender {
+    double now, duration;
+    if ([self position:&now length:&duration]) [self seekSeconds:now + (sender == self.controls.forward ? 10 : -10)];
+    [self showSubtitleButton];
+}
+- (void)beginScrub:(UISlider *)slider {
+    self.scrubbing = YES;
+    [self previewTime:slider];
+}
+- (void)previewTime:(UISlider *)slider {
+    double now, duration;
+    if (![self position:&now length:&duration]) return;
+    // Accessibility adjustments can send ValueChanged without a touch sequence.
+    [self.controls displayTime:slider.value*duration duration:duration preview:self.scrubbing];
+    if (!self.scrubbing) [self commitTime:slider];
+}
+- (void)cancelScrub {
+    self.scrubbing = NO;
+    [self syncControls];
+    [self showSubtitleButton];
+}
+- (void)commitTime:(UISlider *)slider {
+    self.scrubbing = NO;
+    double now, duration;
+    if ([self position:&now length:&duration]) [self seekSeconds:slider.value*duration];
+    [self showSubtitleButton];
+}
+- (void)tapSurface {
+    if (self.controls.visible) [self setBars:NO];
+    else [self showSubtitleButton];
+}
+- (void)setBars:(BOOL)visible {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideSubtitleButton) object:nil];
+    if (visible) {
+        [self.controls.superview bringSubviewToFront:self.controls];
+        [self.playerButtons.superview bringSubviewToFront:self.playerButtons];
+    }
+    [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self.playerButtons.alpha = visible ? 1 : 0;
+        [self.controls setVisible:visible];
+        self.subtitleClearance.constant = visible && self.controls ? -132 : 0;
+        [self.subtitleLabel.superview layoutIfNeeded];
+    } completion:nil];
+    if (visible) [self performSelector:@selector(hideSubtitleButton) withObject:nil afterDelay:5];
+}
+- (void)showSubtitleButton { [self setBars:YES]; }
 - (void)hideSubtitleButton {
-    [UIView animateWithDuration:0.4 animations:^{ self.playerButtons.alpha = 0; }]; // alpha 0 = not tappable
+    if (self.playerVC.presentedViewController || self.scrubbing || (self.controls && (!self.playWhenReady || UIAccessibilityIsVoiceOverRunning()))) {
+        [self performSelector:@selector(hideSubtitleButton) withObject:nil afterDelay:2];
+        return;
+    }
+    [self setBars:NO];
 }
 
 - (void)subtitleButtonTapped {
@@ -427,6 +566,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 }
 
 - (void)updateSubtitle {
+    [self syncControls];
     if (!self.subtitleLabel || !self.item || !_core) return;
     double now = CMTimeGetSeconds(self.item.currentTime);
     if (!isfinite(now)) return;
@@ -449,7 +589,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     [self dropItem];
     self.stalled = NO;
     self.itemReady = NO;
-    self.positionKnown = NO;
+    self.positionKnown = NO; self.seeking = NO; self.scrubbing = NO;
     self.item = [AVPlayerItem playerItemWithURL:url];
     [self.item addObserver:self forKeyPath:@"status" options:0 context:NULL];
     [self.item addObserver:self forKeyPath:@"playbackLikelyToKeepUp" options:0 context:NULL];
@@ -493,7 +633,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     dispatch_async(dispatch_get_main_queue(), ^{
         if (object != self.item) return;
         if ([what isEqualToString:@"status"]) [self itemStatusChanged];
-        else if (self.stalled && self.item.playbackLikelyToKeepUp) {
+        else if (self.stalled && (!self.controls || self.playWhenReady) && self.item.playbackLikelyToKeepUp) {
             // iOS 9 does not resume by itself after waiting for data.
             self.stalled = NO;
             AFLogAdd(@"enough data again, resuming");
@@ -527,6 +667,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 
 - (void)playbackStalled:(NSNotification *)n {
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (n.object != self.item || (self.controls && !self.playWhenReady)) return;
         self.stalled = YES;
         TFLogMemory(@"playback is waiting for data");
     });
@@ -576,6 +717,8 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     dispatch_async(dispatch_get_main_queue(), ^{
         if (n.object != self.item) return;
         self.lastTime = kCMTimeZero;
+        self.playWhenReady = NO; self.stalled = NO;
+        [self showSubtitleButton];
         AFLogAdd(@"end of the video");
         if (self.ended) self.ended();
     });
@@ -583,7 +726,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 
 - (void)playbackBroke:(NSNotification *)n {
     NSError *error = n.userInfo[AVPlayerItemFailedToPlayToEndTimeErrorKey];
-    dispatch_async(dispatch_get_main_queue(), ^{ [self playerFailed:error]; });
+    dispatch_async(dispatch_get_main_queue(), ^{ if (n.object == self.item) [self playerFailed:error]; });
 }
 
 - (void)playerFailed:(NSError *)error {
@@ -594,7 +737,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     if (self.retries < 3 && _core) {
         self.retries++;
         AFLogAdd(@"trying again");
-        self.playWhenReady = YES;
+        if (!self.controls) self.playWhenReady = YES;
         [self loadItem:[NSURL URLWithString:AFText(_core->url())]];
         return;
     }

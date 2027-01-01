@@ -1,3 +1,4 @@
+#import "TFPlayerLogic.h"
 #import "AFStream.h"
 #import "AFPlayer.h"
 #import "AFHistory.h"
@@ -288,6 +289,16 @@ static NSString *Videos(void) {
     if (!again) [_player forgetVideo];
     _playing = video; _opened = YES;
     __weak AFStream *weak = self;
+    NSArray *files = [[AFHistory shared] filesFor:self.infoHash];
+    _player.videoTitle = self.title;
+    _player.previousFile = TFAdjacentFile(files,_status.file,-1);
+    _player.nextFile = TFAdjacentFile(files,_status.file,1);
+    _player.leave = ^(NSInteger file) {
+        AFStream *stream = weak;
+        if (!stream || ![stream->_playing isEqual:video]) return;
+        if (file < 0) [stream savePosition];
+        else if ([stream canPlay:(int)file]) [stream pick:(int)file];
+    };
     _player.ended = ^{
         AFStream *stream = weak;
         if (!stream || ![stream->_playing isEqual:video]) return;

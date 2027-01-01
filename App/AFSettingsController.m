@@ -13,6 +13,9 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     _auto.on = ![u objectForKey:@"autoRefresh"] || [u boolForKey:@"autoRefresh"];
     [_auto addTarget:self action:@selector(flip) forControlEvents:UIControlEventValueChanged];
 }
+- (void)changePlayer:(UISwitch *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:sender.on forKey:@"nativePlayerControls"];
+}
 - (void)flip { [[NSUserDefaults standardUserDefaults] setBool:_auto.on forKey:@"autoRefresh"]; }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self.tableView reloadData]; }
 - (void)begin:(NSString *)t { _busy = YES; _report = t; [self.tableView reloadData]; }
@@ -61,6 +64,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return SecCount; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    if (s == SecStream) return 2;
     if (s == SecCache) return 5;
     if (s == SecSources) return self.sourceCount;
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
@@ -70,7 +74,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
               @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
-              @"What the Stream tab did, in this session and the one before. It helps to find out why a video stopped or didn't open.",
+              @"TorrentFeed puts the seek bar below the playback buttons. Enable native controls to use the iOS layout the next time you open a video. Log shows recent playback activity.",
               @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
               @"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback.",
               @"If something doesn't load, run the test and copy the report.",
@@ -109,6 +113,15 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         c.accessoryType = p.row == AFCurrentTheme() ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     }
     else if (p.section == SecCheck) { c.textLabel.text = @"Check when the app opens"; c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
+    else if (p.section == SecStream && p.row == 0) {
+        c.textLabel.text = @"Use native player controls";
+        UISwitch *toggle = [UISwitch new];
+        toggle.onTintColor = AFFill();
+        toggle.on = [[NSUserDefaults standardUserDefaults] boolForKey:@"nativePlayerControls"];
+        [toggle addTarget:self action:@selector(changePlayer:) forControlEvents:UIControlEventValueChanged];
+        c.accessoryView = toggle;
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+    }
     else if (p.section == SecStream) { c.textLabel.text = @"Log"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecDiagnostics) { c.textLabel.text = @"Source diagnostics"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
@@ -181,7 +194,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         if (p.row != AFCurrentTheme()) dispatch_async(dispatch_get_main_queue(), ^{ AFSetTheme(p.row); });
         return;
     }
-    if (p.section == SecStream) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
+    if (p.section == SecStream && p.row == 1) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
     if (p.section == SecDiagnostics) { [self.navigationController pushViewController:[TFDiagnosticsController new] animated:YES]; return; }
     if (p.section != SecConnection) return;
     if (p.row < self.sourceCount) [self testSource:[TFProviderManager shared].providers[p.row]];

@@ -1,3 +1,4 @@
+#import "TFPlayerLogic.h"
 #import "TFNyaaFeed.h"
 #import "AFCore.h"
 #import "AFHistory.h"
@@ -18,6 +19,7 @@ int main(){@autoreleasepool{
  testStageSix();
  testStageSeven();
  testAdvancedFilters();
+ NSString *playerReport=TFPlayerReport();printf("%s",playerReport.UTF8String);OK([playerReport hasPrefix:@"Player controls PASS"]);
  testGroupedAlternatives();
  NSString *groupReport = TFGroupingReport(); printf("%s",groupReport.UTF8String); OK([groupReport hasPrefix:@"Release grouping PASS"]);
  NSString *episodeReport=TFEpisodeReport(); printf("%s",episodeReport.UTF8String); OK([episodeReport hasPrefix:@"Episode tracking PASS"]);

@@ -1,3 +1,4 @@
+#import "TFPlayerLogic.h"
 #import "AFStream.h"
 #import "AFHistory.h"
 #import "AFUI.h"
@@ -74,6 +75,7 @@
         [_log appendString:TFEpisodeReport()];
         [_log appendString:[AFHistory packReport]];
         [_log appendString:TFCacheReport()];
+        [_log appendString:TFPlayerReport()];
         [_log appendString:[AFStore followingReport]];
         NSArray *input = TFMergeItems(_raw);
         NSArray *groups = TFReleaseGroups(input, nil);

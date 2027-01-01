@@ -1,8 +1,16 @@
 # TorrentFeed
 
-TorrentFeed 1.1.6 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.7 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
-## Stage 12 — Faster reopening
+## Stage 13 — Player controls
+
+Tap the video to show or hide controls. The top bar shows Done, the filename, Sound and Subtitles. At the bottom, drag the seek bar below the playback buttons to preview a timestamp. Release it to seek. The times beside the bar show elapsed and remaining time. Double-tap either half of the video to skip ten seconds.
+
+The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. Controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
+
+Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
+
+## Faster reopening
 
 **Settings → Storage and cache** controls torrent metadata and video indexes independently. Both start enabled with a shared 250 MB limit, adjustable from 25 to 2000 MB. Tap the usage row to refresh it. The oldest accessed entries are removed first. Turning a switch off stops reuse and writes for that category on subsequent opens. **Clear index cache** removes both categories while keeping Following, file lists, watched marks and History. An already open file handle may remain in use until playback ends. iOS can reclaim cache files under storage pressure.
 
@@ -28,7 +36,7 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.1.6 over 1.1.5 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.7 over 1.1.6 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 

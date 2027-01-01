@@ -28,3 +28,5 @@ for suffix in ('.h', '.m'):
 for suffix in ('.h', '.m'):
     filename = 'TFJSON' + suffix
     open(f'{out}/{filename}', 'w').write(open('../App/' + filename).read())
+
+open(f'{out}/TFPlayerLogic.h','w').write(open('../App/TFPlayerLogic.h').read())
