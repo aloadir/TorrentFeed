@@ -112,10 +112,10 @@ static NSString *const RecentKey = @"TFRecentSearches";
 - (void)updateSources {
     TFProviderManager *manager = [TFProviderManager shared];
     NSArray *ids = manager.sources.selectedIDs;
-    NSString *label = manager.sources.usesAll && ids.count ? L(@"All") :
+    NSString *label = manager.sources.usesAll && ids.count ? nil :
         ids.count == 1 ? [manager providerWithID:ids.firstObject].name :
         [NSString stringWithFormat:@"%lu", (unsigned long)ids.count];
-    self.navigationItem.leftBarButtonItem.title = [NSString stringWithFormat:L(@"Sources (%@)"), label];
+    self.navigationItem.leftBarButtonItem.title = label ? [NSString stringWithFormat:L(@"Sources (%@)"), label] : L(@"Sources (All)");
     if ([_ids isEqualToArray:ids] && _usesAll == manager.sources.usesAll) return;
     _usesAll = manager.sources.usesAll;
     _ids = ids;

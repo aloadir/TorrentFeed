@@ -22,6 +22,8 @@ extern NSString *const AFHistoryChanged;
 @interface AFHistory : NSObject { NSMutableArray *_list; NSString *_path; NSMutableDictionary *_episodes; NSString *_episodePath; AFWatch *_updated; NSMutableDictionary *_packs; NSString *_packPath; BOOL _dirty; }
 + (AFHistory *)shared;
 - (instancetype)initWithPath:(NSString *)path;
+- (NSDictionary *)backupHistory;
+- (void)reloadBackupHistory:(NSDictionary *)data;
 - (NSArray *)list;                                      // newest first
 - (AFWatch *)find:(NSString *)infoHash;
 - (AFWatch *)opened:(NSString *)magnet title:(NSString *)title at:(NSDate *)date;   // adds it, or moves it to the top

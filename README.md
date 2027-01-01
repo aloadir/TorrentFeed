@@ -1,6 +1,18 @@
 # TorrentFeed
 
-TorrentFeed 1.2.6 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.7 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+
+## Stage 24 — Manual JSON backups
+
+Open **Settings → Backup and restore → Manage backups**. Export JSON saves a timestamped file in Documents and opens the share sheet. Cancelling sharing leaves the file on the iPad. Copy a backup off the device before uninstalling. Files are unencrypted and contain personal information, including magnet links, searches and watch history. Share only with trusted recipients. No backups run on a schedule.
+
+Choose a local JSON file under **On this iPad**, use Import JSON or open a JSON file in TorrentFeed from Filza. Only TorrentFeed schema 1 files up to 8 MiB are accepted. Previewing and cancelling leave the library unchanged. Stop streaming and let refresh finish before restoring.
+
+- **Merge** keeps the local version of a matching Following item or setting. It combines history by torrent hash and adds missing file positions. Local episode records win conflicts. Recent searches retain up to 25 entries, local first.
+- **Replace** restores Following, history, watched status, recent searches and app preferences from the file. Preferences include Home, sources, filters, player, subtitle choices, language, theme and accent. A saved search may need a refresh to repopulate results.
+- **Safety copy** holds the state before the most recent restore. Choose it and use Replace to undo that restore. Each restore replaces the previous safety copy. Manual exports are independent and are never automatically pruned.
+
+Backups omit external subtitle contents, downloaded video, temporary search results, peer information, caches and diagnostic logs. If a subtitle is missing on another device, import the file separately. The JSON uses Unix seconds in tagged date objects. Restore validates the document before applying changes and uses a rollback file during the multi-file update.
 
 ## Stage 23 — Language and appearance
 
@@ -122,7 +134,7 @@ Double-tap the left or right half of the video to seek back or forward by the co
 
 ## Saved torrents and searches
 
-Install 1.2.6 over 1.2.5 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.7 over 1.2.6 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -220,7 +232,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.6 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.7 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

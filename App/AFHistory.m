@@ -215,6 +215,19 @@ static TFReleaseGroup *WatchGroup(AFWatch *w) {
     }
     return candidate >= 0 ? candidate : [self nextFile:hash after:-1];
 }
+- (NSDictionary *)backupHistory {
+    if (_updated) [self save];
+    NSMutableArray *rows = [NSMutableArray array];
+    for (AFWatch *w in _list) [rows addObject:[w dictionary]];
+    return @{@"history":rows,@"episodes":[_episodes copy],@"files":[_packs copy]};
+}
+- (void)reloadBackupHistory:(NSDictionary *)data {
+    _updated = nil; _dirty = NO;
+    _episodes = [[data objectForKey:@"episodes"] mutableCopy];
+    _packs = [[data objectForKey:@"files"] mutableCopy];
+    [_list removeAllObjects];
+    for (NSDictionary *d in [data objectForKey:@"history"]) [_list addObject:[AFWatch watchWithDictionary:d]];
+}
 - (void)save {
     if (_updated) [self storePack:_updated];
     [self flushPacks];

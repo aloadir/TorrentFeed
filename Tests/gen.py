@@ -31,3 +31,7 @@ for suffix in ('.h', '.m'):
     open(f'{out}/{filename}', 'w').write(open('../App/' + filename).read())
 
 open(f'{out}/TFPlayerLogic.h','w').write(open('../App/TFPlayerLogic.h').read())
+
+for suffix in ('.h', '.m'):
+    filename = 'TFBackup' + suffix
+    open(f'{out}/{filename}', 'w').write(open('../App/' + filename).read())

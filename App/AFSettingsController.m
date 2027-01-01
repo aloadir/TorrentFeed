@@ -1,8 +1,9 @@
+#import "TFBackup.h"
 #import "AFStream.h"
 #import "AFUI.h"
 #import "TFProvider.h"
 
-enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection, SecCache, SecPieces, SecAbout, SecCount };
+enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection, SecCache, SecPieces, SecBackup, SecAbout, SecCount };
 
 @implementation AFSettingsController { UISwitch *_auto; NSString *_report; BOOL _busy; }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = L(@"Settings"); return self; }
@@ -71,7 +72,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
     return s == SecTheme ? 2 : 1;
 }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ L(@"Appearance"), L(@"Checking for releases"), L(@"Stream"), L(@"Sources"), L(@"Automatic tests"), L(@"Connection"), L(@"Storage and cache"), L(@"Video piece cache"), L(@"About") ][s]; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ L(@"Appearance"), L(@"Checking for releases"), L(@"Stream"), L(@"Sources"), L(@"Automatic tests"), L(@"Connection"), L(@"Storage and cache"), L(@"Video piece cache"), L(@"Backup and restore"), L(@"About") ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     return @[ L(@"Small iOS pop-ups, such as the category menu, stay light in every mode."),
               L(@"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time."),
@@ -80,7 +81,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
               L(@"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback."),
               L(@"If something doesn't load, run the test and copy the report."),
               L(@"The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index."),
-              L(@"For Following only. Keeps opening pieces and about one minute near your playback position when available. Removing the last matching follow removes its pieces. Tap usage to refresh. Clearing these pieces keeps video indexes, History and watched status."), @"" ][s];
+              L(@"For Following only. Keeps opening pieces and about one minute near your playback position when available. Removing the last matching follow removes its pieces. Tap usage to refresh. Clearing these pieces keeps video indexes, History and watched status."), @"", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
@@ -134,6 +135,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     }
     else if (p.section == SecStream) { c.textLabel.text = L(@"Log"); c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecDiagnostics) { c.textLabel.text = L(@"Source diagnostics"); c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+    else if (p.section == SecBackup) { c.textLabel.text = L(@"Manage backups"); c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
     else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [[L(@"Version") stringByAppendingString:@" "] stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.section == SecSources) {
         TFProviderManager *manager = [TFProviderManager shared];
@@ -145,7 +147,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         toggle.accessibilityLabel = provider.name;
         [toggle addTarget:self action:@selector(toggleSource:) forControlEvents:UIControlEventValueChanged];
         c.textLabel.text = provider.name;
-        c.detailTextLabel.text = provider.host;
+        c.detailTextLabel.text = [provider.host stringByAppendingString:@"\u00a0\u00a0\u00a0"];
         c.accessoryView = toggle;
         c.selectionStyle = UITableViewCellSelectionStyleNone;
     }
@@ -251,6 +253,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     }
     if (p.section == SecStream && p.row == 1) { [self chooseBuffer]; return; }
     if (p.section == SecStream && p.row == 2) { [self.navigationController pushViewController:[AFLogController new] animated:YES]; return; }
+    if (p.section == SecBackup) { [self.navigationController pushViewController:TFBackupScreen() animated:YES]; return; }
     if (p.section == SecDiagnostics) { [self.navigationController pushViewController:[TFDiagnosticsController new] animated:YES]; return; }
     if (p.section != SecConnection) return;
     if (p.row < self.sourceCount) [self testSource:[TFProviderManager shared].providers[p.row]];

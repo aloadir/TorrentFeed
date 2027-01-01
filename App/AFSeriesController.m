@@ -60,7 +60,7 @@
     if (choosing) [tags addObject:checked ? L(@"✓ Selected") : L(@"○ Select")];
     if (entry.pinned) [tags addObject:L(@"Pinned")];
     if (entry.favorite) [tags addObject:@"★"];
-    if (!tags.count) [tags addObject:entry.savedTorrent ? L(@"Torrent").uppercaseString : L(@"Search").uppercaseString];
+    if (!tags.count) [tags addObject:entry.savedTorrent ? L(@"Torrent").uppercaseString : L(@"Saved search").uppercaseString];
     _flag.text = [tags componentsJoinedByString:@"  "];
     AFItem *item = entry.torrentItem;
     _bar.hidden = !item;

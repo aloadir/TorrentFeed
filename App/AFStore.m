@@ -1,4 +1,5 @@
 #import "TFHome.h"
+#import "TFBackup.h"
 #import "TFProvider.h"
 #import "AFStore.h"
 #import "AFClient.h"
@@ -233,6 +234,19 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 - (void)markSeen:(AFSeries *)s items:(NSArray *)items {
     [self setSeen:items for:s]; s.newCount = 0; [self save];
 }
+- (NSArray *)backupRows {
+#ifndef GNUSTEP
+    dispatch_sync(_io, ^{});
+#endif
+    NSMutableArray *rows = [NSMutableArray array];
+    for (AFSeries *entry in _series) [rows addObject:entry.dictionary];
+    return rows;
+}
+- (void)reloadBackupRows:(NSArray *)rows {
+    [_cache removeAllObjects];
+    [_series removeAllObjects];
+    for (NSDictionary *d in rows) [_series addObject:[[AFSeries alloc] initWithDictionary:d]];
+}
 - (void)refresh:(AFSeries *)s completion:(void (^)(NSArray *, NSError *))done {
     if (s.savedTorrent) { if (done) done(@[s.torrentItem],nil); return; }
     if (![TFProviderManager shared].sources.enabledIDs.count) {
@@ -408,6 +422,20 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if (!TFHomeRows(store,history,nil,@[@"Recently added",@"Favorites",@"Next episodes",@"Continue watching"]).count) passed++;
     if ([[[store followingSections:@"original terms" favorites:NO sort:0] firstObject] objectForKey:@"entries"]) passed++;
     if (store.series.count==2 && reloaded.addedAt && reloaded.customName) passed++;
+    // Round-trip real model records in the isolated Home fixture.
+    [history markFiles:@[files.firstObject] hash:hash watched:NO];
+    [history torrent:hash file:7 position:50 length:100];
+    [history save];
+    NSMutableDictionary *snapshot = [history.backupHistory mutableCopy];
+    [snapshot addEntriesFromDictionary:@{@"format":@"TorrentFeed",@"version":@1,@"created":[NSDate date],
+        @"following":store.backupRows,@"settings":@{@"TFInterfaceLanguage":@"pt-BR",@"TFAccentRGB":@14434888}}];
+    NSDictionary *decoded = TFDecodeBackup(TFEncodeBackup(snapshot));
+    if (decoded) {
+        [store reloadBackupRows:[decoded objectForKey:@"following"]];
+        [history reloadBackupHistory:decoded];
+        if (store.series.count==2 && [[store.searches.firstObject name] isEqual:@"My show 1080p"] &&
+            [[history filesFor:hash] count]==3 && [[history find:hash] resumeAt:7]==50 && [history watchedCount:hash]==2) passed++;
+    }
     // Same episode, two releases with different file indexes and positions.
     NSDate *later = [NSDate dateWithTimeIntervalSinceNow:60];
     NSString *identity = nil;
@@ -421,6 +449,6 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if (resume && TFVisibleResume(pair,@{identity ?: @"?":[resume objectForKey:@"date"]}).firstObject==alternate) passed++;
     dispatch_sync(store->_io, ^{});
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
-    return [NSString stringWithFormat:@"Home %@ | %ld/19 local checks\n",passed==19 ? @"PASS" : @"FAIL",(long)passed];
+    return [NSString stringWithFormat:@"Home %@ | %ld/20 local checks\n",passed==20 ? @"PASS" : @"FAIL",(long)passed];
 }
 @end

@@ -28,10 +28,11 @@ NSString *TFSearchCategory(void) {
     return c && [AFCategoryCodes() containsObject:c] ? c : @"0_0";
 }
 
+static NSMutableDictionary *all;
+void TFResetFilters(void) { all = nil; }
 @implementation AFItemFilterController { AFItemFilter *_f; NSString *_name; void (^_changed)(void); UISwitch *_dead; }
 // The order and the 0 seeders switch are remembered; the time interval lasts until the app closes.
 + (AFItemFilter *)filterNamed:(NSString *)name {
-    static NSMutableDictionary *all;
     if (!all) all = [NSMutableDictionary dictionary];
     AFItemFilter *f = all[name];
     if (!f) {

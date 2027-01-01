@@ -1,3 +1,4 @@
+#import "TFBackup.h"
 #import "TFPlayerLogic.h"
 #import "TFNyaaFeed.h"
 #import "AFCore.h"
@@ -12,6 +13,7 @@ static NSString *item(int id,NSString*t,NSString*date,NSString*size,int s,int l,
  return [NSString stringWithFormat:@"<item><title>%@</title><link>https://nyaa.si/download/%d.torrent</link><guid isPermaLink=\"true\">https://nyaa.si/view/%d</guid><pubDate>%@</pubDate><nyaa:seeders>%d</nyaa:seeders><nyaa:leechers>%d</nyaa:leechers><nyaa:downloads>9</nyaa:downloads><nyaa:infoHash>%@</nyaa:infoHash><nyaa:categoryId>1_2</nyaa:categoryId><nyaa:category>Anime - English-translated</nyaa:category><nyaa:size>%@</nyaa:size><nyaa:comments>0</nyaa:comments><nyaa:trusted>Yes</nyaa:trusted><nyaa:remake>No</nyaa:remake><description><![CDATA[<a href=\"x\">#1 | A & B</a>]]></description></item>",t,id,id,date,s,l,h,size];}
 #import "providers.h"
 int main(){@autoreleasepool{
+ NSString *backup = TFBackupReport(); printf("%s",backup.UTF8String); OK([backup hasPrefix:@"Backup PASS"]);
  testProviders();
  testProgress();
  testDiagnostics();

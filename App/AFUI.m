@@ -98,10 +98,18 @@ void AFStyleSearchBar(UISearchBar *b) {
     f.textColor = AFInk();
     if (b.placeholder) f.attributedPlaceholder = [[NSAttributedString alloc] initWithString:b.placeholder attributes:@{ NSForegroundColorAttributeName: AFSoft() }];
 }
-// iOS 9 draws these light in every theme, so they keep the dark blue that is readable on white.
+// iOS 9 draws these light in every theme, so darken the accent for white backgrounds.
 void AFPresent(UIViewController *vc, UIAlertController *a) {
-    a.view.tintColor = TFAccent(0,TFCurrentRGB(),NO);
-    [vc presentViewController:a animated:YES completion:nil];
+    CGFloat r,g,b,aValue;
+    [TFAccent(0,TFCurrentRGB(),NO) getRed:&r green:&g blue:&b alpha:&aValue];
+    CGFloat scale = MIN(1,0.30/MAX(0.01,0.299*r+0.587*g+0.114*b));
+    UIColor *ink = [UIColor colorWithRed:r*scale green:g*scale blue:b*scale alpha:1];
+    a.view.tintColor = ink;
+    [vc presentViewController:a animated:YES completion:^{
+        // Popover presentation on iOS 9 can reapply the window's dark-theme tint.
+        a.view.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;
+        a.view.tintColor = ink;
+    }];
 }
 
 @implementation AFTableController

@@ -2,6 +2,7 @@
 NSArray *TFInterfaceCodes(void) { return @[@"en",@"pt-BR",@"es",@"fr",@"it",@"de",@"ja"]; }
 NSArray *TFInterfaceNames(void) { return @[@"English",@"Português (Brasil)",@"Español",@"Français",@"Italiano",@"Deutsch",@"日本語"]; }
 static NSInteger active = -1;
+void TFResetLanguage(void) { active = -1; TFInterfaceIndex(); }
 void TFSetLanguage(NSInteger index) {
     active = index>=0 && index<7 ? index : 0;
     [NSUserDefaults.standardUserDefaults setObject:TFInterfaceCodes()[active] forKey:@"TFInterfaceLanguage"];

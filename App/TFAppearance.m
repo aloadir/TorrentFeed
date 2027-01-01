@@ -60,7 +60,7 @@
     _teal.on = [NSUserDefaults.standardUserDefaults boolForKey:@"TFPlayerTeal"];
     [_teal addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
     [_page addSubview:_teal];
-    _player = [self label:@"−10 s        ▶        +10 s" y:566];
+    _player = [self label:@"−10 s        ▶︎        +10 s" y:566];
     _player.backgroundColor = UIColor.blackColor; _player.textAlignment = NSTextAlignmentCenter;
     _player.layer.cornerRadius = 8; _player.clipsToBounds = YES;
     _rgb = TFCurrentRGB(); [self refresh];

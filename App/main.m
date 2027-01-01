@@ -1,3 +1,4 @@
+#import "TFBackup.h"
 #import "AFUI.h"
 #import "TFSubtitles.h"
 #import "AFStream.h"
@@ -59,6 +60,7 @@ static UIImage *Icon(int kind) {
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)o {
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged) name:AFThemeChanged object:nil];
+    TFRecoverBackup();
     TFInterfaceIndex();
     [self build:AFTabHome];
     TFSubtitleFolder();
@@ -67,6 +69,10 @@ static UIImage *Icon(int kind) {
     return YES;
 }
 - (BOOL)application:(UIApplication *)app openURL:(NSURL *)url options:(NSDictionary *)options {
+    if (url.isFileURL && [url.pathExtension.lowercaseString isEqual:@"json"]) {
+        TFOpenBackup(url);
+        return YES;
+    }
     if (!url.isFileURL || ![@[@"srt",@"vtt"] containsObject:url.pathExtension.lowercaseString]) return NO;
     NSString *folder = TFSubtitleFolder(), *name = url.lastPathComponent;
     NSString *dest = [folder stringByAppendingPathComponent:name];
