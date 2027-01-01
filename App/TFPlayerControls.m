@@ -59,6 +59,12 @@ static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
     _title.font = [UIFont boldSystemFontOfSize:17]; _title.lineBreakMode = NSLineBreakByTruncatingMiddle;
     _done = [self button:@"Close player" text:@"Done" image:nil in:_top];
     [_done setTitleColor:Accent() forState:UIControlStateNormal];
+    _lock = [self button:@"Lock player" text:@"Lock" image:nil in:_bottom];
+    _options = [self button:@"Playback options" text:@"Options" image:nil in:_bottom];
+    for (UIButton *b in @[_lock,_options]) {
+        b.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+        [b setTitleColor:Accent() forState:UIControlStateNormal];
+    }
     _previous = [self button:@"Previous episode" text:nil image:Transport(NO,YES,NO) in:_bottom];
     _back = [self button:@"Rewind 10 seconds" text:@"−10 s" image:nil in:_bottom];
     _playIcon = Transport(NO,NO,NO); _pauseIcon = Transport(YES,NO,NO);
@@ -95,7 +101,9 @@ static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
     _done.frame = CGRectMake(12,24,72,44);
     _title.frame = CGRectMake(94,24,MAX(0,w-340),44);
     _bottom.frame = CGRectMake(0,h-124,w,124);
-    CGFloat step = MIN(104,(w-72)/4);
+    _lock.frame = CGRectMake(12,12,80,48);
+    _options.frame = CGRectMake(w-108,12,96,48);
+    CGFloat step = MIN(104,(w-224)/5);
     NSInteger offset = -2;
     for (UIButton *b in @[_previous,_back,_toggle,_forward,_next]) {
         CGFloat width = b == _toggle ? 52 : MIN(step,80);

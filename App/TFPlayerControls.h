@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 
 @interface TFPlayerControls : UIView
-@property (nonatomic, strong, readonly) UIButton *done, *previous, *back, *toggle, *forward, *next;
+@property (nonatomic, strong, readonly) UIButton *done, *previous, *back, *toggle, *forward, *next, *options, *lock;
 @property (nonatomic, strong, readonly) UISlider *slider;
 @property (nonatomic, readonly) BOOL visible;
 - (instancetype)initWithTitle:(NSString *)title;

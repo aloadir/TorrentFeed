@@ -2,11 +2,35 @@
 #import "TFSubtitles.h"
 #import "AFPanels.h"
 
+@implementation TFPlaybackPanel
+- (instancetype)init { return [super initWithStyle:UITableViewStyleGrouped]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return self.rows.count; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @"Playback options"; }
+- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    return @"Swipe vertically on the left for brightness or on the right for video volume. Pinch to switch between Fit and Fill. Sleep pauses playback.";
+}
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+    AFStyleCell(cell);
+    cell.textLabel.text = self.rows[p.row][0];
+    cell.detailTextLabel.text = self.rows[p.row][1];
+    cell.textLabel.textColor = AFInk(); cell.detailTextLabel.textColor = AFSoft();
+    cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    return cell;
+}
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
+    [t deselectRowAtIndexPath:p animated:YES];
+    NSArray *row = self.rows[p.row];
+    AFSheet(self,[t cellForRowAtIndexPath:p],row[0],row[2],^(NSInteger i) { self.picked(p.row,i); });
+}
+@end
+
 #pragma mark Subtitles
 
 static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDelay = 6000;
 
 @interface AFSubtitlePanel ()
+@property (nonatomic, strong) UISegmentedControl *pages;
 @property (nonatomic, strong) UILabel *sizeLabel, *positionLabel, *delayLabel;
 @property (nonatomic, strong) NSTimer *holdTimer;
 @property (nonatomic, strong) UITableViewCell *sizeCell, *positionCell, *delayCell;
@@ -84,6 +108,15 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.pages = [[UISegmentedControl alloc] initWithItems:@[@"Track",@"Appearance",@"Sync"]];
+    self.pages.selectedSegmentIndex = 0;
+    self.pages.tintColor = AFTint();
+    [self.pages addTarget:self action:@selector(switchPage) forControlEvents:UIControlEventValueChanged];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0,0,360,52)];
+    self.pages.frame = CGRectMake(10,10,340,34);
+    self.pages.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [header addSubview:self.pages];
+    self.tableView.tableHeaderView = header;
     self.sizeLabel = [[UILabel alloc] init];
     self.positionLabel = [[UILabel alloc] init];
     self.delayLabel = [[UILabel alloc] init];
@@ -127,21 +160,35 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 
 #pragma mark - Table
 
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 7; }
+- (BOOL)previewAppearance { return self.pages.selectedSegmentIndex==1; }
+- (void)switchPage {
+    [self stopHolding];
+    [self.tableView reloadData];
+    self.tableView.contentOffset = CGPointMake(0,-self.tableView.contentInset.top);
+}
+- (NSInteger)sectionID:(NSInteger)section {
+    // Map the visible page to the original track, layout and timing controls.
+    static const NSInteger sections[][3] = {{0,4,6},{1,2,5},{3,3,3}};
+    return sections[MAX(0,MIN(2,self.pages.selectedSegmentIndex))][MAX(0,MIN(2,section))];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return self.pages.selectedSegmentIndex==2 ? 1 : 3; }
 
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    s = [self sectionID:s];
     if (s == 0) return self.tracks.count + 1;
     if (s==4) return 3;
-    if (s==5) return 4;
+    if (s==5) return 5;
     if (s==6) return self.external ? 2 : 1;
     return s == 3 ? 2 : 1;
 }
 
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
+    s = [self sectionID:s];
     return @[@"Subtitles", @"Size", @"Position", @"Delay", @"Automatic selection", @"Appearance", @"External subtitles"][s];
 }
 
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    s = [self sectionID:s];
     if (s == 0 && self.tracks.count == 0) return @"No selectable tracks. Scroll down to attach an external file. Text embedded in the picture cannot be changed.";
     if (s==4) return @"Choose a preferred language for automatic selection. A manual track overrides it for this playback. Local settings include size and position.";
     if (s==6) return @"Open an SRT or VTT file in TorrentFeed or put it in Documents/Subtitles. Attach it here for this video only. Maximum 2 MiB.";
@@ -151,33 +198,38 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 }
 
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
-    if (p.section>=4) {
+    NSInteger section = [self sectionID:p.section];
+    if (section>=4) {
         UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
         AFStyleCell(c);
         c.textLabel.textColor = AFInk(); c.detailTextLabel.textColor = AFSoft();
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        if (p.section==6) {
+        if (section==5 && p.row==4) {
+            c.textLabel.text = @"Reset appearance";
+            c.textLabel.textColor = AFTint();
+            c.accessoryType = UITableViewCellAccessoryNone;
+        } else if (section==6) {
             c.textLabel.text = p.row ? @"Detach subtitle file" : @"Choose file";
             if (!p.row) c.detailTextLabel.text = self.external;
-        } else if (p.section==4 && p.row==2) {
+        } else if (section==4 && p.row==2) {
             c.textLabel.text = self.scopeName;
             c.accessoryType = self.local ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
         } else {
-            NSUInteger i = p.section==4 ? p.row : p.row+2;
+            NSUInteger i = section==4 ? p.row : p.row+2;
             c.textLabel.text = @[@"Preferred",@"Fallback",@"Text color",@"Background",@"Outline",@"Font"][i];
             c.detailTextLabel.text = self.prefs[@[@"primary",@"fallback",@"color",@"back",@"stroke",@"font"][i]];
         }
         return c;
     }
-    if (p.section == 1) return self.sizeCell;
-    if (p.section == 2) return self.positionCell;
-    if (p.section == 3 && p.row == 0) return self.delayCell;
+    if (section == 1) return self.sizeCell;
+    if (section == 2) return self.positionCell;
+    if (section == 3 && p.row == 0) return self.delayCell;
     UITableViewCell *cell = [t dequeueReusableCellWithIdentifier:@"c"]
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"c"];
     cell.accessoryType = UITableViewCellAccessoryNone;
     AFStyleCell(cell);
     cell.tintColor = AFTint();
-    if (p.section == 3) {
+    if (section == 3) {
         cell.textLabel.text = @"Reset delay";
         cell.textLabel.textColor = AFTint();
         return cell;
@@ -188,13 +240,15 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 }
 
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
+    NSInteger section = [self sectionID:p.section];
     [t deselectRowAtIndexPath:p animated:YES];
-    if (p.section>=4) {
-        if (p.section==4 && p.row==2) { self.option(@"scope",nil); return; }
-        if (p.section==6 && p.row) { self.option(@"detach",nil); return; }
+    if (section>=4) {
+        if (section==5 && p.row==4) { self.option(@"reset",nil); return; }
+        if (section==4 && p.row==2) { self.option(@"scope",nil); return; }
+        if (section==6 && p.row) { self.option(@"detach",nil); return; }
         NSString *key;
         NSArray *choices;
-        if (p.section==6) {
+        if (section==6) {
             key = @"file";
             NSMutableArray *files = [NSMutableArray array];
             NSString *folder = TFSubtitleFolder();
@@ -217,7 +271,7 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
             }
             choices = [files sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
         } else {
-            NSInteger i = p.section==4 ? p.row : p.row+2;
+            NSInteger i = section==4 ? p.row : p.row+2;
             key = @[@"primary",@"fallback",@"color",@"back",@"stroke",@"font"][i];
             choices = @[
                 [@[@"Last choice",@"Off"] arrayByAddingObjectsFromArray:TFSubtitleLanguages()],
@@ -231,10 +285,10 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
         AFSheet(self,cell,cell.textLabel.text,choices,^(NSInteger i) { self.option(key,choices[i]); });
         return;
     }
-    if (p.section == 0) {
+    if (section == 0) {
         self.selected = p.row - 1;
         self.option(@"track",nil); return;
-    } else if (p.section == 3 && p.row == 1) {
+    } else if (section == 3 && p.row == 1) {
         self.delay = 0;
         [self showValues];
     } else return;

@@ -1,6 +1,11 @@
 // The small lists that the Stream tab opens: subtitles, sound tracks and the videos of a torrent.
 #import "AFUI.h"
 
+@interface TFPlaybackPanel : AFTableController
+@property (nonatomic, copy) NSArray *rows;
+@property (nonatomic, copy) void (^picked)(NSInteger row, NSInteger index);
+@end
+
 @class AFSubtitlePanel;
 @protocol AFSubtitlePanelDelegate <NSObject>
 - (void)subtitlePanelDidChange:(AFSubtitlePanel *)panel;
@@ -13,6 +18,7 @@
 @property (nonatomic, copy) NSString *scopeName, *external;
 @property (nonatomic, copy) void (^option)(NSString *key, NSString *value);
 - (void)showValues;
+- (BOOL)previewAppearance;
 @property (nonatomic, weak) id<AFSubtitlePanelDelegate> delegate;
 @property (nonatomic, copy) NSArray<NSString *> *tracks; // titles, without "Off"
 @property (nonatomic) NSInteger selected;                // -1 = off

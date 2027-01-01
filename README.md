@@ -1,18 +1,28 @@
 # TorrentFeed
 
-TorrentFeed 1.2.4 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.5 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+
+## Stage 22 — Advanced player controls
+
+Use **Options** at the bottom right of the custom player. Speed (0.5× to 2×), skip interval (5, 10, 15, 30 or 60 seconds), control timeout (3, 5, 8, 10, 15 seconds or Never), video size and gesture preferences are saved on the device. Defaults are 1×, 10 seconds, 5 seconds, Fit and gestures enabled. Speed depends on what the device and stream can play.
+
+- Swipe vertically on the left to change brightness. Closing the player restores the previous brightness. Swipe on the right to adjust video volume within the iPad's system volume limit. This volume lasts for the app session.
+- Pinch outward to Fill (crop) or inward to Fit (preserve the full frame). Stretch fills the player without preserving proportions. Turn Swipe and pinch off to disable these gestures.
+- Tap **Lock** to block accidental player touches. Tap the locked surface to reveal **Unlock**. System controls remain available.
+- Set the sleep timer for 1, 5, 15, 30, 45, 60 or 90 minutes. Elapsed time includes pauses and buffering. The timer continues across episode transitions and pauses playback on expiry. Done clears it. End of video skips the next episode countdown once.
+- **Subtitles** has Track, Appearance and Sync pages. Captions move alongside the panel. Appearance shows sample text between cues. Reset appearance restores white bold text, transparent background, normal outline, 100% size and 8% position for the active profile. Track, language and delay settings stay unchanged.
 
 ## Stage 13 — Player controls
 
-Tap the video to show or hide controls. The top bar shows Done, the filename, Sound and Subtitles. At the bottom, drag the seek bar below the playback buttons to preview a timestamp. Release it to seek. The times beside the bar show elapsed and remaining time. Double-tap either half of the video to skip ten seconds.
+Tap the video to show or hide controls. The top bar shows Done, the filename, Sound and Subtitles. At the bottom, drag the seek bar below the playback buttons to preview a timestamp. Release it to seek. The times beside the bar show elapsed and remaining time. Double-tap either half of the video to skip the selected interval.
 
-The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. Controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
+The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. By default controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
 
 ## Stage 21 Subtitles
 
-Open **Subtitles** during playback and scroll below Delay. Choose a preferred language and optional fallback. Last choice preserves the previous exact track title behavior. Off disables automatic selection. Named languages use embedded track labels, with full dialogue preferred over SDH and forced tracks in the same language. PT-BR requires an explicit Brazilian marker. Unlabeled tracks can still be selected manually.
+Open **Subtitles** during playback and use the Track page. Choose a preferred language and optional fallback. Last choice preserves the previous exact track title behavior. Off disables automatic selection. Named languages use embedded track labels, with full dialogue preferred over SDH and forced tracks in the same language. PT-BR requires an explicit Brazilian marker. Unlabeled tracks can still be selected manually.
 
 Enable **Customize this series** before changing language, size, position, text color, font, background or outline to keep separate preferences across seasons. The series key comes from the recognized title. Unrecognized titles and films use a torrent-specific profile. Turning the option off removes the override and restores global preferences. Delay belongs to the individual video. Positive delay shows text later.
 
@@ -100,11 +110,11 @@ Choose **Filter → Advanced filters → Separate episodes/seasons** in Search o
 
 ## Player
 
-Double-tap the left or right half of the video to seek back or forward ten seconds. The target stays within the video. A jump to unbuffered data may take time. For large pieces the playback cache retains one shared piece. Other active readers and the system player also use memory. The log records resident memory at player readiness, playback stalls and memory warnings.
+Double-tap the left or right half of the video to seek back or forward by the configured interval (ten seconds by default). The target stays within the video. A jump to unbuffered data may take time. For large pieces the playback cache retains one shared piece. Other active readers and the system player also use memory. The log records resident memory at player readiness, playback stalls and memory warnings.
 
 ## Saved torrents and searches
 
-Install 1.2.4 over 1.2.3 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.5 over 1.2.4 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -202,7 +212,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.4 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.5 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
