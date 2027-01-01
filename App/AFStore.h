@@ -23,6 +23,7 @@ extern NSString *const AFStoreChanged;
 + (AFStore *)shared;
 @property (nonatomic, readonly) NSArray *series;
 @property (nonatomic, readonly) BOOL refreshing;
+- (void)releaseCachedResults;
 - (NSArray *)backupRows;
 - (void)reloadBackupRows:(NSArray *)rows;
 - (NSInteger)totalNew;

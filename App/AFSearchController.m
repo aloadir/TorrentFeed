@@ -14,6 +14,7 @@ static NSString *const RecentKey = @"TFRecentSearches";
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
     NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched, *_resultTitle; UIBarButtonItem *_follow, *_filterButton;
 }
+- (void)dealloc { [_task cancel]; }
 - (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = L(@"Search"); _category = TFSearchCategory(); } return self; }
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -243,8 +244,10 @@ static NSString *const RecentKey = @"TFRecentSearches";
     _progress = [NSString stringWithFormat:L(@"0/%@ sources"), @(_ids.count)];
     [self.tableView reloadData]; [self status:L(@"Searching…")];
     NSDictionary *options = @{@"nyaa": @{@"category":_category, @"filter":@"0"}};
+    __weak AFSearchController *owner = self;
     TFSearchCompletion display = ^(NSArray *items, NSError *error, NSDictionary *responses) {
-        if (run != self->_run) return;
+        AFSearchController *self = owner;
+        if (!self || run != self->_run) return;
         NSMutableArray *failed = [NSMutableArray array];
         for (id<TFProvider> provider in [TFProviderManager shared].providers) {
             TFResponse *result = responses[provider.identifier];

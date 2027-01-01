@@ -1,6 +1,12 @@
 # TorrentFeed
 
-TorrentFeed 1.2.7 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.3.0 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+
+## Stage 25 — Stabilization and developer handoff
+
+Start with [AI_START_HERE.md](AI_START_HERE.md) for the reusable prompt or [HANDOFF.md](HANDOFF.md) for build instructions. The [recreation blueprint](docs/RECREATE.md), [storage contract](docs/DATA.md) and [verification guide](docs/VERIFICATION.md) document the reference implementation.
+
+Version 1.3.0 keeps the six-tab layout and JSON schema 1. It checks damaged file progress records, rejects duplicate manifest indexes, indexes progress during backup merge, releases cached search results under memory pressure and cancels requests belonging to discarded Search screens. The offline suite now runs Following and Home alongside other regressions.
 
 ## Stage 24 — Manual JSON backups
 
@@ -134,7 +140,7 @@ Double-tap the left or right half of the video to seek back or forward by the co
 
 ## Saved torrents and searches
 
-Install 1.2.7 over 1.2.6 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.3.0 over 1.2.7 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -232,7 +238,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.7 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.3.0 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
@@ -252,8 +258,9 @@ The package appears in packages/. Library compilation is required only on the fi
 ## Test
 
 ```sh
-sudo apt install clang gobjc libgnustep-base-dev libblocksruntime-dev python3
+sudo apt install build-essential clang gobjc libgnustep-base-dev libblocksruntime-dev python3 zlib1g-dev
 Tests/run.sh
+python3 tools/verify_release.py
 ```
 
 These tests cover source selection, restoring preferences, and disabling all sources. They use simulated sources for queueing, cancellation, late replies and partial failures. They also cover parsing, sorting, filtering, date corrections, magnet links and history. For the binary import check, install Python LIEF and run tools/check_imports.py with the executable and the unpacked iPhoneOS9.3.sdk directory. Playback and UI checks require an iPad.

@@ -411,6 +411,7 @@ static NSString *Videos(void) {
 #pragma mark Leaving and returning
 
 - (void)memoryIsLow {
+    [[AFStore shared] releaseCachedResults];
     if (!_core) return;
     TFLogMemory(@"iOS says that memory is low");
     [self savePosition];

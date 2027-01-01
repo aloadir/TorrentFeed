@@ -47,6 +47,27 @@ NSString *AFMagnetName(NSString *magnet) {
 
 #pragma mark One torrent
 
+// Both old two-field entries and newer peak/date entries are valid.
+BOOL AFValidSpot(NSString *key, NSArray *spot) {
+    if (![key isKindOfClass:NSString.class] || key.integerValue<0 ||
+        ![key isEqual:@(key.integerValue).stringValue] || ![spot isKindOfClass:NSArray.class] ||
+        spot.count<2 || spot.count>4) return NO;
+    for (NSUInteger i=0;i<spot.count;i++) {
+        id v = [spot objectAtIndex:i];
+        if (i==3) return [v isKindOfClass:NSDate.class];
+        if (![v isKindOfClass:NSNumber.class] || !isfinite([v doubleValue]) ||
+            [v doubleValue]<0 || [v doubleValue]>(i==2 ? 1.0 : 1e9)) return NO;
+    }
+    return YES;
+}
+static NSMutableDictionary *ReadSpots(id raw) {
+    NSMutableDictionary *spots = [NSMutableDictionary dictionary];
+    if ([raw isKindOfClass:NSDictionary.class])
+        for (NSString *key in raw)
+            if (AFValidSpot(key,[raw objectForKey:key])) [spots setObject:[raw objectForKey:key] forKey:key];
+    return spots;
+}
+
 @implementation AFWatch
 - (NSArray *)spot:(NSInteger)file { return [self.spots objectForKey:[NSString stringWithFormat:@"%ld", (long)file]]; }
 - (double)positionOf:(NSInteger)file { return [[[self spot:file] firstObject] doubleValue]; }
@@ -79,11 +100,17 @@ NSString *AFMagnetName(NSString *magnet) {
 + (AFWatch *)watchWithDictionary:(NSDictionary *)d {
     if (![d isKindOfClass:[NSDictionary class]]) return nil;
     for (NSString *k in @[ @"hash", @"title", @"magnet", @"name" ]) if (![[d objectForKey:k] isKindOfClass:[NSString class]]) return nil;
+    for (NSString *k in @[@"file",@"videos"])
+        if ([d objectForKey:k] && ![[d objectForKey:k] isKindOfClass:NSNumber.class]) return nil;
+    if ([d objectForKey:@"date"] && ![[d objectForKey:@"date"] isKindOfClass:NSDate.class]) return nil;
     AFWatch *w = [AFWatch new];
     w.infoHash = [d objectForKey:@"hash"]; w.title = [d objectForKey:@"title"]; w.magnet = [d objectForKey:@"magnet"]; w.fileName = [d objectForKey:@"name"];
     w.date = [d objectForKey:@"date"]; w.file = [[d objectForKey:@"file"] integerValue]; w.videos = [[d objectForKey:@"videos"] integerValue];
-    w.spots = [NSMutableDictionary dictionaryWithDictionary:[d objectForKey:@"spots"]];
-    return w.infoHash.length == 40 && w.magnet.length ? w : nil;
+    w.spots = ReadSpots([d objectForKey:@"spots"]);
+    NSString *hash = AFMagnetHash(w.magnet);
+    if (!hash || ![hash isEqual:w.infoHash.lowercaseString]) return nil;
+    w.infoHash = hash;
+    return w;
 }
 @end
 
@@ -104,8 +131,25 @@ NSString *AFMagnetName(NSString *magnet) {
         _path = [path copy]; _list = [NSMutableArray new];
         _packPath = [path stringByAppendingPathExtension:@"files"];
         _packs = [NSMutableDictionary dictionaryWithContentsOfFile:_packPath] ?: [NSMutableDictionary dictionary];
+        for (NSString *hash in _packs.allKeys) {
+            NSDictionary *pack = [_packs objectForKey:hash];
+            if (![pack isKindOfClass:NSDictionary.class]) { [_packs removeObjectForKey:hash]; continue; }
+            id files = [pack objectForKey:@"files"];
+            NSMutableArray *valid = [NSMutableArray array];
+            if ([files isKindOfClass:NSArray.class]) for (NSDictionary *f in files) {
+                if (![f isKindOfClass:NSDictionary.class] || ![[f objectForKey:@"index"] isKindOfClass:NSNumber.class] ||
+                    [[f objectForKey:@"index"] integerValue]<0 || ![[f objectForKey:@"name"] isKindOfClass:NSString.class]) continue;
+                if (![f objectForKey:@"detail"] || [[f objectForKey:@"detail"] isKindOfClass:NSString.class]) [valid addObject:f];
+            }
+            [_packs setObject:@{@"files":valid,@"spots":ReadSpots([pack objectForKey:@"spots"])} forKey:hash];
+        }
         _episodePath = [path stringByAppendingPathExtension:@"episodes"];
         _episodes = [NSMutableDictionary dictionaryWithContentsOfFile:_episodePath];
+        for (NSString *key in _episodes.allKeys) {
+            NSDictionary *e = [_episodes objectForKey:key];
+            if (![e isKindOfClass:NSDictionary.class] || ![[e objectForKey:@"date"] isKindOfClass:NSDate.class] ||
+                ![[e objectForKey:@"watched"] isKindOfClass:NSNumber.class]) [_episodes removeObjectForKey:key];
+        }
         BOOL upgrade = !_episodes;
         if (upgrade) _episodes = [NSMutableDictionary dictionary];
         for (NSDictionary *d in [NSArray arrayWithContentsOfFile:path]) {
@@ -322,6 +366,15 @@ static TFReleaseGroup *WatchGroup(AFWatch *w) {
     PACKCHECK(![h watchedCount:hash] && [h continueFile:hash] == 8);
     w = [h opened:magnet title:@"Test S01" at:[NSDate date]];
     PACKCHECK(![w watched:8] && ![w resumeAt:3]);
+    [w.spots setObject:@[@12] forKey:@"3"];
+    [w.spots setObject:@[@20,@100] forKey:@"8"];
+    [w.spots setObject:@[@"bad",@100] forKey:@"11"];
+    [h save];
+    h = [[AFHistory alloc] initWithPath:path];
+    w = [h find:hash];
+    PACKCHECK(w.spots.count==1 && [w resumeAt:8]==20);
+    PACKCHECK(![w lengthOf:3] && ![w watched:11]);
+    PACKCHECK(!AFValidSpot(@"0",(@[@0,@1,@2])));
 #undef PACKCHECK
     for (NSString *suffix in @[@"",@".episodes",@".files"])
         [[NSFileManager defaultManager] removeItemAtPath:[path stringByAppendingString:suffix] error:NULL];

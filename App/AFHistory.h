@@ -45,6 +45,7 @@ extern NSString *const AFHistoryChanged;
 - (void)save;
 @end
 
+BOOL AFValidSpot(NSString *key, NSArray *spot);
 NSString *AFMagnetHash(NSString *magnet);               // 40 small letters and digits, or nil
 NSString *AFMagnetName(NSString *magnet);
 NSString *AFClock(double seconds);                      // 12:34 or 1:02:03

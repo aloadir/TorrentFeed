@@ -234,6 +234,18 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 - (void)markSeen:(AFSeries *)s items:(NSArray *)items {
     [self setSeen:items for:s]; s.newCount = 0; [self save];
 }
+- (void)releaseCachedResults {
+    // Evict only after queued writes finish, and keep results replaced meanwhile.
+#ifndef GNUSTEP
+    NSDictionary *snapshot = [_cache copy];
+    dispatch_async(_io, ^{
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (NSString *key in snapshot)
+                if (self->_cache[key]==snapshot[key]) [self->_cache removeObjectForKey:key];
+        });
+    });
+#endif
+}
 - (NSArray *)backupRows {
 #ifndef GNUSTEP
     dispatch_sync(_io, ^{});

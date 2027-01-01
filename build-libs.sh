@@ -16,7 +16,7 @@ for t in curl git make tar xz; do command -v "$t" >/dev/null || die "$t is missi
 ROOT=$(cd "$(dirname "$0")" && pwd)
 BIN=$THEOS/toolchain/linux/iphone/bin
 SDK=$THEOS/sdks/iPhoneOS11.4.sdk
-JOBS=$(nproc)
+JOBS=${JOBS:-$(nproc)}
 [ -x "$BIN/clang++" ] || die "no iOS compiler in $BIN"
 mkdir -p "$ROOT/lib/ff" "$ROOT/third_party"
 cd "$ROOT/third_party"
@@ -28,7 +28,7 @@ fi
 
 # The app is linked against the C++ library lists of iOS 9.3 itself. Only these two files
 # come from that SDK; the rest of it is incomplete and cannot link an app.
-if [ ! -f "$ROOT/lib/libc++.tbd" ]; then
+if [ ! -f "$ROOT/lib/libc++.tbd" ] || [ ! -f "$ROOT/lib/libc++abi.tbd" ]; then
 	echo "== iOS 9.3 C++ library lists"
 	curl -fsSL "$SDKS/iPhoneOS9.3.sdk.tar.xz" | tar -xJ
 	cp iPhoneOS9.3.sdk/usr/lib/libc++.tbd iPhoneOS9.3.sdk/usr/lib/libc++abi.tbd "$ROOT/lib/"

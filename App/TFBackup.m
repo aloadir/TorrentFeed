@@ -91,14 +91,7 @@ static BOOL prefsOK(id d) {
 }
 static BOOL spotsOK(id d) {
     if (!map(d)) return NO;
-    for (NSString *k in d) {
-        NSArray *a = get(d,k);
-        if (![k isEqual:@(k.integerValue).stringValue] || k.integerValue<0 || !list(a) || a.count<2 || a.count>4) return NO;
-        for (NSUInteger i=0;i<a.count;i++) {
-            id v = [a objectAtIndex:i];
-            if (i==3 ? !dateValue(v) : (!num(v) || [v doubleValue]<0 || [v doubleValue]>1e9)) return NO;
-        }
-    }
+    for (NSString *k in d) if (!AFValidSpot(k,get(d,k))) return NO;
     return YES;
 }
 static BOOL hashOK(NSString *s) {
@@ -130,8 +123,12 @@ static BOOL valid(id d) {
     for (NSString *k in get(d,@"files")) {
         id p = get(get(d,@"files"),k);
         if (!hashOK(k) || !map(p) || [p count]!=2 || !list(get(p,@"files")) || !spotsOK(get(p,@"spots"))) return NO;
-        for (id row in get(p,@"files"))
+        NSMutableSet *indices = [NSMutableSet set];
+        for (id row in get(p,@"files")) {
             if (!fields(row,@"name detail",@"index",@"",@"",@"") || !get(row,@"index") || [get(row,@"index") integerValue]<0 || !get(row,@"name")) return NO;
+            if ([indices containsObject:get(row,@"index")]) return NO;
+            [indices addObject:get(row,@"index")];
+        }
     }
     for (NSString *k in get(d,@"episodes")) {
         id e = get(get(d,@"episodes"),k);
@@ -180,18 +177,22 @@ NSDictionary *TFMergeBackup(NSDictionary *local, NSDictionary *incoming) {
     [prefs setObject:recent.array forKey:@"TFRecentSearches"];
     NSMutableDictionary *files = get(out,@"files");
     NSMutableDictionary *history = [NSMutableDictionary dictionary];
-    for (id d in @[incoming,local])
-        for (id h in get(d,@"history")) [history setObject:h forKey:get(h,@"hash")];
-    NSMutableSet *hashes = [NSMutableSet setWithArray:files.allKeys];
-    [hashes addObjectsFromArray:history.allKeys];
-    for (NSString *hash in hashes) {
-        NSMutableDictionary *spots = [NSMutableDictionary dictionary];
-        for (id d in @[incoming,local]) {
-            id pack = get(get(d,@"files"),hash);
-            if (pack) [spots addEntriesFromDictionary:get(pack,@"spots")];
-            for (id h in get(d,@"history"))
-                if ([get(h,@"hash") isEqual:hash]) [spots addEntriesFromDictionary:get(h,@"spots")];
+    // Index progress once. A local history row wins over a local pack,
+    // and both take priority over the corresponding imported records.
+    NSMutableDictionary *progress = [NSMutableDictionary dictionary];
+    for (id d in @[incoming,local]) {
+        for (NSString *key in get(d,@"files")) {
+            NSDictionary *pack = get(get(d,@"files"),key);
+            [progress setObject:combine(get(pack,@"spots"),get(progress,key)) forKey:key];
         }
+        for (id h in get(d,@"history")) {
+            NSString *key = get(h,@"hash");
+            [history setObject:h forKey:key];
+            [progress setObject:combine(get(h,@"spots"),get(progress,key)) forKey:key];
+        }
+    }
+    for (NSString *hash in progress) {
+        NSDictionary *spots = get(progress,hash);
         for (NSMutableDictionary *dest in @[files,history]) {
             id row = get(dest,hash);
             if (row) [dest setObject:combine(@{@"spots":spots},row) forKey:hash];
@@ -219,6 +220,9 @@ NSString *TFBackupReport(void) {
     CHECK(!TFDecodeBackup([@"{" dataUsingEncoding:NSUTF8StringEncoding]));
     CHECK(!TFDecodeBackup([@"[]" dataUsingEncoding:NSUTF8StringEncoding]));
     CHECK(!TFEncodeBackup(combine(@{@"version":@2},d)));
+    id f = @{@"name":@"episode",@"index":@1};
+    CHECK(!TFEncodeBackup(combine(@{@"files":@{hash:@{@"files":@[f,f],@"spots":spots}}},d)));
+    CHECK(!TFEncodeBackup(combine(@{@"files":@{hash:@{@"files":@[f],@"spots":@{@"1":@[@0,@1,@2]}}}},d)));
     CHECK(!TFEncodeBackup(combine(@{@"settings":@{@"theme":@9}},d)));
     CHECK(!TFEncodeBackup(combine(@{@"settings":@{@"TFInterfaceLanguage":@"invalid"}},d)));
     CHECK(!TFEncodeBackup(combine(@{@"following":@[s,s]},d)));
