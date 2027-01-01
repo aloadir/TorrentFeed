@@ -19,13 +19,14 @@ void TFConfigureCache(void) {
     NSString *root = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory,NSUserDomainMask,YES).firstObject stringByAppendingPathComponent:@"TorrentFeed/Indexes"];
     [[NSFileManager defaultManager] createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:NULL];
     ts::indexCache().configure(root.fileSystemRepresentation,TFCacheLimit()*1000000LL,
-        TFCacheEnabled(@"cacheMetadata"),TFCacheEnabled(@"cacheIndexes"));
+        TFCacheEnabled(@"cacheMetadata"),TFCacheEnabled(@"cacheIndexes"),TFCacheEnabled(@"cacheDiscovery"));
 }
 long long TFCacheUsage(void) { return ts::indexCache().usage(); }
 void TFClearCache(void) { ts::indexCache().clear(); }
 NSString *TFCacheReport(void) {
     NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
-    return AFText(ts::cacheChecks(dir.fileSystemRepresentation));
+    NSString *temp = [dir stringByAppendingString:@"-startup"];
+    return [AFText(ts::cacheChecks(dir.fileSystemRepresentation)) stringByAppendingString:AFText(ts::startupChecks(temp.fileSystemRepresentation))];
 }
 
 NSString *const AFStreamChanged = @"AFStreamChanged";
@@ -40,6 +41,7 @@ NSString *const AFStreamChanged = @"AFStreamChanged";
     NSString *_storage;
     BOOL _asked, _opened;                   // the list of videos, and the player, opened by themselves once
     NSString *_activeMagnet;
+    NSTimeInterval _startupBegan;
     int _requestedFile;
     BOOL _listed;
     AFStreamState _told;                    // the last thing said on another tab
@@ -160,6 +162,7 @@ static NSString *Videos(void) {
     AFPresent(AFTabs(), a);
 }
 - (void)begin:(NSString *)magnet title:(NSString *)title file:(int)file {
+    _startupBegan = [NSProcessInfo processInfo].systemUptime;
     BOOL fresh = !_core;
     [self savePosition];
     if (![self startEngine]) { AFAlert(AFTabs(), @"The video engine didn't start", @"See the log in Settings."); return; }
@@ -290,6 +293,7 @@ static NSString *Videos(void) {
     _playing = video; _opened = YES;
     __weak AFStream *weak = self;
     NSArray *files = [[AFHistory shared] filesFor:self.infoHash];
+    _player.startupBegan = again ? [NSProcessInfo processInfo].systemUptime : _startupBegan;
     _player.videoTitle = self.title;
     _player.previousFile = TFAdjacentFile(files,_status.file,-1);
     _player.nextFile = TFAdjacentFile(files,_status.file,1);
@@ -355,10 +359,11 @@ static NSString *Videos(void) {
     if (!self.watch && _activeMagnet)
         [[AFHistory shared] opened:_activeMagnet title:AFText(_status.torrentName) at:[NSDate date]];
     if (_status.file == index && self.state != AFStreamFailed) {
-        if (!_player.isOpen) _playing = nil;
+        if (!_player.isOpen) { _playing = nil; _startupBegan = [NSProcessInfo processInfo].systemUptime; }
         [self play]; return;
     }
     [self newVideo];
+    if (_status.file >= 0) _startupBegan = [NSProcessInfo processInfo].systemUptime;
     _core->selectFile(index, [self.watch resumeAt:index]);
     [self tick];
 }

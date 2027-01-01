@@ -29,7 +29,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 @property (nonatomic, weak) UIViewController *presenter;
 @property (nonatomic, strong) UIAlertController *nextDialog;
 @property (nonatomic, copy) void (^advance)(void);
-@property (nonatomic) NSTimeInterval deadline;
+@property (nonatomic) NSTimeInterval deadline, preparedAt;
 @property (nonatomic, strong) AVPlayerViewController *playerVC;
 @property (nonatomic, readwrite) BOOL shown;
 @property (nonatomic) NSInteger waiting;   // seconds without appearing on screen
@@ -588,6 +588,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 - (void)loadItem:(NSURL *)url {
     [self dropItem];
     self.stalled = NO;
+    self.preparedAt = [NSProcessInfo processInfo].systemUptime;
     self.itemReady = NO;
     self.positionKnown = NO; self.seeking = NO; self.scrubbing = NO;
     self.item = [AVPlayerItem playerItemWithURL:url];
@@ -648,7 +649,12 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
         // and pressing play every time made the video loop and the pause button useless.
         if (self.itemReady) return;
         self.itemReady = YES;
-        TFLogMemory(@"player ready");
+        NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
+        if (self.startupBegan > 0) {
+            TFLogMemory([NSString stringWithFormat:@"player ready | preparation %.2f s | startup total %.2f s",
+                now-self.preparedAt, now-self.startupBegan]);
+            self.startupBegan = 0;
+        } else TFLogMemory(@"player ready");
         [self useSavedSoundOfItem];
         if (CMTimeGetSeconds(self.lastTime) > 3) {
             __weak AFPlayer *weakSelf = self;

@@ -1,3 +1,5 @@
+#include "Startup.hpp"
+#include <ctime>
 #include "IndexCache.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -12,6 +14,12 @@
 namespace ts {
 namespace {
 using Guard = std::lock_guard<std::mutex>;
+// Reads do not renew discovery records. Only fresh observations extend them.
+bool expired(std::string const& key, time_t stamp) {
+    if (key.empty() || key[0]!='n') return false;
+    double age = difftime(time(nullptr),stamp);
+    return age < 0 || age >= (key.compare(0,5,"npeer")==0 ? 6*3600 : 24*3600);
+}
 constexpr size_t maxEntry = 49 * 1024 * 1024;
 uint32_t checksum(std::string const& key, char const* bytes, size_t count) {
     uLong seed = crc32(0, reinterpret_cast<Bytef const*>(key.data()), uInt(key.size()));
@@ -22,7 +30,7 @@ IndexCache& indexCache() { static IndexCache cache; return cache; }
 
 bool IndexCache::allowed(std::string const& key, unsigned epoch) const {
     return !root.empty() && budget > 0 && epoch == generation && !key.empty() &&
-        (key[0] == 't' ? metadata : indexes) &&
+        (key[0] == 'n' ? discovery : key[0] == 't' ? metadata : indexes) &&
         key.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") == std::string::npos;
 }
 
@@ -39,6 +47,9 @@ int64_t IndexCache::trim(int64_t limit) {
         std::string path = root + "/" + name;
         struct stat st;
         if (lstat(path.c_str(), &st) || !S_ISREG(st.st_mode)) continue;
+        if (name[4]=='n' && (!discovery || expired(name.substr(4),st.st_mtime))) {
+            if (!unlink(path.c_str())) continue;
+        }
         files.push_back({st.st_mtime, st.st_size, path});
         bytes += st.st_size;
     }
@@ -53,15 +64,16 @@ int64_t IndexCache::trim(int64_t limit) {
     return bytes;
 }
 
-void IndexCache::configure(std::string const& dir, int64_t bytes, bool meta, bool video) {
+void IndexCache::configure(std::string const& dir, int64_t bytes, bool meta, bool video, bool network) {
     Guard guard(lock);
-    root = dir; budget = std::max<int64_t>(0,bytes); metadata = meta; indexes = video;
+    root = dir; budget = std::max<int64_t>(0,bytes); metadata = meta; indexes = video; discovery = network;
     if (!root.empty()) {
         mkdir(root.c_str(),0700);
         unlink((root + "/pending").c_str());
         trim(budget);
     }
 }
+bool IndexCache::discoveryEnabled(unsigned epoch) { Guard guard(lock); return discovery && generation == epoch && !root.empty(); }
 unsigned IndexCache::epoch() { Guard guard(lock); return generation; }
 int64_t IndexCache::usage() { Guard guard(lock); return trim(budget); }
 void IndexCache::clear() { Guard guard(lock); ++generation; trim(0); }
@@ -103,12 +115,13 @@ bool IndexCache::load(std::string const& key, unsigned epoch, std::string& data,
     if (fd < 0) return false;
     struct stat st;
     uint32_t crc;
-    bool ok = !fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size > 4 &&
+    bool ok = !fstat(fd,&st) && S_ISREG(st.st_mode) && st.st_size > 4 && !expired(key,st.st_mtime) &&
+        (key[0]!='n' || st.st_size<=4096) &&
         st.st_size <= int64_t((key[0]=='t' ? 8*1024*1024 : maxEntry)+4) &&
         (!expected || expected == size_t(st.st_size-4)) &&
         pread(fd,&crc,4,0) == 4 && range(fd,0,size_t(st.st_size-4),data) &&
         crc == checksum(key,data.data(),data.size());
-    if (ok) utime(path.c_str(),nullptr);
+    if (ok) { if (key[0]!='n') utime(path.c_str(),nullptr); }
     else { unlink(path.c_str()); data.clear(); }
     if (ok && descriptor) *descriptor = fd;
     else close(fd);
@@ -158,6 +171,61 @@ std::string cacheChecks(std::string const& dir) {
     rmdir(dir.c_str());
     char result[128];
     snprintf(result,sizeof(result),"Index cache %s | %d/%d local checks\n",passed == total ? "PASS" : "FAIL",passed,total);
+    return result;
+}
+}
+
+namespace ts {
+std::string startupChecks(std::string const& dir) {
+    if (mkdir(dir.c_str(),0700)) return "Startup optimization FAIL | temporary directory unavailable\n";
+    int passed = 0, total = 0;
+    auto check = [&](bool success) { ++total; if (success) ++passed; };
+    std::string ep = "ABCDEF", data, got;
+    check(startup::usable(ep));
+    for (auto ip : {10,127,224}) {
+        auto bad = ep; bad[0] = char(ip);
+        check(!startup::usable(bad));
+    }
+    check(!startup::usable(std::string("\254\020ABCD",6)));
+    check(!startup::usable(std::string("ABCD\0\0",6)));
+    startup::append(data,ep,2);
+    startup::append(data,ep,2);
+    check(data==ep);
+    startup::append(data,"GHIJKL",2);
+    startup::append(data,"MNOPQR",2);
+    check(startup::endpoints(data,2).size()==2);
+    check(startup::endpoints(data,1).empty() && startup::endpoints(ep+"?",2).empty());
+    auto token = startup::token("tracker1");
+    check(startup::known(token,"tracker1") && !startup::known(token,"tracker2"));
+    check(startup::seconds(10000,10,0,0)==15);
+    check(startup::seconds(10000,10,3000,3)==8);
+    check(startup::seconds(10000,10,1500,2)==12);
+    check(startup::seconds(10000,10,800,3)==20);
+    check(startup::seconds(10000,10,3000,1)==20);
+    IndexCache test;
+    test.configure(dir,1024,true,true,true);
+    auto e = test.epoch();
+    check(test.save("npeer-01",e,data.data(),data.size()) && test.load("npeer-01",e,got) && data==got);
+    check(!test.load("npeer-02",e,got));
+    check(test.save("ndht",e,data.data(),data.size()));
+    time_t stamp = time(nullptr)-7*3600;
+    struct utimbuf old = {stamp,stamp};
+    utime((dir+"/tf1-npeer-01").c_str(),&old);
+    utime((dir+"/tf1-ndht").c_str(),&old);
+    check(!test.load("npeer-01",e,got) && test.load("ndht",e,got));
+    old.modtime = 1;
+    utime((dir+"/tf1-ndht").c_str(),&old);
+    check(!test.load("ndht",e,got));
+    check(test.save("ntrack-01",e,token.data(),token.size()) && test.save("t01",e,"abc",3));
+    test.configure(dir,1024,true,true,false);
+    check(!test.discoveryEnabled(e) && !test.save("ndht",e,data.data(),data.size()));
+    test.configure(dir,1024,true,true,true);
+    check(!test.load("ntrack-01",e,got) && test.load("t01",e,got));
+    test.clear();
+    check(!test.discoveryEnabled(e) && test.usage()==0);
+    rmdir(dir.c_str());
+    char result[128];
+    snprintf(result,sizeof(result),"Startup optimization %s | %d/%d local checks\n",passed==total?"PASS":"FAIL",passed,total);
     return result;
 }
 }

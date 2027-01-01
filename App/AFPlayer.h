@@ -9,6 +9,7 @@ NSString *AFText(std::string const &s);
 @property (nonatomic, readonly) BOOL isOpen, shown;     // shown: the opening animation ended
 @property (nonatomic, readonly) double stoppedAt;       // seconds, for opening the same video again
 @property (nonatomic, copy) NSString *videoTitle;
+@property (nonatomic) NSTimeInterval startupBegan;
 @property (nonatomic) NSInteger previousFile, nextFile;
 @property (nonatomic, copy) void (^leave)(NSInteger file);
 @property (nonatomic, copy) void (^ended)(void);

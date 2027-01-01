@@ -1,6 +1,6 @@
 # TorrentFeed
 
-TorrentFeed 1.1.7 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.1.8 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 13 — Player controls
 
@@ -10,9 +10,17 @@ The outer buttons move to the previous or next playable file in the torrent, inc
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
 
+## Stage 14 streaming startup
+
+**Settings → Storage and cache → Remember peer connections** starts enabled. TorrentFeed can try up to 12 public IPv4 peers per torrent that previously delivered data over outgoing connections. These addresses expire after six hours. It also keeps up to 64 IPv4 DHT bootstrap nodes and tokens identifying responsive trackers for up to 24 hours. Private torrents are excluded from peer and tracker snapshots. Turning this option off removes these records from disk and leaves the video indexes intact. Existing connections can continue.
+
+Discovery still runs across all tracker tiers, with a shorter retry delay after failure and preference for previously successful trackers in the magnet. The initial MP4 and MKV buffer target ranges from 8 to 20 seconds based on transfer rate, estimated video bitrate and peer count. It defaults to 15 seconds without measurements. Actual startup depends on peer availability and piece size.
+
+For a comparison, start a video, stop the stream, quit the app and reopen the same file. Compare **Settings → Log** entries for discovery, metadata, first peer, first payload, index preparation, buffering and player readiness. The startup total includes time spent choosing a file. Peer and payload times are sampled and can be absent when data is already local. Run all includes 24 offline startup checks. These checks never contact real peers.
+
 ## Faster reopening
 
-**Settings → Storage and cache** controls torrent metadata and video indexes independently. Both start enabled with a shared 250 MB limit, adjustable from 25 to 2000 MB. Tap the usage row to refresh it. The oldest accessed entries are removed first. Turning a switch off stops reuse and writes for that category on subsequent opens. **Clear index cache** removes both categories while keeping Following, file lists, watched marks and History. An already open file handle may remain in use until playback ends. iOS can reclaim cache files under storage pressure.
+**Settings → Storage and cache** controls torrent metadata and video indexes independently. Both start enabled with a shared 250 MB limit, adjustable from 25 to 2000 MB. Tap the usage row to refresh it. The oldest accessed entries are removed first. Turning a switch off stops reuse and writes for that category on subsequent opens. **Clear cache** removes metadata, video indexes and connection data while keeping Following, file lists, watched marks and History. An already open file handle may remain in use until playback ends. iOS can reclaim cache files under storage pressure.
 
 The first open retrieves metadata from peers and indexes only the video selected. Reopening the same torrent can reuse the file layout after checking the info hash. MP4 stores box headers, the movie index and up to 64 KiB of adjacent data for aligned player requests. MKV stores the byte ranges needed to parse its headers and seek table. No full video download is scheduled by caching. Playback still requires video data from peers. Files without usable indexes and damaged cache entries fall back to the ordinary read path.
 
@@ -36,7 +44,7 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.1.7 over 1.1.6 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.1.8 over 1.1.7 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 

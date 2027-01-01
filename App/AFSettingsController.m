@@ -65,7 +65,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return SecCount; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
     if (s == SecStream) return 2;
-    if (s == SecCache) return 5;
+    if (s == SecCache) return 6;
     if (s == SecSources) return self.sourceCount;
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
     return s == SecTheme ? 3 : 1;
@@ -78,7 +78,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
               @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
               @"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback.",
               @"If something doesn't load, run the test and copy the report.",
-              @"The limit covers metadata and video indexes together. Older entries are removed first. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index.", @"" ][s];
+              @"The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index.", @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
@@ -90,17 +90,17 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
     AFStyleCell(c);
     if (p.section == SecCache) {
-        c.textLabel.text = @[@"Cache torrent metadata",@"Cache video indexes",@"Maximum cache size",@"Current cache usage",@"Clear index cache"][p.row];
-        if (p.row < 2) {
+        c.textLabel.text = @[@"Cache torrent metadata",@"Cache video indexes",@"Remember peer connections",@"Maximum cache size",@"Current cache usage",@"Clear cache"][p.row];
+        if (p.row < 3) {
             UISwitch *toggle = [UISwitch new]; toggle.tag = p.row;
             toggle.onTintColor = AFFill();
-            toggle.on = TFCacheEnabled(p.row ? @"cacheIndexes" : @"cacheMetadata");
+            toggle.on = TFCacheEnabled(@[@"cacheMetadata",@"cacheIndexes",@"cacheDiscovery"][p.row]);
             [toggle addTarget:self action:@selector(cacheSwitched:) forControlEvents:UIControlEventValueChanged];
             c.accessoryView = toggle; c.selectionStyle = UITableViewCellSelectionStyleNone;
-        } else if (p.row == 2) {
+        } else if (p.row == 3) {
             c.detailTextLabel.text = [NSString stringWithFormat:@"%@ MB",@(TFCacheLimit())];
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        } else if (p.row == 3) {
+        } else if (p.row == 4) {
             long long bytes = TFCacheUsage();
             c.detailTextLabel.text = bytes < 100000 ? [NSString stringWithFormat:@"%lld bytes",bytes] :
                 [NSString stringWithFormat:@"%.1f MB",bytes/1000000.0];
@@ -156,15 +156,16 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     return c;
 }
 - (void)cacheSwitched:(UISwitch *)toggle {
-    [[NSUserDefaults standardUserDefaults] setBool:toggle.on forKey:toggle.tag ? @"cacheIndexes" : @"cacheMetadata"];
+    [[NSUserDefaults standardUserDefaults] setBool:toggle.on forKey:@[@"cacheMetadata",@"cacheIndexes",@"cacheDiscovery"][toggle.tag]];
     TFConfigureCache();
+    [self.tableView reloadData];
 }
 - (void)cacheAction:(NSInteger)row {
-    if (row < 2) return;
-    if (row == 3) { [self.tableView reloadData]; return; }
-    BOOL clear = row == 4;
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:clear ? @"Clear index cache?" : @"Maximum cache size"
-        message:clear ? @"Metadata and indexes will be retrieved again when needed." : @"Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries."
+    if (row < 3) return;
+    if (row == 4) { [self.tableView reloadData]; return; }
+    BOOL clear = row == 5;
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:clear ? @"Clear cache?" : @"Maximum cache size"
+        message:clear ? @"This removes cached metadata, indexes and connection data. Following and History are kept." : @"Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries."
         preferredStyle:UIAlertControllerStyleAlert];
     if (!clear) [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
         f.keyboardType = UIKeyboardTypeNumberPad;

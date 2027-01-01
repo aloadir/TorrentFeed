@@ -1,3 +1,6 @@
+#include "Startup.hpp"
+#include <libtorrent/entry.hpp>
+#include <libtorrent/peer_info.hpp>
 #include "IndexCache.hpp"
 #include "StreamCore.hpp"
 #include "MkvPlayer.hpp"
@@ -58,7 +61,9 @@ int64_t const kPieceCacheBytes = 16 * MB; // the iPad 2 has 512 MB in total
 int64_t const kReadAheadBytes = 16 * MB;
 int64_t const kMinStartBytes = 2 * MB;
 int64_t const kMaxStartBytes = 24 * MB;
-double const kStartSeconds = 15;
+double elapsed(Clock::time_point since) {
+	return std::chrono::duration<double>(Clock::now()-since).count();
+}
 
 std::string fmt(char const* f, ...) __attribute__((format(printf, 1, 2)));
 std::string fmt(char const* f, ...) {
@@ -179,7 +184,12 @@ struct Job {
 	std::list<std::pair<int, Piece>> cache; // most recently used first
 	int64_t cacheBytes = 0;
 
-	Clock::time_point started = Clock::now();
+	Clock::time_point opened = Clock::now(), started = opened, nextSample = opened;
+	Clock::time_point nextSnapshot = opened + std::chrono::seconds(20);
+	double firstPeer = -1, firstData = -1, metadataTime = -1;
+	int64_t baseline = 0;
+	bool savedReady = false;
+	std::string successful, indexStatus;
 
 	// Subtitles: first the tracks inside the MP4, then the .srt files.
 	struct Subtitle { TextTrack track; int file; bool loaded; int mkvTrack; };
@@ -288,6 +298,108 @@ struct StreamCore::Impl {
 
 	// ---------------------------------------------------------------- session
 
+	static lt::address_v4 addressOf(std::string const& ep) {
+		lt::address_v4::bytes_type b{};
+		std::copy_n(ep.begin(),4,b.begin());
+		return lt::address_v4(b);
+	}
+	static unsigned short portOf(std::string const& ep) {
+		return static_cast<unsigned short>(static_cast<unsigned char>(ep[4])*256 + static_cast<unsigned char>(ep[5]));
+	}
+
+	void saveDiscovery(JobPtr const& j) {
+		if (!indexCache().discoveryEnabled(j->cacheEpoch) || !j->handle.is_valid()) return;
+		try {
+			lt::entry state;
+			ses->save_state(state,lt::session_handle::save_dht_state);
+			auto dht = state.type()==lt::entry::dictionary_t ? state.find_key("dht state") : nullptr;
+			auto nodes = dht && dht->type()==lt::entry::dictionary_t ? dht->find_key("nodes") : nullptr;
+			std::string routes;
+			if (nodes && nodes->type()==lt::entry::list_t) {
+				for (auto const& e : nodes->list())
+					if (e.type()==lt::entry::string_t) startup::append(routes,e.string(),64);
+			}
+			if (!routes.empty()) indexCache().save("ndht",j->cacheEpoch,routes.data(),routes.size());
+
+			std::string winners;
+			{
+				std::lock_guard<std::mutex> l(j->mutex);
+				if (!j->info || j->info->priv()) return;
+				winners = j->successful;
+			}
+			if (!winners.empty()) indexCache().save("ntrack-"+j->hash,j->cacheEpoch,winners.data(),winners.size());
+			std::vector<lt::peer_info> peers;
+			j->handle.get_peer_info(peers);
+			std::sort(peers.begin(),peers.end(),[](lt::peer_info const& a,lt::peer_info const& b) {
+				return a.total_download>b.total_download;
+			});
+			std::string data;
+			for (auto const& peer:peers) {
+				if (peer.total_download < 16384 || !peer.ip.address().is_v4() ||
+					!(peer.flags & lt::peer_info::local_connection) ||
+					peer.connection_type != lt::peer_info::standard_bittorrent) continue;
+				auto ip = peer.ip.address().to_v4().to_bytes();
+				std::string ep(ip.begin(),ip.end());
+				ep.push_back(char(peer.ip.port()>>8)); ep.push_back(char(peer.ip.port()&255));
+				startup::append(data,ep,12);
+			}
+			if (!data.empty()) indexCache().save("npeer-"+j->hash,j->cacheEpoch,data.data(),data.size());
+			if (!data.empty() || !routes.empty())
+				log(fmt("discovery saved: %d peers, %d DHT nodes",int(data.size()/6),int(routes.size()/6)));
+		} catch (std::exception const&) { log("discovery snapshot unavailable"); }
+	}
+
+	void restoreDiscovery(Job& j, lt::add_torrent_params& p) {
+		if (!indexCache().discoveryEnabled(j.cacheEpoch) || (p.ti && p.ti->priv())) return;
+		std::string peers, tokens;
+		indexCache().load("npeer-"+j.hash,j.cacheEpoch,peers);
+		indexCache().load("ntrack-"+j.hash,j.cacheEpoch,tokens);
+		int used = 0;
+		for (auto const& ep : startup::endpoints(peers,12)) {
+			lt::tcp::endpoint hint(addressOf(ep),portOf(ep));
+			if (std::find(p.peers.begin(),p.peers.end(),hint)==p.peers.end()) {
+				p.peers.push_back(hint); ++used;
+			}
+		}
+		// Magnets assign successive tiers. Keep tier slots and move known
+		// responders forward, preserving the relative order of all others.
+		auto end = std::stable_partition(p.trackers.begin(),p.trackers.end(),
+			[&](std::string const& url) { return startup::known(tokens,url); });
+		log(fmt("discovery restored: %d peer hints, %d preferred trackers",used,int(end-p.trackers.begin())));
+	}
+
+	void observeStartup(JobPtr const& j) {
+		auto now = Clock::now();
+		bool snapshot = false, measure = false;
+		{
+			std::lock_guard<std::mutex> l(j->mutex);
+			if (now >= j->nextSample && j->state != State::Error && j->state != State::Ready) {
+				j->nextSample = now + std::chrono::milliseconds(400);
+				measure = j->firstPeer < 0 || (j->file >= 0 && j->firstData < 0);
+			}
+			if (now >= j->nextSnapshot || (j->state==State::Ready && !j->savedReady)) {
+				snapshot = true;
+				j->savedReady = j->state==State::Ready;
+				j->nextSnapshot = now + std::chrono::seconds(60);
+			}
+		}
+		if (measure) {
+			auto status = j->handle.status({});
+			std::lock_guard<std::mutex> l(j->mutex);
+			if (status.num_peers && j->firstPeer<0) j->firstPeer = elapsed(j->opened);
+			if (j->file>=0 && j->firstData<0 && status.total_payload_download > j->baseline)
+				j->firstData = elapsed(j->started);
+		}
+		if (snapshot) saveDiscovery(j);
+	}
+
+	double startupWindow(Job& j, double duration) {
+		auto s = j.handle.status({});
+		double seconds = startup::seconds(j.fileSize,duration,s.download_payload_rate,s.num_peers);
+		log(fmt("startup buffer target: %.0f s | %d KiB/s | %d peers",seconds,s.download_payload_rate/1024,s.num_peers));
+		return seconds;
+	}
+
 	void openSession() {
 		lt::settings_pack p;
 		p.set_int(lt::settings_pack::alert_mask, static_cast<int>(std::uint32_t(
@@ -315,7 +427,16 @@ struct StreamCore::Impl {
 		p.set_bool(lt::settings_pack::close_redundant_connections, false);
 		p.set_bool(lt::settings_pack::announce_to_all_trackers, true);
 		p.set_bool(lt::settings_pack::announce_to_all_tiers, true);
-		ses.reset(new lt::session(p));
+		// Shorter initial backoff, still respecting tracker-supplied retry intervals.
+		p.set_int(lt::settings_pack::tracker_backoff,150);
+		lt::session_params params(p);
+		std::string routes;
+		if (indexCache().load("ndht",indexCache().epoch(),routes)) {
+			for (auto const& ep : startup::endpoints(routes,64))
+				params.dht_state.nodes.emplace_back(addressOf(ep),portOf(ep));
+			log(fmt("discovery restored: %d DHT nodes",int(params.dht_state.nodes.size())));
+		}
+		ses.reset(new lt::session(std::move(params)));
 	}
 
 	void alertLoop() {
@@ -333,6 +454,7 @@ struct StreamCore::Impl {
 					waiting = j->state == State::Metadata;
 				}
 				if (waiting && j->handle.is_valid()) onMetadata(j);
+				if (!j->cancelled) observeStartup(j);
 			}
 			} catch (std::exception const& e) {
 				if (j && !j->cancelled) log(fmt("error: %s", e.what()));
@@ -384,6 +506,8 @@ struct StreamCore::Impl {
 		{
 			std::lock_guard<std::mutex> l(j.mutex);
 			if (!j.trackersLogged.insert(kind + url).second) return;
+			if (kind=="ok" && j.successful.size()<128 && !startup::known(j.successful,url))
+				j.successful += startup::token(url);
 		}
 		log("tracker " + url + ": " + text);
 	}
@@ -396,6 +520,7 @@ struct StreamCore::Impl {
 			std::lock_guard<std::mutex> l(j->mutex);
 			if (j->info) return;
 			j->info = info;
+			j->metadataTime = elapsed(j->opened);
 			j->title = j->torrentName = info->name();
 			j->pieceLength = info->piece_length();
 			j->have.assign(size_t(info->num_pieces()), false);
@@ -415,7 +540,7 @@ struct StreamCore::Impl {
 			info->num_files(), count, info->piece_length() / 1024));
 		if (info->piece_length() > kPieceCacheBytes)
 			log("large pieces: one shared piece in the playback cache");
-        if (count == 0) {
+		if (count == 0) {
 			bool other = false;
 			for (int i = 0; i < info->num_files(); ++i)
 				other = other || isOtherVideo(info->files().file_name(lt::file_index_t(i)).to_string());
@@ -653,6 +778,7 @@ struct StreamCore::Impl {
 	// -------------------------------------------------------------- selection
 
 	void select(JobPtr const& j, int index) {
+		auto initial = j->handle.status({});
 		{
 			std::lock_guard<std::mutex> l(j->mutex);
 			if (!j->info || j->file >= 0 || j->state == State::Error) return;
@@ -664,6 +790,8 @@ struct StreamCore::Impl {
 			j->title = fs.file_name(lt::file_index_t(index)).to_string();
 			j->state = State::Buffering;
 			j->started = Clock::now();
+			j->baseline = initial.total_payload_download;
+			if (initial.num_peers && j->firstPeer < 0) j->firstPeer = elapsed(j->opened);
 		}
 		log(fmt("selected \"%s\" (%.1f MB)", j->title.c_str(), double(j->fileSize) / MB));
 
@@ -730,6 +858,8 @@ struct StreamCore::Impl {
 			j->pieceLength = old->pieceLength;
 			j->have = old->have;
 			j->trackersLogged = old->trackersLogged;
+			j->successful = old->successful;
+			j->metadataTime = 0;
 			j->resume = old->resume;
 			j->state = State::ChooseFile;
 			j->changed = true;
@@ -783,8 +913,10 @@ struct StreamCore::Impl {
 				j.indexStart = pos-pad; j.indexEnd = pos+size;
 				std::string key = j.key('p',j.indexStart,size+pad);
 				if (indexCache().load(key,j.cacheEpoch,moov,size_t(size+pad),&j.indexFD)) {
+					j.indexStatus = "MP4 hit";
 					log("cache: MP4 index hit");
 				} else {
+					j.indexStatus = "MP4 source";
 					if (!readRange(j,j.indexStart,size+pad,moov)) return;
 					if (indexCache().save(key,j.cacheEpoch,moov.data(),moov.size(),&j.indexFD))
 						log("cache: saved MP4 index");
@@ -831,8 +963,9 @@ struct StreamCore::Impl {
 		moov.shrink_to_fit();
 
 		// Then buffer the first seconds of the video itself.
+		double target = startupWindow(j,mp4.seconds);
 		int64_t need = kMinStartBytes;
-		if (mp4.seconds > 1) need = int64_t(double(j.fileSize) / mp4.seconds * kStartSeconds);
+		if (mp4.seconds > 1) need = int64_t(double(j.fileSize) / mp4.seconds * target);
 		need = std::max(kMinStartBytes, std::min(kMaxStartBytes, need));
 		int64_t from = std::min(mdat, j.fileSize - 1);
 		bufferStart(j, {{from, std::min(j.fileSize - 1, from + need)}});
@@ -868,6 +1001,7 @@ struct StreamCore::Impl {
 		auto m = std::make_shared<MkvPlayer>();
 		TorrentSource src(*this, j, nullptr);
 		std::string error = m->open(src);
+		j.indexStatus = fmt("MKV %d hits",src.hits);
 		log(fmt("cache: MKV index ranges, %d hits, %d saved",src.hits,src.saved));
 		if (j.cancelled || quit || error == "stopped") return;
 		int n = 0;
@@ -900,12 +1034,13 @@ struct StreamCore::Impl {
 		}
 		// The player always opens the beginning first, even when it then jumps to where the viewer stopped.
 		std::vector<Area> areas;
-		if (resume > 2 * kStartSeconds) {
-			areas.push_back(mkvArea(j, *m, 0, kStartSeconds / 2));
-			areas.push_back(mkvArea(j, *m, resume, kStartSeconds));
+		double target = startupWindow(j,m->mkv.seconds);
+		if (resume > target) {
+			areas.push_back(mkvArea(j, *m, 0, target / 2));
+			areas.push_back(mkvArea(j, *m, resume, target));
 			log(fmt("also buffering the part at %.0f s, where it stopped last time", resume));
 		} else {
-			areas.push_back(mkvArea(j, *m, 0, kStartSeconds));
+			areas.push_back(mkvArea(j, *m, 0, target));
 		}
 		bufferStart(j, areas);
 	}
@@ -926,6 +1061,7 @@ struct StreamCore::Impl {
 
 	// Waits until these areas are here; then the video is ready.
 	void bufferStart(Job& j, std::vector<Area> const& areas) {
+		auto bufferBegan = Clock::now();
 		std::set<int> need;
 		for (Area const& a : areas) for (int p = j.pieceAt(a.first); p <= j.pieceAt(a.second); ++p) need.insert(p);
 		for (;;) {
@@ -944,7 +1080,18 @@ struct StreamCore::Impl {
 			std::unique_lock<std::mutex> l(j.mutex);
 			j.cv.wait_for(l, std::chrono::milliseconds(500));
 		}
-		log(fmt("ready to play after %.0f s", std::chrono::duration<double>(Clock::now() - j.started).count()));
+		double peer, data;
+		{
+			std::lock_guard<std::mutex> l(j.mutex);
+			peer = j.firstPeer; data = j.firstData;
+		}
+		log(fmt("Startup | metadata %s %.2f s | first peer %s | selection %.2f s",
+			j.changed ? "retained" : j.restored ? "cached" : "network",j.metadataTime,
+			peer<0 ? "not observed" : fmt("%.2f s",peer).c_str(),
+			std::max(0.0,std::chrono::duration<double>(j.started-j.opened).count()-j.metadataTime)));
+		log(fmt("Startup after selection | first payload %s | index and tracks %s %.2f s | buffering %.2f s | stream ready %.2f s total",
+			data<0 ? "not observed" : fmt("%.2f s",data).c_str(),j.indexStatus.c_str(),
+			std::chrono::duration<double>(bufferBegan-j.started).count(),elapsed(bufferBegan),elapsed(j.opened)));
 	}
 
 	// ------------------------------------------------------------ HTTP server
@@ -1289,6 +1436,7 @@ struct StreamCore::Impl {
 		if (!j) return;
 		j->cancelled = true;
 		j->cv.notify_all();
+		saveDiscovery(j);
 		if (j->handle.is_valid()) ses->remove_torrent(j->handle, lt::session::delete_files);
 	}
 };
@@ -1342,6 +1490,7 @@ std::string StreamCore::start(std::string const& magnet, std::map<int, double> c
 			d->log("cache: torrent metadata hit");
 		} else d->log("cache: metadata rejected, using magnet");
 	}
+	d->restoreDiscovery(*j,p);
 	j->handle = d->ses->add_torrent(p, ec);
 	if (ec) return "Could not start the torrent: " + ec.message();
 	{
