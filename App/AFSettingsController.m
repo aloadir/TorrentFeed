@@ -5,7 +5,7 @@
 enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection, SecCache, SecPieces, SecAbout, SecCount };
 
 @implementation AFSettingsController { UISwitch *_auto; NSString *_report; BOOL _busy; }
-- (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = @"Settings"; return self; }
+- (instancetype)init { if ((self = [super initWithStyle:UITableViewStyleGrouped])) self.title = L(@"Settings"); return self; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     NSUserDefaults *u = [NSUserDefaults standardUserDefaults];
@@ -43,9 +43,9 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
 - (void)testSource:(id<TFProvider>)provider {
     if (_busy) return;
     if (![[TFProviderManager shared].sources.enabledIDs containsObject:provider.identifier]) {
-        AFToast(@"Enable this source first."); return;
+        AFToast(L(@"Enable this source first.")); return;
     }
-    [self begin:[NSString stringWithFormat:@"Connecting to %@…", provider.host]];
+    [self begin:[NSString stringWithFormat:L(@"Connecting to %@…"), provider.host]];
     AFClient *c = [AFClient shared];
     NSDate *start = [NSDate date];
     [[TFProviderManager shared] search:provider.testQuery sourceIDs:@[provider.identifier] options:@{}
@@ -69,18 +69,18 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     if (s == SecPieces) return 3;
     if (s == SecSources) return self.sourceCount;
     if (s == SecConnection) return self.sourceCount + (_report ? (_busy ? 1 : 2) : 0);
-    return s == SecTheme ? 3 : 1;
+    return s == SecTheme ? 2 : 1;
 }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ @"Appearance", @"Checking for releases", @"Stream", @"Sources", @"Automatic tests", @"Connection", @"Storage and cache", @"Video piece cache", @"About" ][s]; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @[ L(@"Appearance"), L(@"Checking for releases"), L(@"Stream"), L(@"Sources"), L(@"Automatic tests"), L(@"Connection"), L(@"Storage and cache"), L(@"Video piece cache"), L(@"About") ][s]; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    return @[ @"Small iOS pop-ups, such as the category menu, stay light in every mode.",
-              @"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.",
-              @"TorrentFeed puts the seek bar below the playback buttons. Enable native controls to use the iOS layout the next time you open a video. Startup strategy applies to the next video. Presets adapt to the connection. Custom keeps your target fixed.",
-              @"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.",
-              @"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback.",
-              @"If something doesn't load, run the test and copy the report.",
-              @"The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index.",
-              @"For Following only. Keeps opening pieces and about one minute near your playback position when available. Removing the last matching follow removes its pieces. Tap usage to refresh. Clearing these pieces keeps video indexes, History and watched status.", @"" ][s];
+    return @[ L(@"Small iOS pop-ups, such as the category menu, stay light in every mode."),
+              L(@"Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time."),
+              L(@"TorrentFeed puts the seek bar below the playback buttons. Enable native controls to use the iOS layout the next time you open a video. Startup strategy applies to the next video. Presets adapt to the connection. Custom keeps your target fixed."),
+              L(@"Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup."),
+              L(@"Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback."),
+              L(@"If something doesn't load, run the test and copy the report."),
+              L(@"The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index."),
+              L(@"For Following only. Keeps opening pieces and about one minute near your playback position when available. Removing the last matching follow removes its pieces. Tap usage to refresh. Clearing these pieces keeps video indexes, History and watched status."), @"" ][s];
 }
 - (NSDictionary *)reportFont { return @{ NSFontAttributeName: [UIFont systemFontOfSize:15] }; }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
@@ -94,7 +94,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     if (p.section == SecCache || p.section == SecPieces) {
         BOOL video = p.section == SecPieces;
         NSInteger row = video ? p.row+3 : p.row;
-        c.textLabel.text = video ? @[@"Maximum video cache size",@"Video cache usage",@"Clear video cache"][p.row] : @[@"Cache torrent metadata",@"Cache video indexes",@"Remember peer connections",@"Maximum index cache size",@"Index cache usage",@"Clear index cache"][p.row];
+        c.textLabel.text = video ? @[L(@"Maximum video cache size"),L(@"Video cache usage"),L(@"Clear video cache")][p.row] : @[L(@"Cache torrent metadata"),L(@"Cache video indexes"),L(@"Remember peer connections"),L(@"Maximum index cache size"),L(@"Index cache usage"),L(@"Clear index cache")][p.row];
         if (row < 3) {
             UISwitch *toggle = [UISwitch new]; toggle.tag = p.row;
             toggle.onTintColor = AFFill();
@@ -107,18 +107,19 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         } else if (row == 4) {
             long long bytes = video ? TFPieceUsage() : TFCacheUsage();
             c.detailTextLabel.text = bytes < 100000 ? [NSString stringWithFormat:@"%lld bytes",bytes] :
-                [NSString stringWithFormat:@"%.1f MB",bytes/1000000.0];
+                [NSString stringWithFormat:@"%@ MB",TFNumber(bytes/1000000.0,1)];
             c.selectionStyle = UITableViewCellSelectionStyleNone;
         } else c.textLabel.textColor = AFRed();
         return c;
     }
     if (p.section == SecTheme) {
-        c.textLabel.text = @[ @"Light", @"Dark gray", @"Black" ][p.row]; c.tintColor = AFTint();
-        c.accessoryType = p.row == AFCurrentTheme() ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+        c.textLabel.text = p.row ? L(@"Language") : L(@"Theme and accent");
+        c.detailTextLabel.text = p.row ? TFInterfaceNames()[TFInterfaceIndex()] : @[L(@"Light"),L(@"Dark gray"),L(@"Black")][AFCurrentTheme()];
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
-    else if (p.section == SecCheck) { c.textLabel.text = @"Check when the app opens"; c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
+    else if (p.section == SecCheck) { c.textLabel.text = L(@"Check when the app opens"); c.accessoryView = _auto; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.section == SecStream && p.row == 0) {
-        c.textLabel.text = @"Use native player controls";
+        c.textLabel.text = L(@"Use native player controls");
         UISwitch *toggle = [UISwitch new];
         toggle.onTintColor = AFFill();
         toggle.on = [[NSUserDefaults standardUserDefaults] boolForKey:@"nativePlayerControls"];
@@ -127,13 +128,13 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         c.selectionStyle = UITableViewCellSelectionStyleNone;
     }
     else if (p.section == SecStream && p.row == 1) {
-        c.textLabel.text = @"Startup strategy";
+        c.textLabel.text = L(@"Startup strategy");
         c.detailTextLabel.text = [self bufferOptions][TFBufferMode()];
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
-    else if (p.section == SecStream) { c.textLabel.text = @"Log"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
-    else if (p.section == SecDiagnostics) { c.textLabel.text = @"Source diagnostics"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
-    else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [@"Version " stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
+    else if (p.section == SecStream) { c.textLabel.text = L(@"Log"); c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+    else if (p.section == SecDiagnostics) { c.textLabel.text = L(@"Source diagnostics"); c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
+    else if (p.section == SecAbout) { c.textLabel.text = @"TorrentFeed"; c.detailTextLabel.text = [[L(@"Version") stringByAppendingString:@" "] stringByAppendingString:[NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?"]; c.selectionStyle = UITableViewCellSelectionStyleNone; }
     else if (p.section == SecSources) {
         TFProviderManager *manager = [TFProviderManager shared];
         id<TFProvider> provider = manager.providers[p.row];
@@ -157,37 +158,37 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
         BOOL available = !_busy;
         if (p.row < self.sourceCount) {
             id<TFProvider> provider = [TFProviderManager shared].providers[p.row];
-            c.textLabel.text = [NSString stringWithFormat:@"Test the connection to %@", provider.name];
+            c.textLabel.text = [NSString stringWithFormat:L(@"Test the connection to %@"), provider.name];
             available = available && [[TFProviderManager shared].sources.enabledIDs containsObject:provider.identifier];
-        } else c.textLabel.text = @"Copy report";
+        } else c.textLabel.text = L(@"Copy report");
         c.textLabel.textColor = available ? AFTint() : AFSoft();
     }
     return c;
 }
 - (NSArray *)bufferOptions {
-    return @[@"Balanced · 10 s", @"Fast · 5 s", @"Stable · 20 s",
-             [NSString stringWithFormat:@"Custom · %@ s",@(TFBufferSeconds())]];
+    return @[L(@"Balanced · 10 s"), L(@"Fast · 5 s"), L(@"Stable · 20 s"),
+             [NSString stringWithFormat:L(@"Custom · %@ s"),@(TFBufferSeconds())]];
 }
 - (void)chooseBuffer {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Startup strategy"
-        message:@"Fast can start sooner. Stable buffers more to reduce pauses. For a fixed target, enter 3 to 60 seconds and tap Use custom."
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"Startup strategy")
+        message:L(@"Fast can start sooner. Stable buffers more to reduce pauses. For a fixed target, enter 3 to 60 seconds and tap Use custom.")
         preferredStyle:UIAlertControllerStyleAlert];
     [a addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.keyboardType = UIKeyboardTypeNumberPad;
-        field.accessibilityLabel = @"Custom buffer in seconds";
+        field.accessibilityLabel = L(@"Custom buffer in seconds");
         field.text = [@(TFBufferSeconds()) stringValue];
         field.clearButtonMode = UITextFieldViewModeWhileEditing;
     }];
     UITextField *field = a.textFields.firstObject;
     NSArray *options = [self bufferOptions];
     for (NSInteger mode = 0; mode < 4; ++mode) {
-        NSString *title = mode == 3 ? @"Use custom" : options[mode];
+        NSString *title = mode == 3 ? L(@"Use custom") : options[mode];
         [a addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
             if (mode == 3) {
                 NSInteger seconds = field.text.integerValue;
                 if (seconds < 3 || seconds > 60 || [field.text rangeOfCharacterFromSet:[NSCharacterSet decimalDigitCharacterSet].invertedSet].location != NSNotFound) {
-                    AFToast(@"Strategy unchanged. Enter 3 to 60 whole seconds."); return;
+                    AFToast(L(@"Strategy unchanged. Enter 3 to 60 whole seconds.")); return;
                 }
                 [defaults setInteger:seconds forKey:@"bufferSeconds"];
             }
@@ -195,7 +196,7 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
             [self.tableView reloadData];
         }]];
     }
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,a);
 }
 - (void)cacheSwitched:(UISwitch *)toggle {
@@ -207,27 +208,27 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     if (row < 3) return;
     if (row == 4) { [self.tableView reloadData]; return; }
     BOOL clear = row == 5;
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:clear ? (video ? @"Clear video cache?" : @"Clear index cache?") : (video ? @"Maximum video cache size" : @"Maximum index cache size")
-        message:clear ? (video ? @"Remove saved video pieces? Indexes, Following and History are kept." : @"This removes metadata, indexes and connection data. Saved video pieces are kept.") : @"Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries."
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:clear ? (video ? L(@"Clear video cache?") : L(@"Clear index cache?")) : (video ? L(@"Maximum video cache size") : L(@"Maximum index cache size"))
+        message:clear ? (video ? L(@"Remove saved video pieces? Indexes, Following and History are kept.") : L(@"This removes metadata, indexes and connection data. Saved video pieces are kept.")) : L(@"Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries.")
         preferredStyle:UIAlertControllerStyleAlert];
     if (!clear) [a addTextFieldWithConfigurationHandler:^(UITextField *f) {
         f.keyboardType = UIKeyboardTypeNumberPad;
         f.text = [@(video ? TFPieceLimit() : TFCacheLimit()) stringValue];
     }];
     UITextField *field = a.textFields.firstObject;
-    [a addAction:[UIAlertAction actionWithTitle:clear ? @"Clear" : @"Apply" style:clear ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [a addAction:[UIAlertAction actionWithTitle:clear ? L(@"Clear") : L(@"Apply") style:clear ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         if (clear) { if (video) TFClearPieces(); else TFClearCache(); }
         else {
             NSInteger limit = field.text.integerValue;
             if (limit < 25 || limit > 2000 || [field.text rangeOfCharacterFromSet:[NSCharacterSet decimalDigitCharacterSet].invertedSet].location != NSNotFound) {
-                AFToast(@"Limit unchanged. Enter 25 to 2000 MB."); return;
+                AFToast(L(@"Limit unchanged. Enter 25 to 2000 MB.")); return;
             }
             [[NSUserDefaults standardUserDefaults] setInteger:limit forKey:video ? @"pieceLimitMB" : @"cacheLimitMB"];
             if (video) TFConfigurePieces(); else TFConfigureCache();
         }
         [self.tableView reloadData];
     }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,a);
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
@@ -235,8 +236,17 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     if (p.section == SecCache) { [self cacheAction:p.row video:NO]; return; }
     if (p.section == SecPieces) { [self cacheAction:p.row+3 video:YES]; return; }
     if (p.section == SecTheme) {
-        // Afterwards, because this rebuilds the screen that is handling the tap.
-        if (p.row != AFCurrentTheme()) dispatch_async(dispatch_get_main_queue(), ^{ AFSetTheme(p.row); });
+        if (!p.row) [self.navigationController pushViewController:TFAppearance() animated:YES];
+        else {
+            UIAlertController *menu = [UIAlertController alertControllerWithTitle:L(@"Language") message:nil preferredStyle:UIAlertControllerStyleAlert];
+            [TFInterfaceNames() enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *stop) {
+                [menu addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                    TFSetLanguage(i); AFSetTheme(AFCurrentTheme());
+                }]];
+            }];
+            [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+            AFPresent(self,menu);
+        }
         return;
     }
     if (p.section == SecStream && p.row == 1) { [self chooseBuffer]; return; }
@@ -244,6 +254,6 @@ enum { SecTheme, SecCheck, SecStream, SecSources, SecDiagnostics, SecConnection,
     if (p.section == SecDiagnostics) { [self.navigationController pushViewController:[TFDiagnosticsController new] animated:YES]; return; }
     if (p.section != SecConnection) return;
     if (p.row < self.sourceCount) [self testSource:[TFProviderManager shared].providers[p.row]];
-    else if (p.row == self.sourceCount + 1) { [UIPasteboard generalPasteboard].string = _report; AFToast(@"Report copied"); }
+    else if (p.row == self.sourceCount + 1) { [UIPasteboard generalPasteboard].string = _report; AFToast(L(@"Report copied")); }
 }
 @end

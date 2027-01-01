@@ -59,6 +59,7 @@ static UIImage *Icon(int kind) {
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)o {
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged) name:AFThemeChanged object:nil];
+    TFInterfaceIndex();
     [self build:AFTabHome];
     TFSubtitleFolder();
     [self.window makeKeyAndVisible];
@@ -80,7 +81,7 @@ static UIImage *Icon(int kind) {
         NSString *inbox = [folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Inbox"];
         if (ok && [url.path.stringByDeletingLastPathComponent isEqual:inbox]) [fm removeItemAtURL:url error:NULL];
     }
-    AFToast(ok ? @"Imported. Open Subtitles → Choose file in the player." : @"Import failed. Check the subtitle format and 2 MiB limit.");
+    AFToast(ok ? L(@"Imported. Open Subtitles → Choose file in the player.") : L(@"Import failed. Check the subtitle format and 2 MiB limit."));
     return ok;
 }
 - (void)applicationDidEnterBackground:(UIApplication *)app { [[AFStream shared] appDidLeave]; }

@@ -1,0 +1,445 @@
+Home|Início|Inicio|Accueil|Home|Start|ホーム
+Following|Seguindo|Siguiendo|Suivis|Seguiti|Abonniert|フォロー
+Search|Buscar|Buscar|Recherche|Cerca|Suche|検索
+Stream|Reproduzir|Reproducir|Lecture|Riproduci|Stream|再生
+History|Histórico|Historial|Historique|Cronologia|Verlauf|履歴
+Settings|Ajustes|Ajustes|Réglages|Impostazioni|Einstellungen|設定
+Appearance|Aparência|Apariencia|Apparence|Aspetto|Darstellung|外観
+Theme and accent|Tema e cor de destaque|Tema y color de acento|Thème et couleur|Tema e colore|Design und Akzentfarbe|テーマとアクセント
+Language|Idioma|Idioma|Langue|Lingua|Sprache|言語
+Accent color|Cor de destaque|Color de acento|Couleur d’accent|Colore accento|Akzentfarbe|アクセントカラー
+Keep original player teal|Manter verde-azulado do player|Mantener turquesa del reproductor|Garder le turquoise du lecteur|Mantieni il turchese del lettore|Türkis im Player beibehalten|プレーヤーは元の青緑色を使用
+Light|Claro|Claro|Clair|Chiaro|Hell|ライト
+Dark gray|Cinza escuro|Gris oscuro|Gris foncé|Grigio scuro|Dunkelgrau|ダークグレー
+Black|Preto|Negro|Noir|Nero|Schwarz|ブラック
+Red|Vermelho|Rojo|Rouge|Rosso|Rot|赤
+Blue|Azul|Azul|Bleu|Blu|Blau|青
+Green|Verde|Verde|Vert|Verde|Grün|緑
+White|Branco|Blanco|Blanc|Bianco|Weiß|白
+Yellow|Amarelo|Amarillo|Jaune|Giallo|Gelb|黄
+Cyan|Ciano|Cian|Cyan|Ciano|Cyan|シアン
+Cancel|Cancelar|Cancelar|Annuler|Annulla|Abbrechen|キャンセル
+Apply|Aplicar|Aplicar|Appliquer|Applica|Anwenden|適用
+Save|Salvar|Guardar|Enregistrer|Salva|Speichern|保存
+Done|Concluído|Listo|Terminé|Fine|Fertig|完了
+Delete|Excluir|Eliminar|Supprimer|Elimina|Löschen|削除
+Remove|Remover|Quitar|Retirer|Rimuovi|Entfernen|削除
+Reset|Redefinir|Restablecer|Réinitialiser|Ripristina|Zurücksetzen|リセット
+Clear|Limpar|Borrar|Effacer|Cancella|Leeren|消去
+Clear all|Limpar tudo|Borrar todo|Tout effacer|Cancella tutto|Alle löschen|すべて消去
+Copy|Copiar|Copiar|Copier|Copia|Kopieren|コピー
+Open|Abrir|Abrir|Ouvrir|Apri|Öffnen|開く
+All|Todos|Todos|Tous|Tutti|Alle|すべて
+Any|Qualquer|Cualquiera|Tous|Qualsiasi|Alle|指定なし
+None|Nenhum|Ninguno|Aucun|Nessuno|Keine|なし
+On|Ativado|Activado|Activé|Attivo|Ein|オン
+Off|Desativado|Desactivado|Désactivé|Disattivo|Aus|オフ
+Customize|Personalizar|Personalizar|Personnaliser|Personalizza|Anpassen|カスタマイズ
+Customize Home|Personalizar início|Personalizar inicio|Personnaliser l’accueil|Personalizza Home|Start anpassen|ホームの編集
+Continue watching|Continuar assistindo|Seguir viendo|Continuer à regarder|Continua a guardare|Weiterschauen|視聴を再開
+Next episodes|Próximos episódios|Próximos episodios|Épisodes suivants|Prossimi episodi|Nächste Folgen|次のエピソード
+Recently added|Adicionados recentemente|Agregados recientemente|Ajouts récents|Aggiunti di recente|Zuletzt hinzugefügt|最近追加した項目
+New releases|Novos lançamentos|Nuevos lanzamientos|Nouveautés|Nuove uscite|Neuerscheinungen|新着
+Favorites|Favoritos|Favoritos|Favoris|Preferiti|Favoriten|お気に入り
+Resume|Continuar|Reanudar|Reprendre|Riprendi|Fortsetzen|再開
+Remove from Continue watching|Remover de Continuar assistindo|Quitar de Seguir viendo|Retirer de Continuer à regarder|Rimuovi da Continua a guardare|Aus Weiterschauen entfernen|視聴を再開から削除
+Play episode|Reproduzir episódio|Reproducir episodio|Lire l’épisode|Riproduci episodio|Folge abspielen|エピソードを再生
+New release|Novo lançamento|Nuevo lanzamiento|Nouveauté|Nuova uscita|Neuerscheinung|新着
+Open video|Abrir vídeo|Abrir video|Ouvrir la vidéo|Apri video|Video öffnen|動画を開く
+Open saved search|Abrir busca salva|Abrir búsqueda guardada|Ouvrir la recherche|Apri ricerca salvata|Gespeicherte Suche öffnen|保存済みの検索を開く
+Saved searches|Buscas salvas|Búsquedas guardadas|Recherches enregistrées|Ricerche salvate|Gespeicherte Suchen|保存した検索
+Movies|Filmes|Películas|Films|Film|Filme|映画
+Series|Séries|Series|Séries|Serie|Serien|シリーズ
+Episodes|Episódios|Episodios|Épisodes|Episodi|Folgen|エピソード
+Seasons|Temporadas|Temporadas|Saisons|Stagioni|Staffeln|シーズン
+Season|Temporada|Temporada|Saison|Stagione|Staffel|シーズン
+Episode|Episódio|Episodio|Épisode|Episodio|Folge|エピソード
+Season %ld|Temporada %ld|Temporada %ld|Saison %ld|Stagione %ld|Staffel %ld|シーズン%ld
+Next episode|Próximo episódio|Siguiente episodio|Épisode suivant|Prossimo episodio|Nächste Folge|次のエピソード
+Previous episode|Episódio anterior|Episodio anterior|Épisode précédent|Episodio precedente|Vorherige Folge|前のエピソード
+Select|Selecionar|Seleccionar|Sélectionner|Seleziona|Auswählen|選択
+Select all|Todos|Todos|Tout|Tutti|Alle|すべて選択
+Reorder|Reordenar|Reordenar|Réordonner|Riordina|Sortieren|並べ替え
+Search Following|Buscar em Seguindo|Buscar en Siguiendo|Rechercher dans Suivis|Cerca nei seguiti|Abos durchsuchen|フォローを検索
+List|Lista|Lista|Liste|Elenco|Liste|リスト
+Grid|Grade|Cuadrícula|Grille|Griglia|Raster|グリッド
+Title|Título|Título|Titre|Titolo|Titel|タイトル
+Favorites first|Favoritos primeiro|Favoritos primero|Favoris d’abord|Prima i preferiti|Favoriten zuerst|お気に入り優先
+Most new|Mais novidades|Más novedades|Plus de nouveautés|Più novità|Meiste neue|新着順
+Manual|Manual|Manual|Manuel|Manuale|Manuell|手動
+Pinned|Fixado|Fijado|Épinglé|Fissato|Angeheftet|固定
+Pin|Fixar|Fijar|Épingler|Fissa|Anheften|固定
+Unpin|Desafixar|Desfijar|Détacher|Rimuovi fissaggio|Loslösen|固定解除
+Add to favorites|Adicionar aos favoritos|Agregar a favoritos|Ajouter aux favoris|Aggiungi ai preferiti|Zu Favoriten hinzufügen|お気に入りに追加
+Remove from favorites|Remover dos favoritos|Quitar de favoritos|Retirer des favoris|Rimuovi dai preferiti|Aus Favoriten entfernen|お気に入りから削除
+Rename|Renomear|Renombrar|Renommer|Rinomina|Umbenennen|名前を変更
+Rename in Following|Renomear em Seguindo|Renombrar en Siguiendo|Renommer dans Suivis|Rinomina nei seguiti|In Abonniert umbenennen|フォロー内の名前を変更
+Change section|Mudar seção|Cambiar sección|Changer de rubrique|Cambia sezione|Bereich ändern|セクションを変更
+Show in Following|Mostrar em Seguindo|Mostrar en Siguiendo|Afficher dans Suivis|Mostra nei seguiti|In Abonniert anzeigen|フォローに表示
+Automatic|Automático|Automático|Automatique|Automatico|Automatisch|自動
+Remove from Following?|Remover de Seguindo?|¿Quitar de Siguiendo?|Retirer des suivis ?|Rimuovere dai seguiti?|Abo entfernen?|フォローから削除しますか？
+Actions (%@)|Ações (%@)|Acciones (%@)|Actions (%@)|Azioni (%@)|Aktionen (%@)|操作 (%@)
+Up to date|Atualizado|Al día|À jour|Aggiornato|Aktuell|最新
+Pull down to check|Puxe para atualizar|Desliza para actualizar|Tirer pour actualiser|Scorri per aggiornare|Zum Prüfen ziehen|下に引いて更新
+No results yet|Ainda sem resultados|Sin resultados|Aucun résultat|Nessun risultato|Keine Ergebnisse|結果なし
+Not checked yet|Ainda não verificado|Sin comprobar|Pas encore vérifié|Non verificato|Noch ungeprüft|未確認
+%ld new|%ld novos|%ld nuevos|%ld nouveaux|%ld nuovi|%ld neu|新着%ld件
+%ld of %ld watched|%ld de %ld assistidos|%ld de %ld vistos|%ld sur %ld vus|%ld di %ld visti|%ld von %ld gesehen|視聴済み %ld / %ld
+%@ of %@ watched|%@ de %@ assistidos|%@ de %@ vistos|%@ sur %@ vus|%@ di %@ visti|%@ von %@ gesehen|視聴済み %@ / %@
+%@ of %@|%@ de %@|%@ de %@|%@ sur %@|%@ di %@|%@ von %@|%@ / %@
+Watched|Assistido|Visto|Vu|Visto|Gesehen|視聴済み
+Unwatched|Não assistido|Sin ver|Non vu|Non visto|Ungesehen|未視聴
+In progress|Em andamento|En curso|En cours|In corso|Angefangen|視聴中
+Mark watched|Marcar como assistido|Marcar como visto|Marquer comme vu|Segna come visto|Als gesehen markieren|視聴済みにする
+Mark unwatched|Marcar como não assistido|Marcar como no visto|Marquer comme non vu|Segna come non visto|Als ungesehen markieren|未視聴にする
+Mark all|Marcar todos|Marcar todo|Tout marquer|Segna tutti|Alle markieren|すべて変更
+Mark all watched|Marcar todos como assistidos|Marcar todos como vistos|Tout marquer comme vu|Segna tutti come visti|Alle als gesehen markieren|すべて視聴済みにする
+Mark all unwatched|Marcar todos como não assistidos|Marcar todos como no vistos|Tout marquer comme non vu|Segna tutti come non visti|Alle als ungesehen markieren|すべて未視聴にする
+All videos watched|Todos os vídeos assistidos|Todos los videos vistos|Toutes les vidéos vues|Tutti i video visti|Alle Videos gesehen|すべて視聴済み
+Clear the history?|Limpar o histórico?|¿Borrar el historial?|Effacer l’historique ?|Cancellare la cronologia?|Verlauf löschen?|履歴を消去しますか？
+Not started|Não iniciado|Sin iniciar|Non commencé|Non iniziato|Nicht begonnen|未再生
+Opened|Aberto|Abierto|Ouvert|Aperto|Geöffnet|再生日時
+Stopped at %@ of %@|Parou em %@ de %@|Pausa en %@ de %@|Arrêt à %@ sur %@|Interrotto a %@ di %@|Bei %@ von %@ angehalten|停止位置 %@ / %@
+Search movies and series|Buscar filmes e séries|Buscar películas y series|Rechercher films et séries|Cerca film e serie|Filme und Serien suchen|映画・シリーズを検索
+Sources|Fontes|Fuentes|Sources|Fonti|Quellen|検索元
+Sources (%@)|Fontes (%@)|Fuentes (%@)|Sources (%@)|Fonti (%@)|Quellen (%@)|検索元 (%@)
+All sources|Todas as fontes|Todas las fuentes|Toutes les sources|Tutte le fonti|Alle Quellen|すべての検索元
+Select at least one source.|Selecione ao menos uma fonte.|Elige al menos una fuente.|Choisissez au moins une source.|Seleziona almeno una fonte.|Mindestens eine Quelle wählen.|検索元を選んでください。
+Follow this search|Seguir busca|Seguir búsqueda|Suivre|Segui ricerca|Suche folgen|検索を保存
+Flat list|Lista simples|Lista|Liste|Elenco|Liste|一覧
+Grouped|Agrupado|Agrupados|Groupés|Raggruppati|Gruppiert|グループ
+Prefer language · %@ ▾|Idioma · %@ ▾|Idioma · %@ ▾|Langue · %@ ▾|Lingua · %@ ▾|Sprache · %@ ▾|言語 · %@ ▾
+Prefer in each group|Priorizar em cada grupo|Priorizar en cada grupo|Priorité par groupe|Preferisci in ogni gruppo|Pro Gruppe bevorzugen|グループ内で優先
+Recent searches|Buscas recentes|Búsquedas recientes|Recherches récentes|Ricerche recenti|Letzte Suchen|最近の検索
+No recent searches|Sem buscas recentes|Sin búsquedas recientes|Aucune recherche récente|Nessuna ricerca recente|Keine letzten Suchen|検索履歴なし
+No matching searches|Nenhuma busca correspondente|Sin coincidencias|Aucune correspondance|Nessuna corrispondenza|Keine Treffer|一致する検索なし
+Clear recent searches?|Limpar buscas recentes?|¿Borrar búsquedas recientes?|Effacer les recherches récentes ?|Cancellare le ricerche recenti?|Letzte Suchen löschen?|最近の検索を消去しますか？
+Following and playback history will be kept.|Seguindo e Histórico serão mantidos.|Se conservarán Siguiendo e Historial.|Les suivis et l’historique seront conservés.|Seguiti e cronologia resteranno invariati.|Abos und Verlauf bleiben erhalten.|フォローと再生履歴は保持されます。
+Searching…|Buscando…|Buscando…|Recherche…|Ricerca…|Suche läuft…|検索中…
+Unavailable:|Indisponível:|No disponible:|Indisponible :|Non disponibile:|Nicht verfügbar:|利用不可:
+%@/%@ sources|%@/%@ fontes|%@/%@ fuentes|%@/%@ sources|%@/%@ fonti|%@/%@ Quellen|検索元 %@/%@
+0/%@ sources|0/%@ fontes|0/%@ fuentes|0/%@ sources|0/%@ fonti|0/%@ Quellen|検索元 0/%@
+Filter|Filtro|Filtro|Filtre|Filtro|Filter|フィルター
+Filter (%ld on)|Filtro (%ld)|Filtro (%ld)|Filtre (%ld)|Filtro (%ld)|Filter (%ld)|絞り込み (%ld)
+Order|Ordenar|Ordenar|Tri|Ordina|Sortierung|並び順
+Advanced filters|Filtros avançados|Filtros avanzados|Filtres avancés|Filtri avanzati|Erweiterte Filter|詳細フィルター
+Uploaded|Enviado|Publicado|Ajouté|Caricato|Hochgeladen|公開日
+Nyaa category|Categoria Nyaa|Categoría Nyaa|Catégorie Nyaa|Categoria Nyaa|Nyaa-Kategorie|Nyaa カテゴリ
+Newest|Mais recentes|Más recientes|Plus récents|Più recenti|Neueste|新しい順
+Oldest|Mais antigos|Más antiguos|Plus anciens|Più vecchi|Älteste|古い順
+Most seeders|Mais seeders|Más semillas|Plus de sources|Più seed|Meiste Seeder|シーダー順
+Largest|Maiores|Más grandes|Plus grands|Più grandi|Größte|大きい順
+Smallest|Menores|Más pequeños|Plus petits|Più piccoli|Kleinste|小さい順
+Any time|Qualquer data|Cualquier fecha|Toute date|Qualsiasi data|Jederzeit|全期間
+Last 24 hours|Últimas 24 horas|Últimas 24 horas|Dernières 24 h|Ultime 24 ore|Letzte 24 Stunden|24時間以内
+Last 7 days|Últimos 7 dias|Últimos 7 días|7 derniers jours|Ultimi 7 giorni|Letzte 7 Tage|7日以内
+Last 30 days|Últimos 30 dias|Últimos 30 días|30 derniers jours|Ultimi 30 giorni|Letzte 30 Tage|30日以内
+Last 3 months|Últimos 3 meses|Últimos 3 meses|3 derniers mois|Ultimi 3 mesi|Letzte 3 Monate|3か月以内
+Last year|Último ano|Último año|Dernière année|Ultimo anno|Letztes Jahr|1年以内
+Resolution|Resolução|Resolución|Résolution|Risoluzione|Auflösung|解像度
+Video codec|Codec de vídeo|Códec de video|Codec vidéo|Codec video|Videocodec|映像コーデック
+Content|Conteúdo|Contenido|Contenu|Contenuto|Inhalt|コンテンツ
+Separate episodes/seasons|Separar episódios/temporadas|Separar episodios/temporadas|Séparer épisodes/saisons|Separa episodi/stagioni|Folgen/Staffeln trennen|エピソードとシーズンを分ける
+Language tag|Idioma indicado|Etiqueta de idioma|Langue indiquée|Lingua indicata|Sprachangabe|言語タグ
+Dual audio only|Apenas áudio duplo|Solo audio dual|Double audio uniquement|Solo doppio audio|Nur Zweikanalton|二言語音声のみ
+iPad 2 compatibility|Compatibilidade com iPad 2|Compatibilidad con iPad 2|Compatibilité iPad 2|Compatibilità iPad 2|iPad 2-Kompatibilität|iPad 2 互換性
+Release year|Ano de lançamento|Año de estreno|Année de sortie|Anno di uscita|Erscheinungsjahr|公開年
+Minimum size|Tamanho mínimo|Tamaño mínimo|Taille minimale|Dimensione minima|Mindestgröße|最小サイズ
+Maximum size|Tamanho máximo|Tamaño máximo|Taille maximale|Dimensione massima|Maximalgröße|最大サイズ
+Minimum seeders|Mínimo de seeders|Mínimo de semillas|Sources minimales|Seed minimi|Mindestens Seeder|最小シーダー数
+Hide 0 seeders|Ocultar sem seeders|Ocultar sin semillas|Masquer sans sources|Nascondi senza seed|Ohne Seeder ausblenden|シーダーなしを隠す
+All anime|Todos os animes|Todo el anime|Tous les animés|Tutti gli anime|Alle Anime|すべてのアニメ
+Anime, English-translated|Anime em inglês|Anime en inglés|Animé en anglais|Anime in inglese|Anime auf Englisch|英訳アニメ
+Anime, other languages|Anime em outros idiomas|Anime en otros idiomas|Animé en autres langues|Anime in altre lingue|Anime in anderen Sprachen|他言語アニメ
+Anime, raw|Anime sem tradução|Anime sin traducir|Animé non traduit|Anime originale|Anime im Original|未翻訳アニメ
+Live action|Live-action|Acción real|Prises de vues réelles|Dal vivo|Realfilm|実写
+Everything|Tudo|Todo|Tout|Tutto|Alles|すべて
+Whole number from %ld to %ld%@. Leave blank for Any.|Inteiro de %ld a %ld%@. Em branco para qualquer valor.|Entero de %ld a %ld%@. Vacío para cualquiera.|Entier de %ld à %ld%@. Laisser vide pour tout.|Intero da %ld a %ld%@. Vuoto per qualsiasi valore.|Ganze Zahl von %ld bis %ld%@. Leer für alle.|%ld～%ld%@ の整数。空欄で指定なし。
+Releases|Lançamentos|Lanzamientos|Versions|Versioni|Versionen|リリース
+First pick|Primeira opção|Primera opción|Premier choix|Prima scelta|Erste Wahl|優先
+Alternative|Alternativa|Alternativa|Alternative|Alternativa|Alternative|別バージョン
+New search from title|Nova busca pelo título|Buscar por título|Rechercher ce titre|Cerca questo titolo|Nach Titel suchen|タイトルで再検索
+Add to Following|Adicionar a Seguindo|Agregar a Siguiendo|Ajouter aux suivis|Aggiungi ai seguiti|Abonnieren|フォローに追加
+Copy magnet link|Copiar link magnético|Copiar enlace magnet|Copier le lien magnet|Copia link magnet|Magnet-Link kopieren|マグネットリンクをコピー
+Magnet link copied|Link magnético copiado|Enlace magnet copiado|Lien magnet copié|Link magnet copiato|Magnet-Link kopiert|リンクをコピーしました
+Torrent added to Following|Torrent adicionado a Seguindo|Torrent agregado a Siguiendo|Torrent ajouté aux suivis|Torrent aggiunto ai seguiti|Torrent abonniert|フォローに追加しました
+Torrent already in Following|Torrent já está em Seguindo|Ya está en Siguiendo|Torrent déjà suivi|Torrent già seguito|Bereits abonniert|フォロー済み
+Copy .torrent address|Copiar endereço .torrent|Copiar dirección .torrent|Copier l’adresse .torrent|Copia indirizzo .torrent|.torrent-Adresse kopieren|.torrent のアドレスをコピー
+Open source page in Safari|Abrir fonte no Safari|Abrir fuente en Safari|Ouvrir la source dans Safari|Apri fonte in Safari|Quelle in Safari öffnen|Safariで開く
+Follow another search from this title|Seguir outra busca pelo título|Seguir otra búsqueda del título|Suivre une autre recherche|Segui altra ricerca dal titolo|Weitere Titelsuche abonnieren|このタイトルから検索を追加
+Open magnet in another app|Abrir em outro app|Abrir en otra app|Ouvrir dans une autre app|Apri in un’altra app|In anderer App öffnen|他のアプリで開く
+Address copied|Endereço copiado|Dirección copiada|Adresse copiée|Indirizzo copiato|Adresse kopiert|アドレスをコピーしました
+Follow a search|Seguir uma busca|Seguir una búsqueda|Suivre une recherche|Segui una ricerca|Suche abonnieren|検索をフォロー
+Edit search|Editar busca|Editar búsqueda|Modifier la recherche|Modifica ricerca|Suche bearbeiten|検索を編集
+Follow|Seguir|Seguir|Suivre|Segui|Folgen|フォロー
+Name|Nome|Nombre|Nom|Nome|Name|名前
+Leave out|Excluir termos|Excluir|Exclure|Escludi|Ausschließen|除外
+Words to search for|Palavras para buscar|Palabras para buscar|Mots à rechercher|Parole da cercare|Suchbegriffe|検索語
+Name in your list|Nome na lista|Nombre en tu lista|Nom dans la liste|Nome nell’elenco|Name in der Liste|リスト上の名前
+For example: HEVC batch|Exemplo: HEVC batch|Ejemplo: HEVC batch|Exemple : HEVC batch|Esempio: HEVC batch|Beispiel: HEVC batch|例: HEVC batch
+Hide HEVC, 10-bit, AV1 and 4K|Ocultar HEVC, 10 bits, AV1 e 4K|Ocultar HEVC, 10 bits, AV1 y 4K|Masquer HEVC, 10 bits, AV1 et 4K|Nascondi HEVC, 10 bit, AV1 e 4K|HEVC, 10 Bit, AV1 und 4K ausblenden|HEVC、10ビット、AV1、4Kを隠す
+Checking sources…|Verificando fontes…|Comprobando fuentes…|Vérification des sources…|Controllo fonti…|Quellen werden geprüft…|検索元を確認中…
+Search text|Texto da busca|Texto de búsqueda|Texte recherché|Testo di ricerca|Suchtext|検索文字列
+In your list|Na sua lista|En tu lista|Dans votre liste|Nell’elenco|In deiner Liste|リスト内
+Preview|Prévia|Vista previa|Aperçu|Anteprima|Vorschau|プレビュー
+Preview: %@ found|Prévia: %@ encontrados|Vista previa: %@ encontrados|Aperçu : %@ trouvés|Anteprima: %@ trovati|Vorschau: %@ Treffer|プレビュー: %@件
+Preview: %@ found, %ld hidden|Prévia: %@ encontrados, %ld ocultos|Vista previa: %@ encontrados, %ld ocultos|Aperçu : %@ trouvés, %ld masqués|Anteprima: %@ trovati, %ld nascosti|Vorschau: %@ Treffer, %ld verborgen|プレビュー: %@件、非表示%ld件
+%@ selected|%@ selecionadas|%@ seleccionadas|%@ sélectionnées|%@ selezionate|%@ ausgewählt|%@件選択中
+Clear Nyaa restrictions|Limpar restrições do Nyaa|Borrar restricciones de Nyaa|Effacer les restrictions Nyaa|Rimuovi limiti Nyaa|Nyaa-Filter löschen|Nyaaの制限を解除
+Already in your list|Já está na sua lista|Ya está en tu lista|Déjà dans votre liste|Già in elenco|Bereits in deiner Liste|追加済み
+Nothing to search for|Busca vazia|Búsqueda vacía|Recherche vide|Ricerca vuota|Leere Suche|検索語なし
+Tap the parts of the title to search for|Toque nas partes do título para buscar|Toca las partes del título para buscar|Touchez les éléments du titre à rechercher|Tocca le parti del titolo da cercare|Suchbegriffe im Titel antippen|検索するタイトルの部分をタップ
+result|resultado|resultado|résultat|risultato|Ergebnis|件
+results|resultados|resultados|résultats|risultati|Ergebnisse|件
+%ld of %ld results shown|%ld de %ld resultados|%ld de %ld resultados|%ld sur %ld résultats|%ld di %ld risultati|%ld von %ld Ergebnissen|表示中 %ld / %ld 件
+group|grupo|grupo|groupe|gruppo|Gruppe|グループ
+groups|grupos|grupos|groupes|gruppi|Gruppen|グループ
+no date|sem data|sin fecha|sans date|senza data|ohne Datum|日付なし
+Playback options|Opções de reprodução|Opciones de reproducción|Options de lecture|Opzioni di riproduzione|Wiedergabeoptionen|再生オプション
+Sound|Áudio|Audio|Audio|Audio|Ton|音声
+Subtitles|Legendas|Subtítulos|Sous-titres|Sottotitoli|Untertitel|字幕
+Options|Opções|Opciones|Options|Opzioni|Optionen|設定
+Lock|Bloquear|Bloquear|Verrouiller|Blocca|Sperren|ロック
+Unlock|Desbloquear|Desbloquear|Déverrouiller|Sblocca|Entsperren|ロック解除
+Play|Reproduzir|Reproducir|Lire|Riproduci|Abspielen|再生
+Pause|Pausar|Pausa|Pause|Pausa|Pause|一時停止
+Speed|Velocidade|Velocidad|Vitesse|Velocità|Tempo|速度
+Skip interval|Intervalo de salto|Intervalo de salto|Saut de lecture|Intervallo salto|Sprungweite|スキップ間隔
+Hide controls|Ocultar controles|Ocultar controles|Masquer les commandes|Nascondi controlli|Bedienung ausblenden|操作を隠す
+Video size|Tamanho do vídeo|Tamaño del video|Taille de la vidéo|Dimensioni video|Videogröße|画面サイズ
+Swipe and pinch|Gestos e pinça|Deslizar y pellizcar|Balayer et pincer|Scorri e pizzica|Wischen und Zoomen|スワイプとピンチ
+Sleep timer|Temporizador|Temporizador|Minuterie|Timer di spegnimento|Schlaftimer|スリープタイマー
+Fit|Ajustar|Ajustar|Ajuster|Adatta|Einpassen|全体表示
+Fill|Preencher|Rellenar|Remplir|Riempi|Ausfüllen|拡大
+Stretch|Esticar|Estirar|Étirer|Allunga|Strecken|引き伸ばす
+Never|Nunca|Nunca|Jamais|Mai|Nie|しない
+End of video|Fim do vídeo|Fin del video|Fin de la vidéo|Fine video|Videoende|動画の終了時
+%@ min left|Restam %@ min|Quedan %@ min|Reste %@ min|Restano %@ min|Noch %@ Min.|残り%@分
+Brightness|Brilho|Brillo|Luminosité|Luminosità|Helligkeit|明るさ
+Video volume|Volume do vídeo|Volumen del video|Volume vidéo|Volume video|Videolautstärke|動画の音量
+Track|Faixa|Pista|Piste|Traccia|Spur|トラック
+Sound track|Faixa de áudio|Pista de audio|Piste audio|Traccia audio|Tonspur|音声トラック
+Track %d|Faixa %d|Pista %d|Piste %d|Traccia %d|Spur %d|トラック%d
+Subtitle %d|Legenda %d|Subtítulo %d|Sous-titre %d|Sottotitolo %d|Untertitel %d|字幕%d
+Sync|Sincronia|Sincronía|Synchro|Sincronia|Timing|同期
+Size|Tamanho|Tamaño|Taille|Dimensione|Größe|サイズ
+Position|Posição|Posición|Position|Posizione|Position|位置
+Delay|Atraso|Retardo|Décalage|Ritardo|Verzögerung|遅延
+Automatic selection|Seleção automática|Selección automática|Sélection auto|Selezione automatica|Automatische Auswahl|自動選択
+External subtitles|Legendas externas|Subtítulos externos|Sous-titres externes|Sottotitoli esterni|Externe Untertitel|外部字幕
+Reset appearance|Redefinir aparência|Restablecer apariencia|Réinitialiser l’apparence|Ripristina aspetto|Darstellung zurücksetzen|外観をリセット
+Reset delay|Zerar atraso|Restablecer retardo|Annuler le décalage|Azzera ritardo|Verzögerung zurücksetzen|遅延をリセット
+Preferred|Preferido|Preferido|Préférence|Preferita|Bevorzugt|優先
+Fallback|Alternativo|Alternativo|Second choix|Alternativa|Ersatzsprache|代替
+Last choice|Última escolha|Última selección|Dernier choix|Ultima scelta|Letzte Auswahl|前回の選択
+Choose file|Escolher arquivo|Elegir archivo|Choisir un fichier|Scegli file|Datei wählen|ファイル選択
+Detach subtitle file|Desvincular legenda|Desvincular subtítulos|Détacher les sous-titres|Scollega sottotitoli|Untertiteldatei lösen|字幕ファイルを解除
+Customize this series|Personalizar esta série|Personalizar esta serie|Personnaliser cette série|Personalizza serie|Diese Serie anpassen|このシリーズをカスタマイズ
+Customize this torrent|Personalizar este torrent|Personalizar este torrent|Personnaliser ce torrent|Personalizza torrent|Torrent anpassen|このトレントをカスタマイズ
+Text color|Cor do texto|Color del texto|Couleur du texte|Colore testo|Textfarbe|文字色
+Background|Fundo|Fondo|Fond|Sfondo|Hintergrund|背景
+Outline|Contorno|Contorno|Contour|Contorno|Umriss|縁取り
+Font|Fonte|Fuente|Police|Carattere|Schrift|フォント
+Transparent|Transparente|Transparente|Transparent|Trasparente|Transparent|透明
+Dim black|Preto translúcido|Negro translúcido|Noir translucide|Nero tenue|Halbtransparent|半透明の黒
+Navy|Azul-marinho|Azul marino|Bleu marine|Blu navy|Marineblau|紺色
+Thin|Fino|Fino|Fin|Sottile|Dünn|細い
+Normal|Normal|Normal|Normal|Normale|Normal|標準
+Thick|Grosso|Grueso|Épais|Spesso|Dick|太い
+Regular|Regular|Regular|Standard|Normale|Normal|標準
+Bold|Negrito|Negrita|Gras|Grassetto|Fett|太字
+Italic|Itálico|Cursiva|Italique|Corsivo|Kursiv|斜体
+Subtitle preview|Prévia da legenda|Vista previa de subtítulos|Aperçu des sous-titres|Anteprima sottotitoli|Untertitelvorschau|字幕プレビュー
+No subtitle files|Nenhum arquivo de legenda|Sin archivos de subtítulos|Aucun fichier de sous-titres|Nessun file sottotitoli|Keine Untertiteldateien|字幕ファイルなし
+Cannot read subtitles|Erro ao ler legendas|No se pueden leer los subtítulos|Sous-titres illisibles|Sottotitoli illeggibili|Untertitel nicht lesbar|字幕を読み込めません
+Play now|Reproduzir agora|Reproducir ahora|Lire maintenant|Riproduci ora|Jetzt abspielen|今すぐ再生
+Next episode in %ld s|Próximo episódio em %ld s|Siguiente episodio en %ld s|Épisode suivant dans %ld s|Prossimo episodio tra %ld s|Nächste Folge in %ld s|次のエピソードまで%ld秒
+Portuguese|Português|Portugués|Portugais|Portoghese|Portugiesisch|ポルトガル語
+English|Inglês|Inglés|Anglais|Inglese|Englisch|英語
+Spanish|Espanhol|Español|Espagnol|Spagnolo|Spanisch|スペイン語
+French|Francês|Francés|Français|Francese|Französisch|フランス語
+Italian|Italiano|Italiano|Italien|Italiano|Italienisch|イタリア語
+German|Alemão|Alemán|Allemand|Tedesco|Deutsch|ドイツ語
+Japanese|Japonês|Japonés|Japonais|Giapponese|Japanisch|日本語
+Russian|Russo|Ruso|Russe|Russo|Russisch|ロシア語
+Chinese|Chinês|Chino|Chinois|Cinese|Chinesisch|中国語
+Korean|Coreano|Coreano|Coréen|Coreano|Koreanisch|韓国語
+Magnet link|Link magnético|Enlace magnet|Lien magnet|Link magnet|Magnet-Link|マグネットリンク
+Paste|Colar|Pegar|Coller|Incolla|Einfügen|貼り付け
+Start|Iniciar|Iniciar|Démarrer|Avvia|Starten|開始
+Videos|Vídeos|Videos|Vidéos|Video|Videos|動画
+Stop stream|Parar transmissão|Detener transmisión|Arrêter la lecture|Interrompi flusso|Stream stoppen|再生を停止
+Choose a video|Escolher vídeo|Elegir video|Choisir une vidéo|Scegli video|Video auswählen|動画を選択
+Choose|Escolher|Elegir|Choisir|Scegli|Auswählen|選択
+Show|Mostrar|Mostrar|Afficher|Mostra|Anzeigen|表示
+No link|Sem link|Sin enlace|Aucun lien|Nessun link|Kein Link|リンクなし
+Paste a magnet link first.|Cole um link magnético primeiro.|Pega un enlace magnet primero.|Collez d’abord un lien magnet.|Incolla prima un link magnet.|Zuerst Magnet-Link einfügen.|マグネットリンクを貼り付けてください。
+Open this video instead?|Abrir este vídeo no lugar do atual?|¿Abrir este video en su lugar?|Ouvrir cette vidéo à la place ?|Aprire questo video al suo posto?|Stattdessen dieses Video öffnen?|この動画に切り替えますか？
+Reading the torrent's details…|Lendo detalhes do torrent…|Leyendo datos del torrent…|Lecture du torrent…|Lettura torrent…|Torrentdaten werden gelesen…|トレント情報を読込中…
+Looking for people sharing this torrent…|Procurando pares…|Buscando pares…|Recherche de pairs…|Ricerca di peer…|Suche nach Peers…|ピアを検索中…
+Reading the video's index…|Lendo índice do vídeo…|Leyendo índice del video…|Lecture de l’index vidéo…|Lettura indice video…|Videoindex wird gelesen…|動画の索引を読込中…
+Buffering… %.0f%%|Carregando… %.0f%%|Cargando… %.0f%%|Chargement… %.0f%%|Caricamento… %.0f%%|Puffern… %.0f%%|バッファ中… %.0f%%
+Ready|Pronto|Listo|Prêt|Pronto|Bereit|準備完了
+Ready to play.|Pronto para reproduzir.|Listo para reproducir.|Prêt pour la lecture.|Pronto per la riproduzione.|Wiedergabebereit.|再生準備完了。
+This torrent has several videos. Tap Videos to choose one.|Toque em Vídeos para escolher um arquivo.|Toca Videos para elegir un archivo.|Touchez Vidéos pour choisir un fichier.|Tocca Video per scegliere un file.|Unter Videos eine Datei wählen.|「動画」でファイルを選択してください。
+Checking for releases|Verificação de lançamentos|Buscar lanzamientos|Recherche de nouveautés|Verifica uscite|Neue Veröffentlichungen|新着チェック
+Automatic tests|Testes automáticos|Pruebas automáticas|Tests automatiques|Test automatici|Automatische Tests|自動テスト
+Connection|Conexão|Conexión|Connexion|Connessione|Verbindung|接続
+Storage and cache|Armazenamento e cache|Almacenamiento y caché|Stockage et cache|Spazio e cache|Speicher und Cache|ストレージとキャッシュ
+Video piece cache|Cache de partes de vídeo|Caché de partes de video|Cache des blocs vidéo|Cache segmenti video|Cache für Videoblöcke|動画ピースのキャッシュ
+About|Sobre|Acerca de|À propos|Informazioni|Info|このアプリについて
+Check when the app opens|Verificar ao abrir o app|Comprobar al abrir la app|Vérifier à l’ouverture|Controlla all’avvio|Beim Start prüfen|起動時に確認
+Use native player controls|Usar controles nativos do iOS|Usar controles nativos de iOS|Utiliser les commandes iOS|Usa controlli iOS|iOS-Steuerung verwenden|iOSの再生コントロールを使う
+Startup strategy|Estratégia de inicialização|Estrategia de inicio|Stratégie de démarrage|Strategia di avvio|Startstrategie|再生開始の設定
+Maximum video cache size|Limite do cache de vídeo|Límite de caché de video|Limite du cache vidéo|Limite cache video|Videocache-Limit|動画キャッシュ上限
+Video cache usage|Uso do cache de vídeo|Uso de caché de video|Cache vidéo utilisé|Cache video usata|Belegter Videocache|動画キャッシュ使用量
+Clear video cache|Limpar cache de vídeo|Borrar caché de video|Vider le cache vidéo|Svuota cache video|Videocache leeren|動画キャッシュを消去
+Cache torrent metadata|Salvar metadados de torrents|Guardar metadatos de torrents|Conserver les métadonnées|Salva metadati torrent|Torrent-Metadaten speichern|トレント情報を保存
+Cache video indexes|Salvar índices de vídeo|Guardar índices de video|Conserver les index vidéo|Salva indici video|Videoindizes speichern|動画の索引を保存
+Remember peer connections|Lembrar conexões com pares|Recordar conexiones con pares|Mémoriser les pairs|Ricorda connessioni peer|Peer-Verbindungen merken|ピア接続を記憶
+Maximum index cache size|Limite do cache de índices|Límite de caché de índices|Limite du cache d’index|Limite cache indici|Indexcache-Limit|索引キャッシュ上限
+Index cache usage|Uso do cache de índices|Uso de caché de índices|Cache d’index utilisé|Cache indici usata|Belegter Indexcache|索引キャッシュ使用量
+Clear index cache|Limpar cache de índices|Borrar caché de índices|Vider le cache d’index|Svuota cache indici|Indexcache leeren|索引キャッシュを消去
+Source diagnostics|Diagnóstico das fontes|Diagnóstico de fuentes|Diagnostic des sources|Diagnostica fonti|Quellendiagnose|検索元の診断
+Version|Versão|Versión|Version|Versione|Version|バージョン
+Test the connection to %@|Testar conexão com %@|Probar conexión con %@|Tester la connexion à %@|Prova connessione a %@|Verbindung zu %@ testen|%@への接続テスト
+Copy report|Copiar relatório|Copiar informe|Copier le rapport|Copia rapporto|Bericht kopieren|レポートをコピー
+Report copied|Relatório copiado|Informe copiado|Rapport copié|Rapporto copiato|Bericht kopiert|コピーしました
+Run all|Executar tudo|Ejecutar todo|Tout tester|Esegui tutti|Alle testen|すべて実行
+Export|Exportar|Exportar|Exporter|Esporta|Exportieren|書き出す
+Retry failed|Repetir falhas|Reintentar fallos|Réessayer|Riprova|Erneut testen|再試行
+Retry failed sources|Repetir fontes com falha|Reintentar fuentes fallidas|Retester les échecs|Riprova fonti non riuscite|Fehlgeschlagene erneut testen|失敗した検索元を再試行
+Log|Registro|Registro|Journal|Registro|Protokoll|ログ
+This session|Sessão atual|Sesión actual|Session actuelle|Sessione attuale|Aktuelle Sitzung|今回
+Session before|Sessão anterior|Sesión anterior|Session précédente|Sessione precedente|Vorherige Sitzung|前回
+Log copied|Registro copiado|Registro copiado|Journal copié|Registro copiato|Protokoll kopiert|ログをコピーしました
+Balanced · 10 s|Equilibrado · 10 s|Equilibrado · 10 s|Équilibré · 10 s|Bilanciato · 10 s|Ausgewogen · 10 s|標準 · 10秒
+Fast · 5 s|Rápido · 5 s|Rápido · 5 s|Rapide · 5 s|Veloce · 5 s|Schnell · 5 s|高速 · 5秒
+Stable · 20 s|Estável · 20 s|Estable · 20 s|Stable · 20 s|Stabile · 20 s|Stabil · 20 s|安定 · 20秒
+Custom · %@ s|Personalizado · %@ s|Personalizado · %@ s|Personnalisé · %@ s|Personalizzato · %@ s|Eigene Wahl · %@ s|カスタム · %@秒
+Custom buffer in seconds|Buffer personalizado em segundos|Búfer en segundos|Tampon en secondes|Buffer in secondi|Puffer in Sekunden|バッファ秒数
+Use custom|Usar personalizado|Personalizar|Personnaliser|Personalizza|Übernehmen|適用
+Clear video cache?|Limpar cache de vídeo?|¿Borrar caché de video?|Vider le cache vidéo ?|Svuotare la cache video?|Videocache leeren?|動画キャッシュを消去しますか？
+Clear index cache?|Limpar cache de índices?|¿Borrar caché de índices?|Vider le cache d’index ?|Svuotare la cache indici?|Indexcache leeren?|索引キャッシュを消去しますか？
+Choose at least one piece, or type something to search for.|Selecione parte do título ou digite uma busca.|Elige parte del título o escribe una búsqueda.|Sélectionnez une partie du titre ou saisissez une recherche.|Scegli parte del titolo o digita una ricerca.|Titelteile wählen oder Suchbegriff eingeben.|タイトルの一部を選択するか検索語を入力してください。
+Choose at least one piece of the title, or type a search.|Selecione parte do título ou digite uma busca.|Elige parte del título o escribe una búsqueda.|Sélectionnez une partie du titre ou saisissez une recherche.|Scegli parte del titolo o digita una ricerca.|Titelteile wählen oder Suchbegriff eingeben.|タイトルの一部を選択するか検索語を入力してください。
+“%@” uses this same search.|“%@” usa a mesma busca.|“%@” usa la misma búsqueda.|« %@ » utilise la même recherche.|“%@” usa la stessa ricerca.|„%@“ verwendet dieselbe Suche.|「%@」は同じ検索を使用しています。
+Following %@|Seguindo %@|Siguiendo %@|Suivi de %@|Segui %@|Abonniert: %@|%@ をフォロー中
+Leave out the episode number, or the search will only find that one episode.|Omita o número para buscar todos os episódios.|Omite el número para buscar todos los episodios.|Omettez le numéro pour chercher tous les épisodes.|Ometti il numero per cercare tutti gli episodi.|Für alle Folgen die Folgennummer weglassen.|全話を検索するには話数を除いてください。
+Sources:|Fontes:|Fuentes:|Sources :|Fonti:|Quellen:|検索元:
+The iPad 2 has no hardware support for HEVC, 10-bit, AV1 or 4K video. Hiding goes by the title, so it misses files that don't say.|O iPad 2 não tem suporte de hardware para esses formatos.|El iPad 2 no admite estos formatos por hardware.|L’iPad 2 ne décode pas ces formats matériellement.|iPad 2 non supporta questi formati via hardware.|Das iPad 2 unterstützt diese Formate nicht per Hardware.|iPad 2はこれらの形式のハードウェア再生に非対応です。
+Nothing found. Turn off a piece or change the sources.|Nada encontrado. Tente menos palavras ou outras fontes.|Sin resultados. Prueba menos palabras u otras fuentes.|Aucun résultat. Essayez moins de mots ou d’autres sources.|Nessun risultato. Prova meno parole o altre fonti.|Keine Treffer. Weniger Begriffe oder andere Quellen versuchen.|結果なし。検索語を減らすか検索元を変更してください。
+Nothing found. Try fewer words, another spelling or another category.|Nada encontrado. Tente menos palavras ou outras fontes.|Sin resultados. Prueba menos palabras u otras fuentes.|Aucun résultat. Essayez moins de mots ou d’autres sources.|Nessun risultato. Prova meno parole o altre fonti.|Keine Treffer. Weniger Begriffe oder andere Quellen versuchen.|結果なし。検索語を減らすか検索元を変更してください。
+Unknown title|Título desconhecido|Título desconocido|Titre inconnu|Titolo sconosciuto|Unbekannter Titel|タイトル不明
+OPEN NOW|ABERTO|ABIERTO|OUVERT|APERTO|OFFEN|再生中
+Nothing here yet.\n\nThe videos you open appear here, with the point where you stopped.|Os vídeos abertos e as posições de reprodução aparecerão aqui.|Aquí aparecerán los videos abiertos y su progreso.|Les vidéos ouvertes et leur progression apparaîtront ici.|Qui vedrai i video aperti e i punti di ripresa.|Hier erscheinen geöffnete Videos mit Wiedergabeposition.|開いた動画と再生位置がここに表示されます。
+The links and the points where you stopped are removed. The current video and episode marks in Following are kept.|Os links e posições serão apagados. O vídeo atual e as marcações em Seguindo serão mantidos.|Se borrarán enlaces y posiciones. Se conservan el video actual y las marcas de Siguiendo.|Liens et positions seront effacés. La vidéo en cours et les épisodes marqués seront conservés.|Link e posizioni saranno cancellati. Restano il video attuale e gli episodi segnati.|Links und Positionen werden gelöscht. Aktuelles Video und Markierungen bleiben erhalten.|リンクと再生位置を削除します。現在の動画と視聴済みの印は保持されます。
+Title and source tags can be incomplete. Languages may describe subtitles. The iPad 2 filter hides likely incompatible formats but cannot guarantee playback. Sizes use 1024 MiB per GiB.|As etiquetas podem estar incompletas. O idioma pode ser da legenda. O filtro não garante reprodução. 1 GiB = 1024 MiB.|Los datos pueden ser incompletos. El idioma puede ser de subtítulos. No se garantiza la reproducción. 1 GiB = 1024 MiB.|Données parfois incomplètes. La langue peut désigner les sous-titres. Lecture non garantie. 1 GiB = 1024 MiB.|Dati talvolta incompleti. La lingua può indicare i sottotitoli. Riproduzione non garantita. 1 GiB = 1024 MiB.|Angaben können fehlen oder Untertitel betreffen. Wiedergabe nicht garantiert. 1 GiB = 1024 MiB.|タグは不完全な場合があり、言語は字幕を指すことがあります。再生保証はありません。1 GiB = 1024 MiB
+These options apply to the results returned by the selected sources.|Aplicado aos resultados das fontes selecionadas.|Se aplica a las fuentes seleccionadas.|S’applique aux sources choisies.|Si applica alle fonti scelte.|Gilt für ausgewählte Quellen.|選択した検索元の結果に適用します。
+The session before this one left no log.|Nenhum registro nesta sessão.|No hay registro en esta sesión.|Aucun journal pour cette session.|Nessun registro per la sessione.|Kein Protokoll für diese Sitzung.|このセッションのログはありません。
+Nothing yet. The log starts when you open a video.|Nenhum registro nesta sessão.|No hay registro en esta sesión.|Aucun journal pour cette session.|Nessun registro per la sessione.|Kein Protokoll für diese Sitzung.|このセッションのログはありません。
+Swipe vertically on the left for brightness or on the right for video volume. Pinch to switch between Fit and Fill. Sleep pauses playback.|Deslize à esquerda para brilho e à direita para volume. Use a pinça para ajustar ou preencher. O temporizador pausa o vídeo.|Desliza a la izquierda para brillo y a la derecha para volumen. Pellizca para ajustar o rellenar. El temporizador pausa el video.|Balayez à gauche pour la luminosité, à droite pour le volume. Pincez pour ajuster. La minuterie met en pause.|Scorri a sinistra per la luminosità, a destra per il volume. Pizzica per adattare. Il timer mette in pausa.|Links wischen für Helligkeit, rechts für Lautstärke. Mit zwei Fingern zoomen. Der Timer pausiert das Video.|左側で明るさ、右側で音量を調整。ピンチで表示を切り替えます。タイマーで一時停止します。
+No selectable tracks. Scroll down to attach an external file. Text embedded in the picture cannot be changed.|Sem faixas. Escolha um arquivo abaixo. Legendas gravadas na imagem não podem ser alteradas.|Sin pistas. Elige un archivo abajo. Los subtítulos incrustados en la imagen no son editables.|Aucune piste. Ajoutez un fichier ci-dessous. Le texte incrusté dans l’image est fixe.|Nessuna traccia. Scegli un file sotto. Il testo impresso sul video è fisso.|Keine Spuren. Unten Datei auswählen. Eingebrannter Text ist unveränderlich.|トラックなし。下でファイルを追加できます。映像に焼き付けた字幕は変更できません。
+Choose a preferred language for automatic selection. A manual track overrides it for this playback. Local settings include size and position.|A escolha manual vale para esta reprodução. As preferências locais incluem tamanho e posição.|La selección manual se aplica a esta reproducción. Se guardan tamaño y posición.|Le choix manuel vaut pour cette lecture. Taille et position sont mémorisées.|La scelta manuale vale per questa riproduzione. Dimensione e posizione vengono salvate.|Manuelle Auswahl gilt für diese Wiedergabe. Größe und Position werden lokal gespeichert.|手動選択は今回のみ有効です。サイズと位置も保存されます。
+Open an SRT or VTT file in TorrentFeed or put it in Documents/Subtitles. Attach it here for this video only. Maximum 2 MiB.|Abra um SRT ou VTT no TorrentFeed ou copie para Documents/Subtitles. Limite de 2 MiB por arquivo.|Abre un SRT o VTT en TorrentFeed o cópialo a Documents/Subtitles. Máximo 2 MiB.|Ouvrez un SRT ou VTT dans TorrentFeed ou copiez-le dans Documents/Subtitles. Maximum 2 MiB.|Apri SRT o VTT con TorrentFeed o copia in Documents/Subtitles. Massimo 2 MiB.|SRT oder VTT in TorrentFeed öffnen oder nach Documents/Subtitles kopieren. Maximal 2 MiB.|SRTまたはVTTをTorrentFeedで開くかDocuments/Subtitlesにコピーします。最大2 MiB。
+Open an SRT or VTT file in TorrentFeed first, or copy it into Documents/Subtitles.|Abra um SRT ou VTT no TorrentFeed ou copie para Documents/Subtitles. Limite de 2 MiB por arquivo.|Abre un SRT o VTT en TorrentFeed o cópialo a Documents/Subtitles. Máximo 2 MiB.|Ouvrez un SRT ou VTT dans TorrentFeed ou copiez-le dans Documents/Subtitles. Maximum 2 MiB.|Apri SRT o VTT con TorrentFeed o copia in Documents/Subtitles. Massimo 2 MiB.|SRT oder VTT in TorrentFeed öffnen oder nach Documents/Subtitles kopieren. Maximal 2 MiB.|SRTまたはVTTをTorrentFeedで開くかDocuments/Subtitlesにコピーします。最大2 MiB。
++ moves the text up, − moves it down. 0% is the bottom of the screen.|+ sobe, − desce. 0% é a borda inferior.|+ sube, − baja. 0% es el borde inferior.|+ monte, − descend. 0 % en bas.|+ alza, − abbassa. 0% in basso.|+ höher, − tiefer. 0 % am unteren Rand.|＋で上、−で下。0%は画面下端です。
++ shows text later, − earlier. Delay is saved for this video.|+ atrasa, − adianta. Salvo por vídeo.|+ retrasa, − adelanta. Se guarda por video.|+ retarde, − avance. Enregistré par vidéo.|+ ritarda, − anticipa. Salvato per video.|+ später, − früher. Pro Video gespeichert.|＋で遅く、−で早く。動画ごとに保存します。
+In progress · %ld%% · %@|Em andamento · %ld%% · %@|En curso · %ld%% · %@|En cours · %ld%% · %@|In corso · %ld%% · %@|Angefangen · %ld%% · %@|視聴中 · %ld%% · %@
+Continue watching  ·|Continuar ·|Continuar ·|Reprendre ·|Riprendi ·|Fortsetzen ·|再開 ·
+Play next episode  ·|Próximo episódio ·|Siguiente episodio ·|Épisode suivant ·|Prossimo episodio ·|Nächste Folge ·|次の話 ·
+Update all videos?|Atualizar todos os vídeos?|¿Actualizar todos los videos?|Modifier toutes les vidéos ?|Aggiornare tutti i video?|Alle Videos ändern?|すべての動画を更新しますか？
+This resets individual resume points.|Isso redefine as posições de reprodução.|Se restablecerán las posiciones de reproducción.|Les positions de reprise seront réinitialisées.|I punti di ripresa saranno azzerati.|Wiedergabepositionen werden zurückgesetzt.|各再生位置がリセットされます。
+This video has no sound that the app can play.|Nenhuma faixa de áudio compatível.|Sin audio compatible.|Aucune piste audio compatible.|Nessuna traccia audio compatibile.|Keine kompatible Tonspur.|対応する音声がありません。
+The video is still opening.|Abrindo vídeo…|Abriendo video…|Ouverture de la vidéo…|Apertura video…|Video wird geöffnet…|動画を開いています…
+This video has only one sound track.|Só há uma faixa de áudio.|Solo hay una pista de audio.|Une seule piste audio.|Una sola traccia audio.|Nur eine Tonspur.|音声トラックは1つだけです。
+Rewind|Retroceder|Retroceder|Reculer|Indietro|Zurück|戻る
+Advance|Avançar|Avanzar|Avancer|Avanti|Vorwärts|進む
+File ·|Arquivo ·|Archivo ·|Fichier ·|File ·|Datei ·|ファイル ·
+Choose a valid SRT or WebVTT file up to 2 MiB.|Escolha um SRT ou WebVTT válido de até 2 MiB.|Elige un SRT o WebVTT válido de hasta 2 MiB.|Choisissez un SRT ou WebVTT valide de 2 MiB maximum.|Scegli un SRT o WebVTT valido fino a 2 MiB.|Gültige SRT- oder WebVTT-Datei bis 2 MiB wählen.|2 MiB以下の有効なSRTまたはWebVTTを選択してください。
+Unknown error|Erro desconhecido|Error desconocido|Erreur inconnue|Errore sconosciuto|Unbekannter Fehler|不明なエラー
+The iPad couldn't play this video|O iPad não pôde reproduzir o vídeo|El iPad no pudo reproducir el video|Lecture impossible sur cet iPad|Impossibile riprodurre il video|Video nicht abspielbar|この動画は再生できません
+Enable a source in Settings to refresh.|Ative uma fonte nos Ajustes.|Activa una fuente en Ajustes.|Activez une source dans Réglages.|Attiva una fonte in Impostazioni.|Quelle in Einstellungen aktivieren.|設定で検索元を有効にしてください。
+No sources enabled. Turn on a source in Settings.|Ative uma fonte nos Ajustes.|Activa una fuente en Ajustes.|Activez une source dans Réglages.|Attiva una fonte in Impostazioni.|Quelle in Einstellungen aktivieren.|設定で検索元を有効にしてください。
+Enable a source in Settings first.|Ative uma fonte nos Ajustes.|Activa una fuente en Ajustes.|Activez une source dans Réglages.|Attiva una fonte in Impostazioni.|Quelle in Einstellungen aktivieren.|設定で検索元を有効にしてください。
+Your filters hide every result. Change them in Filter.|Todos os resultados foram ocultados pelos filtros.|Los filtros ocultan todos los resultados.|Les filtres masquent tous les résultats.|I filtri nascondono tutti i risultati.|Die Filter blenden alle Ergebnisse aus.|フィルターですべての結果が非表示です。
+Every result is in a format you chose to hide.|Todos os resultados foram ocultados pelos filtros.|Los filtros ocultan todos los resultados.|Les filtres masquent tous les résultats.|I filtri nascondono tutti i risultati.|Die Filter blenden alle Ergebnisse aus.|フィルターですべての結果が非表示です。
+No results yet. Pull down to check again, or tap Edit search.|Puxe para atualizar ou edite a busca.|Desliza para actualizar o edita la búsqueda.|Tirez pour actualiser ou modifiez la recherche.|Scorri per aggiornare o modifica la ricerca.|Zum Aktualisieren ziehen oder Suche bearbeiten.|下に引いて更新するか検索を編集してください。
+Hide HEVC, 10-bit, AV1 and 4K again|Ocultar formatos incompatíveis|Ocultar formatos incompatibles|Masquer les formats incompatibles|Nascondi formati incompatibili|Inkompatible Formate ausblenden|非対応形式を隠す
+%ld hidden (HEVC, 10-bit, AV1 or 4K). Show them|Mostrar %ld ocultos|Mostrar %ld ocultos|Afficher les %ld masqués|Mostra %ld nascosti|%ld ausgeblendete anzeigen|非表示の%ld件を表示
+Missing from feed|Ausente da fonte|Ausente en la fuente|Absent du flux|Assente nel feed|Fehlt im Feed|配信元になし
+No magnet available|Link magnético indisponível|Enlace magnet no disponible|Lien magnet indisponible|Link magnet non disponibile|Magnet-Link fehlt|マグネットリンクなし
+This entry has no magnet link|Link magnético indisponível|Enlace magnet no disponible|Lien magnet indisponible|Link magnet non disponibile|Magnet-Link fehlt|マグネットリンクなし
+Choose a source in Sources.|Escolha uma fonte em Fontes.|Elige una fuente en Fuentes.|Choisissez une source.|Scegli una fonte.|Quelle auswählen.|検索元を選択してください。
+Search for a title. Tap Play to watch, tap a title for options, or hold it to copy its magnet link.|Busque um título. Toque em Reproduzir para assistir, no título para ver opções ou segure para copiar o link.|Busca un título. Toca Reproducir para verlo, el título para ver opciones o mantenlo pulsado para copiar el enlace.|Recherchez un titre. Touchez Lire pour regarder, le titre pour les options ou maintenez-le pour copier le lien.|Cerca un titolo. Tocca Riproduci per guardare, il titolo per le opzioni o tieni premuto per copiare il link.|Titel suchen. Zum Ansehen auf Abspielen tippen, für Optionen auf den Titel. Gedrückt halten zum Kopieren.|タイトルを検索します。再生で視聴、タイトルで操作、長押しでリンクをコピーします。
+Collapse releases|Recolher versões|Contraer versiones|Replier les versions|Comprimi versioni|Versionen zuklappen|リリースを閉じる
+Show releases, preferred first|Mostrar versões|Mostrar versiones|Afficher les versions|Mostra versioni|Versionen anzeigen|リリースを表示
+✓ Selected|✓ Selecionado|✓ Seleccionado|✓ Sélectionné|✓ Selezionato|✓ Ausgewählt|✓ 選択済み
+○ Select|○ Selecionar|○ Seleccionar|○ Sélectionner|○ Seleziona|○ Auswählen|○ 選択
+Saved torrent|Torrent salvo|Torrent guardado|Torrent enregistré|Torrent salvato|Gespeicherter Torrent|保存済みトレント
+%@ of %@  ·  %.0f%%|%@ de %@ · %.0f%%|%@ de %@ · %.0f%%|%@ sur %@ · %.0f%%|%@ di %@ · %.0f%%|%@ von %@ · %.0f%%|%@ / %@ · %.0f%%
+Latest · %@|Recente · %@|Reciente · %@|Récent · %@|Recente · %@|Neu · %@|最新 · %@
+★ Favorites|★ Favoritos|★ Favoritos|★ Favoris|★ Preferiti|★ Favoriten|★ お気に入り
+☆ Favorites|☆ Favoritos|☆ Favoritos|☆ Favoris|☆ Preferiti|☆ Favoriten|☆ お気に入り
+Manual order · All items|Ordem manual · Todos|Orden manual · Todos|Ordre manuel · Tout|Ordine manuale · Tutti|Manuell · Alle|手動順 · すべて
+Tap + to find a movie or series to follow.|Toque em + para seguir um filme ou série.|Toca + para seguir una película o serie.|Touchez + pour suivre un film ou une série.|Tocca + per seguire film o serie.|Mit + Film oder Serie abonnieren.|＋で映画やシリーズをフォローできます。
+No matching favorites. Tap ★ Favorites to show all.|Toque em ★ Favoritos para mostrar tudo.|Toca ★ Favoritos para ver todo.|Touchez ★ Favoris pour tout voir.|Tocca ★ Preferiti per mostrare tutto.|★ Favoriten antippen, um alle zu sehen.|★ お気に入りをタップしてすべてを表示。
+No matches. Try another title.|Sem resultados. Tente outro título.|Sin resultados. Prueba otro título.|Aucun résultat. Essayez un autre titre.|Nessun risultato. Prova un altro titolo.|Keine Treffer. Anderen Titel versuchen.|別のタイトルで検索してください。
+Sort within sections · Pinned items first|Ordenar por seção · Fixados primeiro|Orden por sección · Fijados primero|Tri par rubrique · Épinglés en tête|Ordine per sezione · Fissati prima|Je Bereich sortieren · Angeheftete zuerst|セクションごとに並べ替え · 固定を優先
+Remove %@ items? Playback history is kept.|Remover %@ itens? O histórico será mantido.|¿Quitar %@ elementos? Se conserva el historial.|Retirer %@ éléments ? Historique conservé.|Rimuovere %@ elementi? La cronologia resta.|%@ Einträge entfernen? Verlauf bleibt erhalten.|%@件を削除しますか？履歴は保持されます。
+1 search couldn't be checked|Falha ao verificar uma busca|Falló una búsqueda|Une recherche a échoué|Una ricerca non riuscita|Eine Suche fehlgeschlagen|検索1件に失敗
+%ld searches couldn't be checked|Falha ao verificar %ld buscas|Fallaron %ld búsquedas|%ld recherches ont échoué|%ld ricerche non riuscite|%ld Suchen fehlgeschlagen|検索%ld件に失敗
+Name unchanged. Enter a nonempty name.|Digite um nome não vazio.|Escribe un nombre.|Saisissez un nom.|Inserisci un nome.|Namen eingeben.|名前を入力してください。
+Enable this source first.|Ative esta fonte primeiro.|Activa esta fuente primero.|Activez cette source.|Attiva prima questa fonte.|Quelle zuerst aktivieren.|先に検索元を有効にしてください。
+Connecting to %@…|Conectando a %@…|Conectando a %@…|Connexion à %@…|Connessione a %@…|Verbinden mit %@…|%@に接続中…
+Small iOS pop-ups, such as the category menu, stay light in every mode.|Alguns menus do iOS permanecem claros.|Algunos menús de iOS permanecen claros.|Certains menus iOS restent clairs.|Alcuni menu iOS restano chiari.|Einige iOS-Menüs bleiben hell.|一部のiOSメニューはライト表示のままです。
+Checks each saved search when you open the app, at most once every 15 minutes. Pull down on the list to check at any time.|Ao abrir, verifica buscas salvas a cada 15 minutos no máximo. Puxe para atualizar manualmente.|Al abrir, comprueba las búsquedas cada 15 minutos como máximo. Desliza para actualizar.|Vérifie les recherches à l’ouverture, au plus toutes les 15 min. Tirez pour actualiser.|Verifica le ricerche all’avvio, al massimo ogni 15 minuti. Scorri per aggiornare.|Prüft Suchen beim Start höchstens alle 15 Minuten. Zum Aktualisieren ziehen.|起動時に保存した検索を確認します（最短15分間隔）。下に引くと更新します。
+TorrentFeed puts the seek bar below the playback buttons. Enable native controls to use the iOS layout the next time you open a video. Startup strategy applies to the next video. Presets adapt to the connection. Custom keeps your target fixed.|Os controles e a estratégia valem para o próximo vídeo. O modo personalizado usa um tempo fixo.|Los controles y la estrategia se aplican al siguiente video. El modo personalizado usa un tiempo fijo.|Les commandes et la stratégie s’appliquent à la prochaine vidéo. Le mode personnalisé utilise un délai fixe.|Controlli e strategia dal prossimo video. La modalità personalizzata usa un tempo fisso.|Steuerung und Startstrategie gelten ab dem nächsten Video. Eigene Werte bleiben fest.|次の動画から操作と開始設定を適用します。カスタムでは固定時間を使います。
+Disabled sources are excluded from searches and refreshes. Saved results and history stay on this iPad. EZTV uses TVmaze (tvmaze.com) for show IDs. Enter an IMDb ID to skip that lookup.|Desativar fontes preserva o histórico e os resultados salvos. O EZTV consulta o TVmaze, exceto com ID IMDb.|Desactivar fuentes conserva el historial y resultados. EZTV consulta TVmaze salvo con ID de IMDb.|Historique et résultats restent enregistrés. EZTV utilise TVmaze sauf avec un identifiant IMDb.|Cronologia e risultati restano salvati. EZTV usa TVmaze salvo con ID IMDb.|Verlauf und Ergebnisse bleiben erhalten. EZTV nutzt TVmaze außer bei IMDb-ID.|検索元を無効にしても履歴と保存結果は残ります。EZTVはIMDb IDがない場合TVmazeを使用します。
+Run all tests enabled sources, duplicate handling, advanced filters and release grouping. No video downloads or playback.|Testa fontes ativas, filtros, duplicatas e agrupamento sem baixar vídeos.|Prueba fuentes, filtros, duplicados y grupos sin descargar videos.|Teste les sources, filtres, doublons et groupes sans télécharger de vidéo.|Verifica fonti, filtri, duplicati e gruppi senza scaricare video.|Testet Quellen, Filter, Duplikate und Gruppen ohne Videodownload.|動画をダウンロードせずに検索元、フィルター、重複とグループをテストします。
+If something doesn't load, run the test and copy the report.|Em caso de falha, execute o teste e copie o relatório.|Si falla, ejecuta la prueba y copia el informe.|En cas d’échec, lancez le test et copiez le rapport.|In caso di errore esegui il test e copia il rapporto.|Bei Fehlern Test ausführen und Bericht kopieren.|問題があればテストを実行しレポートをコピーしてください。
+The shared limit includes metadata, indexes and connection data. Public peer addresses expire after 6 hours, DHT nodes and tracker preferences after 24 hours. Turn off Remember peer connections to erase connection data. Clearing this cache keeps Following, file lists, History and watched status. Active playback can finish reading its open index.|Inclui metadados, índices e conexões. Pares expiram em 6 h e dados de DHT e rastreadores em 24 h. Desative a memorização para apagar conexões. Limpar mantém histórico e progresso.|Incluye metadatos, índices y conexiones. Los pares caducan en 6 h y DHT y rastreadores en 24 h. Desactiva el recuerdo para borrar conexiones. Se conserva el progreso.|Métadonnées, index et connexions. Expiration des pairs après 6 h, DHT et trackers après 24 h. Désactivez la mémorisation pour effacer les connexions. Progression conservée.|Metadati, indici e connessioni. Peer conservati 6 ore, DHT e tracker 24 ore. Disattiva la memoria per cancellare le connessioni. I progressi restano.|Metadaten, Indizes und Verbindungen. Peers verfallen nach 6 Std., DHT und Tracker nach 24 Std. Speichern deaktivieren, um Verbindungen zu löschen. Fortschritt bleibt.|メタデータ、索引、接続を含みます。ピアは6時間、DHTとトラッカーは24時間で期限切れ。記憶をオフにすると接続を消去。進捗は保持します。
+For Following only. Keeps opening pieces and about one minute near your playback position when available. Removing the last matching follow removes its pieces. Tap usage to refresh. Clearing these pieces keeps video indexes, History and watched status.|Apenas para Seguindo. Guarda o início e cerca de um minuto perto da pausa. Remover o último vínculo apaga as partes. Limpar mantém os índices e o histórico.|Solo para Siguiendo. Guarda el inicio y un minuto cerca de la pausa. Al dejar de seguir se borran las partes. Se conservan índices e historial.|Suivis uniquement. Conserve le début et environ une minute près de la pause. Supprimer le dernier suivi efface les blocs. Index et historique conservés.|Solo seguiti. Conserva inizio e circa un minuto vicino alla pausa. Rimuovendo l’ultimo elemento si cancellano i segmenti. Indici e cronologia restano.|Nur für Abos. Speichert Anfang und etwa eine Minute um die Pause. Entfernen des letzten Abos löscht die Blöcke. Indizes und Verlauf bleiben.|フォローのみ。冒頭と停止位置付近の約1分間を保持します。最後のフォロー解除でピースを削除。索引と履歴は保持します。
+Fast can start sooner. Stable buffers more to reduce pauses. For a fixed target, enter 3 to 60 seconds and tap Use custom.|Rápido inicia antes. Estável armazena mais para evitar pausas.|Rápido inicia antes. Estable carga más para reducir pausas.|Rapide démarre plus tôt. Stable réduit les pauses.|Veloce avvia prima. Stabile riduce le pause.|Schnell startet früher. Stabil puffert mehr.|高速は早く開始、安定は多めに読み込みます。
+Strategy unchanged. Enter 3 to 60 whole seconds.|Digite um inteiro de 3 a 60 segundos.|Introduce de 3 a 60 segundos enteros.|Saisissez de 3 à 60 secondes entières.|Inserisci da 3 a 60 secondi interi.|3 bis 60 ganze Sekunden eingeben.|3～60秒の整数を入力してください。
+Remove saved video pieces? Indexes, Following and History are kept.|Apagar partes de vídeo? Os índices, Seguindo e Histórico serão mantidos.|¿Borrar partes de video? Se conservan índices, seguimientos e historial.|Effacer les blocs vidéo ? Index, suivis et historique conservés.|Eliminare i segmenti? Indici, seguiti e cronologia restano.|Videoblöcke löschen? Indizes, Abos und Verlauf bleiben.|動画ピースを削除しますか？索引、フォロー、履歴は保持します。
+This removes metadata, indexes and connection data. Saved video pieces are kept.|Apaga metadados, índices e conexões. Mantém as partes de vídeo.|Borra metadatos, índices y conexiones. Conserva las partes de video.|Efface métadonnées, index et connexions. Blocs vidéo conservés.|Elimina metadati, indici e connessioni. I segmenti video restano.|Löscht Metadaten, Indizes und Verbindungen. Videoblöcke bleiben.|メタデータ、索引、接続を消去し、動画ピースは残します。
+Enter a limit between 25 and 2000 MB. Reducing the limit removes older entries.|Use 25 a 2000 MB. Reduzir o limite remove itens antigos.|Usa de 25 a 2000 MB. Reducir el límite elimina datos antiguos.|De 25 à 2000 Mo. Réduire la limite supprime les anciennes entrées.|Da 25 a 2000 MB. Ridurre il limite elimina i dati meno recenti.|25 bis 2000 MB. Verkleinern löscht ältere Einträge.|25～2000 MB。上限を下げると古い項目を削除します。
+Limit unchanged. Enter 25 to 2000 MB.|Use 25 a 2000 MB. Reduzir o limite remove itens antigos.|Usa de 25 a 2000 MB. Reducir el límite elimina datos antiguos.|De 25 à 2000 Mo. Réduire la limite supprime les anciennes entrées.|Da 25 a 2000 MB. Ridurre il limite elimina i dati meno recenti.|25 bis 2000 MB. Verkleinern löscht ältere Einträge.|25～2000 MB。上限を下げると古い項目を削除します。
+The temporary download for “%@” will be deleted. Saved cache entries and your progress are kept.|O download temporário de “%@” será apagado. Cache e histórico serão mantidos.|Se borrará la descarga temporal de “%@”. Se conservan caché e historial.|Le téléchargement temporaire de « %@ » sera effacé. Cache et historique conservés.|Il download temporaneo di “%@” sarà eliminato. Cache e cronologia restano.|Temporärer Download von „%@“ wird gelöscht. Cache und Verlauf bleiben.|「%@」の一時データを削除し、キャッシュと履歴は保持します。
+The video engine didn't start|Falha ao iniciar a reprodução|Error al iniciar la reproducción|Échec du démarrage|Avvio non riuscito|Start fehlgeschlagen|再生開始に失敗
+See the log in Settings.|Veja o registro nos Ajustes.|Consulta el registro en Ajustes.|Consultez le journal des réglages.|Controlla il registro in Impostazioni.|Protokoll in Einstellungen prüfen.|設定のログを確認してください。
+Can't open this link|Não foi possível abrir o link|No se pudo abrir el enlace|Lien impossible à ouvrir|Impossibile aprire il link|Link kann nicht geöffnet werden|リンクを開けません
+Ready to play:|Pronto para reproduzir:|Listo para reproducir:|Prêt à lire :|Pronto per riprodurre:|Bereit:|再生準備完了:
+Several videos in|Vários vídeos em|Varios videos en|Plusieurs vidéos dans|Più video in|Mehrere Videos in|複数の動画:
+The video didn't open:|Erro ao abrir o vídeo:|Error al abrir el video:|Erreur de lecture :|Errore video:|Videofehler:|動画エラー:
+Nothing is open.\n\nTap Play on a result in Following or Search, or paste a magnet link above and tap Start.|Toque em Reproduzir em Seguindo ou Buscar ou cole um link magnético acima e toque em Iniciar.|Toca Reproducir en Siguiendo o Buscar, o pega un enlace magnet y toca Iniciar.|Touchez Lire dans Suivis ou Recherche, ou collez un lien magnet et touchez Démarrer.|Tocca Riproduci in Seguiti o Cerca, oppure incolla un link magnet e tocca Avvia.|In Abonniert oder Suche auf Abspielen tippen oder Magnet-Link einfügen und Starten wählen.|フォローや検索から再生するか、マグネットリンクを貼り付けて開始してください。
+The iPad 2 can't play %@|O iPad 2 não reproduz %@|El iPad 2 no reproduce %@|Format non pris en charge : %@|iPad 2 non riproduce %@|iPad 2 unterstützt %@ nicht|iPad 2は%@に非対応です
+The title says this video is in that format. Look for an H.264 (x264) version in 1080p or less.|Procure uma versão H.264 (x264).|Busca una versión H.264 (x264).|Cherchez une version H.264 (x264).|Cerca una versione H.264 (x264).|Nach H.264 (x264) suchen.|H.264（x264）版を探してください。
+Try anyway|Tentar mesmo assim|Intentar de todos modos|Essayer quand même|Prova comunque|Trotzdem versuchen|試す
+NEW|NOVO|NUEVO|NOUVEAU|NUOVO|NEU|新着
+Tap Run all to search every enabled source with built-in queries. Keep this screen open.\n\nThe latest report replaces the previous one. It contains technical details and result counts. Your searches, history and magnet links are excluded. No videos are downloaded.|Execute todos os testes e mantenha a tela aberta. O relatório substitui o anterior e não inclui buscas pessoais, histórico ou links. Nenhum vídeo é baixado.|Ejecuta todo y deja la pantalla abierta. El informe sustituye al anterior y excluye búsquedas personales, historial y enlaces. No se descargan videos.|Lancez les tests et gardez cet écran ouvert. Le rapport remplace le précédent sans recherches personnelles, historique ni liens. Aucune vidéo téléchargée.|Esegui tutti i test mantenendo aperta la schermata. Il rapporto sostituisce il precedente senza ricerche, cronologia o link personali. Nessun video scaricato.|Alle Tests starten und Bildschirm offen lassen. Der Bericht ersetzt den vorherigen ohne persönliche Suchen, Verlauf oder Links. Kein Videodownload.|画面を開いたまますべて実行してください。以前のレポートを置き換えます。検索履歴やリンクは含まず、動画もダウンロードしません。
+Could not save the report. Use Copy.|Erro ao salvar. Use Copiar.|Error al guardar. Usa Copiar.|Échec de l’enregistrement. Utilisez Copier.|Salvataggio fallito. Usa Copia.|Speichern fehlgeschlagen. Kopieren verwenden.|保存できません。コピーしてください。
+Drag the handles to reorder sections. Empty sections are hidden automatically. Changes are saved immediately.|Arraste para reordenar. Seções vazias ficam ocultas. Salvamento automático.|Arrastra para reordenar. Se ocultan secciones vacías. Guardado automático.|Faites glisser pour réordonner. Rubriques vides masquées. Enregistrement automatique.|Trascina per riordinare. Sezioni vuote nascoste. Salvataggio automatico.|Zum Sortieren ziehen. Leere Bereiche werden ausgeblendet. Automatische Speicherung.|ドラッグで並べ替えます。空の項目は非表示で、変更は自動保存されます。
+No visible items. Tap Customize to check your sections.|Sem itens visíveis. Toque em Personalizar.|No hay elementos visibles. Toca Personalizar.|Aucun élément visible. Touchez Personnaliser.|Nessun elemento. Tocca Personalizza.|Nichts sichtbar. Anpassen antippen.|項目なし。カスタマイズをタップしてください。
+Welcome to TorrentFeed\n\nUse Search to follow a title or start watching.|Boas-vindas ao TorrentFeed! Use Buscar para seguir ou assistir.|Te damos la bienvenida a TorrentFeed. Usa Buscar para seguir o ver videos.|Bienvenue dans TorrentFeed. Utilisez Recherche pour suivre ou regarder.|Benvenuto in TorrentFeed. Usa Cerca per seguire o guardare.|Willkommen bei TorrentFeed. Über die Suche abonnieren oder ansehen.|TorrentFeedへようこそ。検索からフォローや再生ができます。
+Close player|Fechar player|Cerrar reproductor|Fermer le lecteur|Chiudi lettore|Player schließen|プレーヤーを閉じる
+Lock player|Bloquear player|Bloquear reproductor|Verrouiller le lecteur|Blocca lettore|Player sperren|プレーヤーをロック
+Video position|Posição do vídeo|Posición del video|Position vidéo|Posizione video|Videoposition|再生位置
+Apply saves the selected enabled sources for this search only. Disabled sources are excluded.|Aplicar salva as fontes ativas apenas para esta busca.|Aplicar guarda las fuentes activas para esta búsqueda.|Appliquer enregistre les sources actives pour cette recherche.|Applica salva le fonti attive per questa ricerca.|Anwenden speichert aktive Quellen für diese Suche.|選択した検索元をこの検索のみに適用します。
+All sources includes new sources as they become available. Use Settings to enable or disable sources.|Todas as fontes inclui novas fontes. Ative ou desative nos Ajustes.|Todas las fuentes incluye las nuevas. Activa o desactiva en Ajustes.|Toutes les sources inclut les nouvelles. Gérez-les dans Réglages.|Tutte le fonti include quelle nuove. Gestiscile in Impostazioni.|Alle Quellen schließt neue ein. In Einstellungen verwalten.|すべての検索元には新しい検索元も含まれます。設定で変更できます。
+Imported. Open Subtitles → Choose file in the player.|Importado. Abra Legendas e escolha o arquivo.|Importado. Abre Subtítulos y elige el archivo.|Importé. Choisissez le fichier dans Sous-titres.|Importato. Scegli il file nei sottotitoli.|Importiert. Datei unter Untertitel wählen.|読み込み完了。字幕からファイルを選択してください。
+Import failed. Check the subtitle format and 2 MiB limit.|Falha na importação. Verifique o formato e o limite de 2 MiB.|Error al importar. Comprueba formato y límite de 2 MiB.|Import impossible. Vérifiez le format et la limite de 2 MiB.|Importazione fallita. Verifica formato e limite di 2 MiB.|Import fehlgeschlagen. Format und 2 MiB prüfen.|読み込み失敗。形式と2 MiBの上限を確認してください。
+Torrent|Torrent|Torrent|Torrent|Torrent|Torrent|トレント
+%ld new releases|%ld novos lançamentos|%ld estrenos|%ld nouveautés|%ld nuove uscite|%ld neue Veröffentlichungen|新着 %ld 件
+. Nyaa sends only the 75 newest. Refine your search for older results.|. O Nyaa envia só os 75 mais recentes. Refine a busca para encontrar os antigos.|. Nyaa solo envía los 75 más recientes. Precisa la búsqueda para ver los anteriores.|. Nyaa limite les résultats aux 75 plus récents. Affinez la recherche pour voir les anciens.|. Nyaa invia solo i 75 più recenti. Affina la ricerca per trovare i precedenti.|. Nyaa zeigt nur die neuesten 75 an. Präzisiere die Suche für ältere Ergebnisse.|。Nyaaは最新75件のみ表示します。古い結果は条件を絞って検索してください。
+Peers: %d (%d complete)   Down: %.0f KB/s   Up: %.0f KB/s   Downloaded: %.0f%%|Pares: %d (%d completos)   Recebendo: %.0f KB/s   Enviando: %.0f KB/s   Baixado: %.0f%%|Pares: %d (%d completos)   Bajada: %.0f KB/s   Subida: %.0f KB/s   Descargado: %.0f%%|Pairs : %d (%d complets)   Réception : %.0f KB/s   Envoi : %.0f KB/s   Reçu : %.0f%%|Peer: %d (%d completi)   Ricezione: %.0f KB/s   Invio: %.0f KB/s   Scaricato: %.0f%%|Peers: %d (%d vollständig)   Empfang: %.0f KB/s   Senden: %.0f KB/s   Geladen: %.0f%%|ピア: %d (完了 %d)   受信: %.0f KB/s   送信: %.0f KB/s   受信済み: %.0f%%
+Temporary video: %@ MB   Free on the iPad: %@ GB|Vídeo temporário: %@ MB   Livre no iPad: %@ GB|Video temporal: %@ MB   Libre en el iPad: %@ GB|Vidéo temporaire : %@ MB   Libre sur l’iPad : %@ GB|Video temporaneo: %@ MB   Spazio libero: %@ GB|Temporäres Video: %@ MB   Frei auf dem iPad: %@ GB|一時動画: %@ MB   空き容量: %@ GB
+All uploads|Todos os envios|Todas las subidas|Tous les envois|Tutti i caricamenti|Alle Uploads|すべての投稿
+No remakes|Sem reedições|Sin reediciones|Sans rééditions|Senza riedizioni|Keine Neuauflagen|リメイクを除く
+Trusted only|Só confiáveis|Solo confiables|Fiables uniquement|Solo affidabili|Nur vertrauenswürdige|信頼済みのみ
+%ld seeders|%ld seeders|%ld semillas|%ld sources|%ld seed|%ld Seeder|シーダー %ld
+%ld leechers|%ld leechers|%ld clientes|%ld clients|%ld leech|%ld Leecher|リーチャー %ld
+Loading|Carregando|Cargando|Chargement|Caricamento|Laden|読み込み中
+Testing %@/%@ — %@…|Testando %@/%@ — %@…|Probando %@/%@ — %@…|Test %@/%@ — %@…|Test %@/%@ — %@…|Teste %@/%@ — %@…|テスト中 %@/%@ — %@…
+Checking DNS and TCP for %@…|Verificando DNS e TCP de %@…|Verificando DNS y TCP de %@…|Vérification DNS et TCP pour %@…|Verifica DNS e TCP per %@…|Prüfe DNS und TCP für %@…|%@ のDNSとTCPを確認中…

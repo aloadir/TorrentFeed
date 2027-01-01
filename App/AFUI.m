@@ -19,8 +19,25 @@ void AFSetTheme(AFTheme t) {
 }
 static UIColor *Pick(int light, int gray, int black) { AFTheme t = AFCurrentTheme(); return RGB(t == AFThemeLight ? light : t == AFThemeGray ? gray : black); }
 //                                           light     gray      black
-UIColor *AFTint(void)      { return Pick(0x3949AB, 0xA5AFFF, 0x9DA8FF); }
-UIColor *AFFill(void)      { return Pick(0x3949AB, 0x5562D6, 0x4C5ACF); }
+NSInteger TFCurrentRGB(void) {
+    NSNumber *value = [NSUserDefaults.standardUserDefaults objectForKey:@"TFAccentRGB"];
+    return value ? value.integerValue & 0xffffff : 0x3949AB;
+}
+UIColor *TFAccent(NSInteger theme, NSInteger rgb, BOOL fill) {
+    if (rgb==0x3949AB) return RGB(!theme ? 0x3949AB : fill ? (theme==1 ? 0x5562D6 : 0x4C5ACF) : (theme==1 ? 0xA5AFFF : 0x9DA8FF));
+    CGFloat r,g,b,a;
+    [RGB((int)rgb) getRed:&r green:&g blue:&b alpha:&a];
+    CGFloat y = 0.299*r+0.587*g+0.114*b;
+    BOOL dark = theme && !fill;
+    CGFloat amount = dark ? MAX(0,(0.73-y)/MAX(0.01,1-y)) : MAX(0,(y-0.39)/MAX(0.01,y));
+    return [UIColor colorWithRed:r+(dark-r)*amount green:g+(dark-g)*amount blue:b+(dark-b)*amount alpha:1];
+}
+UIColor *AFTint(void) { return TFAccent(AFCurrentTheme(),TFCurrentRGB(),NO); }
+UIColor *AFFill(void) { return TFAccent(AFCurrentTheme(),TFCurrentRGB(),YES); }
+UIColor *TFPlayerTint(BOOL fill) {
+    if ([NSUserDefaults.standardUserDefaults boolForKey:@"TFPlayerTeal"]) return RGB(fill ? 0x007A70 : 0x40E0C9);
+    return TFAccent(AFThemeBlack,TFCurrentRGB(),fill);
+}
 UIColor *AFInk(void)       { return Pick(0x1C1C28, 0xF0F0F4, 0xE8E8EC); }
 UIColor *AFSoft(void)      { return Pick(0x62626E, 0xB0B0BC, 0x9E9EAA); }
 UIColor *AFGreen(void)     { return Pick(0x18743A, 0x6BD48C, 0x5CCB7F); }
@@ -83,7 +100,7 @@ void AFStyleSearchBar(UISearchBar *b) {
 }
 // iOS 9 draws these light in every theme, so they keep the dark blue that is readable on white.
 void AFPresent(UIViewController *vc, UIAlertController *a) {
-    a.view.tintColor = RGB(0x3949AB);
+    a.view.tintColor = TFAccent(0,TFCurrentRGB(),NO);
     [vc presentViewController:a animated:YES completion:nil];
 }
 
@@ -109,21 +126,22 @@ void AFPresent(UIViewController *vc, UIAlertController *a) {
 #pragma mark - Texts
 
 NSString *AFDateText(NSDate *d) {
-    if (!d || d.timeIntervalSince1970 < 1) return @"no date";
+    if (!d || d.timeIntervalSince1970 < 1) return L(@"no date");
     static NSDateFormatter *f;
     if (!f) { f = [NSDateFormatter new]; f.dateStyle = NSDateFormatterMediumStyle; f.timeStyle = NSDateFormatterShortStyle; f.doesRelativeDateFormatting = YES; }
+    if (![f.locale isEqual:TFLocale()]) f.locale = TFLocale();
     f.timeZone = AFFixedZone([NSTimeZone localTimeZone], d);
     return [f stringFromDate:d];
 }
 NSArray *AFCategoryCodes(void) { return @[ @"0_0", @"4_0", @"1_0", @"1_2", @"1_3", @"1_4" ]; }
 NSString *AFCategoryName(NSString *c) {
-    NSDictionary *d = @{ @"1_0": @"All anime", @"1_2": @"Anime, English-translated", @"1_3": @"Anime, other languages", @"1_4": @"Anime, raw", @"4_0": @"Live action", @"0_0": @"Everything" };
-    return d[c] ?: @"Everything";
+    NSDictionary *d = @{ @"1_0": L(@"All anime"), @"1_2": L(@"Anime, English-translated"), @"1_3": L(@"Anime, other languages"), @"1_4": L(@"Anime, raw"), @"4_0": L(@"Live action"), @"0_0": L(@"Everything") };
+    return d[c] ?: L(@"Everything");
 }
 NSArray *AFFilterCodes(void) { return @[ @"0", @"1", @"2" ]; }
 NSString *AFFilterName(NSString *c) {
-    NSDictionary *d = @{ @"0": @"All uploads", @"1": @"No remakes", @"2": @"Trusted only" };
-    return d[c] ?: @"All uploads";
+    NSDictionary *d = @{ @"0": L(@"All uploads"), @"1": L(@"No remakes"), @"2": L(@"Trusted only") };
+    return d[c] ?: L(@"All uploads");
 }
 
 static __weak UIView *gToast;
@@ -165,24 +183,24 @@ void AFSelectTab(NSInteger tab) { AFTabs().selectedIndex = tab; }
 void AFCopyMagnet(AFItem *item) {
     NSString *m = [item magnet];
     if (m) [UIPasteboard generalPasteboard].string = m;
-    AFToast(m ? @"Magnet link copied" : @"This entry has no magnet link");
+    AFToast(m ? L(@"Magnet link copied") : L(@"This entry has no magnet link"));
 }
 void AFPlay(AFItem *item) {
     NSString *m = [item magnet], *bad = [item incompatibility];
-    if (!m) { AFToast(@"This entry has no magnet link"); return; }
+    if (!m) { AFToast(L(@"This entry has no magnet link")); return; }
     if (!bad) { [[AFStream shared] open:m title:item.title]; return; }
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"The iPad 2 can't play %@", bad]
-        message:@"The title says this video is in that format. Look for an H.264 (x264) version in 1080p or less." preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Try anyway" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [[AFStream shared] open:m title:item.title]; }]];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:L(@"The iPad 2 can't play %@"), bad]
+        message:L(@"The title says this video is in that format. Look for an H.264 (x264) version in 1080p or less.") preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Try anyway") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [[AFStream shared] open:m title:item.title]; }]];
     AFPresent(AFTabs(), a);
 }
 void AFSheet(UIViewController *vc, UIView *anchor, NSString *title, NSArray *names, void (^pick)(NSInteger)) {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     [names enumerateObjectsUsingBlock:^(NSString *n, NSUInteger i, BOOL *stop) {
-        [a addAction:[UIAlertAction actionWithTitle:n style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { pick(i); }]];
+        [a addAction:[UIAlertAction actionWithTitle:L(n) style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { pick(i); }]];
     }];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     UIView *v = anchor ?: vc.view;
     a.popoverPresentationController.sourceView = v;
     a.popoverPresentationController.sourceRect = v.bounds;
@@ -207,7 +225,7 @@ static const CGFloat kPad = 16, kButton = 92;
     }
     _version.hidden = NO;
     NSString *details = TFReleaseDetails(item);
-    NSString *label = preferred ? @"First pick" : @"Alternative";
+    NSString *label = preferred ? L(@"First pick") : L(@"Alternative");
     _version.text = details.length ? [NSString stringWithFormat:@"%@   ·   %@",label,details] : label;
     _version.textColor = preferred ? AFTint() : AFSoft();
     [self setNeedsLayout];
@@ -226,8 +244,8 @@ static const CGFloat kPad = 16, kButton = 92;
         _title = [UILabel new]; _title.font = [AFItemCell titleFont]; _title.textColor = AFInk(); _title.numberOfLines = 3;
         _meta = [UILabel new]; _meta.adjustsFontSizeToFitWidth = YES; _meta.minimumScaleFactor = 0.8;
         _play = [UIButton buttonWithType:UIButtonTypeSystem];
-        [_play setTitle:@"Play" forState:UIControlStateNormal];
-        _play.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+        [_play setTitle:L(@"Play") forState:UIControlStateNormal];
+        _play.titleLabel.adjustsFontSizeToFitWidth = YES; _play.titleLabel.minimumScaleFactor = 0.65; _play.titleLabel.font = [UIFont boldSystemFontOfSize:16];
         _play.layer.borderWidth = 1; _play.layer.cornerRadius = 8;
         [_play addTarget:self action:@selector(tapPlay) forControlEvents:UIControlEventTouchUpInside];
         for (UIView *v in @[ _title, _meta, _play ]) [self.contentView addSubview:v];
@@ -249,10 +267,10 @@ static const CGFloat kPad = 16, kButton = 92;
     for (NSString *key in i.providersForItem) [labels addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
     NSString *source = [labels componentsJoinedByString:@" + "];
     if (source.length) put([source stringByAppendingString:@"    "], AFTint(), YES);
-    if (isNew) put(@"NEW    ", AFTint(), YES);
-    put([NSString stringWithFormat:@"%@    ", i.sizeText.length ? i.sizeText : @"?"], AFInk(), YES);
-    put([NSString stringWithFormat:@"%ld seeders", (long)i.seeders], i.seeders ? AFGreen() : AFRed(), YES);
-    put([NSString stringWithFormat:@"    %ld leechers    ", (long)i.leechers], AFRed(), NO);
+    if (isNew) put([L(@"NEW") stringByAppendingString:@"    "], AFTint(), YES);
+    put([NSString stringWithFormat:@"%@    ", i.sizeText.length ? TFSize(i.sizeText) : @"?"], AFInk(), YES);
+    put([NSString stringWithFormat:L(@"%ld seeders"), (long)i.seeders], i.seeders ? AFGreen() : AFRed(), YES);
+    put([NSString stringWithFormat:@"    %@    ", [NSString stringWithFormat:L(@"%ld leechers"),(long)i.leechers]], AFRed(), NO);
     put(AFDateText(i.date), AFSoft(), NO);
     NSString *bad = [i incompatibility];
     if (bad) put([NSString stringWithFormat:@"    %@", bad], AFOrange(), YES);
@@ -315,3 +333,10 @@ static const CGFloat kPad = 16, kButton = 92;
 - (CGFloat)heightForWidth:(CGFloat)w { return [self flow:w apply:NO]; }
 - (void)layoutSubviews { [super layoutSubviews]; [self flow:self.bounds.size.width apply:YES]; }
 @end
+
+NSString *TFLocalizedCount(NSInteger total, NSInteger shown, BOOL full) {
+    if (!TFInterfaceIndex()) return AFCountText(total,shown,full);
+    NSString *s = shown==total ? [NSString stringWithFormat:@"%@ %@", TFNumber(total,0), L(total==1 ? @"result" : @"results")]
+                              : [NSString stringWithFormat:L(@"%ld of %ld results shown"),(long)shown,(long)total];
+    return full ? [s stringByAppendingString:L(@". Nyaa sends only the 75 newest. Refine your search for older results.")] : s;
+}

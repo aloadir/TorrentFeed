@@ -13,7 +13,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 }
 - (void)setup:(NSString *)title query:(NSString *)q category:(NSString *)c filter:(NSString *)f {
     _title = title.length ? title : nil; _category = c ?: @"0_0"; _filter = f ?: @"0";
-    _query = [self field:@"Words to search for"]; _exclude = [self field:@"For example: HEVC batch"]; _name = [self field:@"Name in your list"];
+    _query = [self field:L(@"Words to search for")]; _exclude = [self field:L(@"For example: HEVC batch")]; _name = [self field:L(@"Name in your list")];
     _name.autocapitalizationType = UITextAutocapitalizationTypeWords;
     _hide = [UISwitch new]; _hide.onTintColor = AFFill();
     if (_title) {
@@ -29,12 +29,12 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     } else { _query.text = q; _name.text = q; }
 }
 - (instancetype)initWithTitle:(NSString *)title query:(NSString *)q category:(NSString *)c filter:(NSString *)f sourceIDs:(NSArray *)ids {
-    if ((self = [super initWithStyle:UITableViewStyleGrouped])) { _sourceIDs = [ids copy]; self.title = @"Follow a search"; [self setup:title query:q category:c filter:f]; }
+    if ((self = [super initWithStyle:UITableViewStyleGrouped])) { _sourceIDs = [ids copy]; self.title = L(@"Follow a search"); [self setup:title query:q category:c filter:f]; }
     return self;
 }
 - (instancetype)initWithSeries:(AFSeries *)s {
     if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
-        self.title = @"Edit search"; _editing = s; _sourceIDs = s.sourceIDs; _nameTouched = YES;
+        self.title = L(@"Edit search"); _editing = s; _sourceIDs = s.sourceIDs; _nameTouched = YES;
         [self setup:s.sourceTitle query:s.query category:s.category filter:s.filter];
         _name.text = s.name; _exclude.text = s.exclude; _hide.on = s.hideIncompatible;
     }
@@ -65,7 +65,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     [super viewDidLoad];
     [self.tableView registerClass:[AFItemCell class] forCellReuseIdentifier:@"i"];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:_editing ? @"Save" : @"Follow" style:UIBarButtonItemStyleDone target:self action:@selector(save)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:_editing ? L(@"Save") : L(@"Follow") style:UIBarButtonItemStyleDone target:self action:@selector(save)];
     if (_piecesView) {
         _piecesCell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
         AFStyleCell(_piecesCell);
@@ -75,8 +75,8 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         _piecesView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [_piecesCell.contentView addSubview:_piecesView];
     }
-    _queryCell = [self cell:@"Search" control:_query]; _excludeCell = [self cell:@"Leave out" control:_exclude];
-    _nameCell = [self cell:@"Name" control:_name]; _hideCell = [self cell:@"Hide HEVC, 10-bit, AV1 and 4K" control:_hide];
+    _queryCell = [self cell:L(@"Search") control:_query]; _excludeCell = [self cell:L(@"Leave out") control:_exclude];
+    _nameCell = [self cell:L(@"Name") control:_name]; _hideCell = [self cell:L(@"Hide HEVC, 10-bit, AV1 and 4K") control:_hide];
     [_hide addTarget:self action:@selector(hideChanged) forControlEvents:UIControlEventValueChanged];
     [self load];
 }
@@ -128,8 +128,8 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     [_task cancel];
     NSInteger run = ++_run;
     _preview = nil; _previewKey = nil;
-    if (!AFWords(_query.text ?: @"").count) { _previewStatus = @"Choose at least one piece, or type something to search for."; [self showPreview]; return; }
-    _previewStatus = @"Checking sources…"; [self showPreview];
+    if (!AFWords(_query.text ?: @"").count) { _previewStatus = L(@"Choose at least one piece, or type something to search for."); [self showPreview]; return; }
+    _previewStatus = L(@"Checking sources…"); [self showPreview];
     _task = [[TFProviderManager shared] fetchQuery:[self full] sourceIDs:_sourceIDs category:_category filter:_filter completion:^(NSArray *items, NSError *error) {
         if (run != self->_run) return;
         self->_preview = items ? AFFilterItems(items, [AFItemFilter new], [NSDate date]) : nil; self->_previewKey = items ? key : nil;
@@ -152,11 +152,11 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 }
 - (void)save {
     [self.view endEditing:YES];
-    if (!AFWords(_query.text ?: @"").count) { AFAlert(self, @"Nothing to search for", @"Choose at least one piece of the title, or type a search."); return; }
+    if (!AFWords(_query.text ?: @"").count) { AFAlert(self, L(@"Nothing to search for"), L(@"Choose at least one piece of the title, or type a search.")); return; }
     NSString *key = [self key];
     for (AFSeries *o in [AFStore shared].series) {
         if (!o.savedTorrent && o != _editing && [o.sourceIDs isEqual:_sourceIDs] && [[NSString stringWithFormat:@"%@|%@|%@", [o fullQuery], o.category, o.filter] caseInsensitiveCompare:key] == NSOrderedSame) {
-            AFAlert(self, @"Already in your list", [NSString stringWithFormat:@"“%@” uses this same search.", o.name]); return;
+            AFAlert(self, L(@"Already in your list"), [NSString stringWithFormat:L(@"“%@” uses this same search."), o.name]); return;
         }
     }
     AFSeries *s = _editing ?: [AFSeries new];
@@ -178,7 +178,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
         [nav popToRootViewControllerAnimated:NO];
         [(UINavigationController *)tabs.viewControllers[AFTabSeries] popToRootViewControllerAnimated:NO];
         tabs.selectedIndex = AFTabSeries;
-        AFToast([NSString stringWithFormat:@"Following %@", s.name]);
+        AFToast([NSString stringWithFormat:L(@"Following %@"), s.name]);
     }
 }
 
@@ -192,27 +192,27 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     switch ([self sec:s]) {
-        case SecPieces: return @"Tap the parts of the title to search for";
-        case SecSearch: return @"Search text";
-        case SecOptions: return @"In your list";
+        case SecPieces: return L(@"Tap the parts of the title to search for");
+        case SecSearch: return L(@"Search text");
+        case SecOptions: return L(@"In your list");
         default: {
             NSInteger n = [self rows].count, all = _preview.count;
-            if (!_preview) return @"Preview";
+            if (!_preview) return L(@"Preview");
             NSString *c = [NSString stringWithFormat:@"%ld", (long)all];
-            return n == all ? [NSString stringWithFormat:@"Preview: %@ found", c] : [NSString stringWithFormat:@"Preview: %@ found, %ld hidden", c, (long)(all - n)];
+            return n == all ? [NSString stringWithFormat:L(@"Preview: %@ found"), c] : [NSString stringWithFormat:L(@"Preview: %@ found, %ld hidden"), c, (long)(all - n)];
         }
     }
 }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     switch ([self sec:s]) {
-        case SecPieces: return @"Leave out the episode number, or the search will only find that one episode.";
+        case SecPieces: return L(@"Leave out the episode number, or the search will only find that one episode.");
         case SecSearch: {
             NSMutableArray *names = [NSMutableArray array];
             for (NSString *key in _sourceIDs) [names addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
-            return [@"Sources: " stringByAppendingString:[names componentsJoinedByString:@", "]];
+            return [[L(@"Sources:") stringByAppendingString:@" "] stringByAppendingString:[names componentsJoinedByString:@", "]];
         }
-        case SecOptions: return @"The iPad 2 has no hardware support for HEVC, 10-bit, AV1 or 4K video. Hiding goes by the title, so it misses files that don't say.";
-        default: return _previewStatus ?: ((_preview && !_preview.count) ? @"Nothing found. Turn off a piece or change the sources." : nil);
+        case SecOptions: return L(@"The iPad 2 has no hardware support for HEVC, 10-bit, AV1 or 4K video. Hiding goes by the title, so it misses files that don't say.");
+        default: return _previewStatus ?: ((_preview && !_preview.count) ? L(@"Nothing found. Turn off a piece or change the sources.") : nil);
     }
 }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
@@ -231,11 +231,11 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
             UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
             AFStyleCell(c);
             if (p.row == 1) {
-                c.textLabel.text = @"Sources";
-                c.detailTextLabel.text = [NSString stringWithFormat:@"%@ selected",@(_sourceIDs.count)];
+                c.textLabel.text = L(@"Sources");
+                c.detailTextLabel.text = [NSString stringWithFormat:L(@"%@ selected"),@(_sourceIDs.count)];
                 c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             } else {
-                c.textLabel.text = @"Clear Nyaa restrictions";
+                c.textLabel.text = L(@"Clear Nyaa restrictions");
                 c.textLabel.textColor = AFTint();
                 c.detailTextLabel.text = [NSString stringWithFormat:@"%@ · %@",AFCategoryName(_category),AFFilterName(_filter)];
             }

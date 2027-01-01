@@ -2,6 +2,7 @@
 # Runs the app's own logic on Linux. Needs:  sudo apt install clang gobjc libgnustep-base-dev libblocksruntime-dev python3
 set -euo pipefail
 cd "$(dirname "$0")"; W=$PWD/../obj/tests; mkdir -p "$W"
+python3 localization.py
 python3 gen.py "$W"
 c++ -std=c++14 cache.cpp ../Engine/IndexCache.cpp ../Engine/PieceStore.cpp -lz -pthread -o "$W/cache"
 "$W/cache"

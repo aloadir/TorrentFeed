@@ -119,20 +119,21 @@ static NSString *Videos(void) {
 - (NSString *)stateText {
     switch (self.state) {
         case AFStreamIdle: return @"";
-        case AFStreamLooking: return _status.peers > 0 ? @"Reading the torrent's details…" : @"Looking for people sharing this torrent…";
-        case AFStreamChoosing: return @"This torrent has several videos. Tap Videos to choose one.";
-        case AFStreamBuffering: return _status.buffer > 0 ? [NSString stringWithFormat:@"Buffering… %.0f%%", _status.buffer * 100] : @"Reading the video's index…";
+        case AFStreamLooking: return _status.peers > 0 ? L(@"Reading the torrent's details…") : L(@"Looking for people sharing this torrent…");
+        case AFStreamChoosing: return L(@"This torrent has several videos. Tap Videos to choose one.");
+        case AFStreamBuffering: return _status.buffer > 0 ? [NSString stringWithFormat:L(@"Buffering… %.0f%%"), _status.buffer * 100] : L(@"Reading the video's index…");
         case AFStreamReady: {
             NSString *spot = [self.watch spotText:_status.file];
-            return spot ? [@"Ready to play. " stringByAppendingString:spot] : @"Ready to play.";
+            return spot ? [[L(@"Ready to play.") stringByAppendingString:@" "] stringByAppendingString:spot] : L(@"Ready to play.");
         }
         case AFStreamFailed: return AFText(_status.error);
     }
 }
 - (NSString *)detailText {
     if (!_core) return @"";
-    return [NSString stringWithFormat:@"Peers: %d (%d complete)   Down: %.0f KB/s   Up: %.0f KB/s   Downloaded: %.0f%%\n%@\n%@", _status.peers, _status.seeds,
-        _status.downRate / 1024.0, _status.upRate / 1024.0, _status.fileProgress * 100, AFText(_status.videoInfo), [self storage]];
+    NSString *rates = [NSString stringWithFormat:L(@"Peers: %d (%d complete)   Down: %.0f KB/s   Up: %.0f KB/s   Downloaded: %.0f%%"), _status.peers, _status.seeds,
+        _status.downRate / 1024.0, _status.upRate / 1024.0, _status.fileProgress * 100];
+    return [NSString stringWithFormat:@"%@\n%@\n%@",rates,AFText(_status.videoInfo),[self storage]];
 }
 // What the videos take on the iPad. Measured every 5 seconds.
 - (NSString *)storage {
@@ -145,7 +146,7 @@ static NSString *Videos(void) {
         used += size.unsignedLongLongValue;
     }
     NSDictionary *disk = [[NSFileManager defaultManager] attributesOfFileSystemForPath:_folder error:nil];
-    _storage = [NSString stringWithFormat:@"Temporary video: %.0f MB   Free on the iPad: %.1f GB", used / 1048576.0, [disk[NSFileSystemFreeSize] unsignedLongLongValue] / 1073741824.0];
+    _storage = [NSString stringWithFormat:L(@"Temporary video: %@ MB   Free on the iPad: %@ GB"), TFNumber(used / 1048576.0,0), TFNumber([disk[NSFileSystemFreeSize] unsignedLongLongValue] / 1073741824.0,1)];
     return _storage;
 }
 
@@ -173,7 +174,7 @@ static NSString *Videos(void) {
 }
 - (void)open:(NSString *)link title:(NSString *)title file:(int)file {
     NSString *magnet = [link stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (!magnet.length) { AFAlert(AFTabs(), @"No link", @"Paste a magnet link first."); return; }
+    if (!magnet.length) { AFAlert(AFTabs(), L(@"No link"), L(@"Paste a magnet link first.")); return; }
     AFStreamState now = self.state;
     if (now != AFStreamIdle && now != AFStreamFailed && [AFMagnetHash(magnet) isEqualToString:self.infoHash]) {
         AFSelectTab(AFTabStream);           // already open: starting again would delete what was downloaded
@@ -188,17 +189,17 @@ static NSString *Videos(void) {
     }
     BOOL loses = (now == AFStreamBuffering || now == AFStreamReady) && _status.fileProgress > 0.02 && ![self.watch watched:_status.file];
     if (!loses) { [self begin:magnet title:title file:file]; return; }
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Open this video instead?"
-        message:[NSString stringWithFormat:@"The temporary download for “%@” will be deleted. Saved cache entries and your progress are kept.", self.title] preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Open" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self begin:magnet title:title file:file]; }]];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"Open this video instead?")
+        message:[NSString stringWithFormat:L(@"The temporary download for “%@” will be deleted. Saved cache entries and your progress are kept."), self.title] preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Open") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self begin:magnet title:title file:file]; }]];
     AFPresent(AFTabs(), a);
 }
 - (void)begin:(NSString *)magnet title:(NSString *)title file:(int)file {
     _startupBegan = [NSProcessInfo processInfo].systemUptime;
     BOOL fresh = !_core;
     [self savePosition];
-    if (![self startEngine]) { AFAlert(AFTabs(), @"The video engine didn't start", @"See the log in Settings."); return; }
+    if (![self startEngine]) { AFAlert(AFTabs(), L(@"The video engine didn't start"), L(@"See the log in Settings.")); return; }
     [_player close];
     std::map<int, double> resume;
     NSDictionary *spots = [[[AFHistory shared] progressFor:AFMagnetHash(magnet)] resumes];
@@ -208,7 +209,7 @@ static NSString *Videos(void) {
     catch (std::exception const &e) { error = e.what(); }
     if (!error.empty()) {
         if (fresh) [self stop];
-        AFAlert(AFTabs(), @"Can't open this link", AFText(error));
+        AFAlert(AFTabs(), L(@"Can't open this link"), AFText(error));
         return;
     }
     _activeMagnet = [magnet copy];
@@ -244,7 +245,7 @@ static NSString *Videos(void) {
 #pragma mark Every second
 
 - (void)changed {
-    AFTabs().viewControllers[AFTabStream].tabBarItem.badgeValue = self.state == AFStreamReady && !_playing ? @"Ready" : nil;
+    AFTabs().viewControllers[AFTabStream].tabBarItem.badgeValue = self.state == AFStreamReady && !_playing ? L(@"Ready") : nil;
     [[NSNotificationCenter defaultCenter] postNotificationName:AFStreamChanged object:self];
 }
 - (void)tick {
@@ -256,7 +257,7 @@ static NSString *Videos(void) {
         NSMutableArray *files = [NSMutableArray array];
         for (ts::FileItem const &f : _core->videoFiles()) {
             if (!f.playable) continue;
-            NSString *detail = [NSString stringWithFormat:@"%.1f MiB", f.size / 1048576.0];
+            NSString *detail = [NSString stringWithFormat:@"%@ MiB", TFNumber(f.size / 1048576.0,1)];
             if (!f.folder.empty()) detail = [detail stringByAppendingFormat:@" · %@",AFText(f.folder)];
             [files addObject:@{@"index":@(f.index),@"name":AFText(f.name),@"detail":detail}];
         }
@@ -314,9 +315,9 @@ static NSString *Videos(void) {
     } else if (now == AFStreamReady) return;
     if (here || _told == now) return;
     _told = now;
-    if (now == AFStreamReady) AFToastAction([@"Ready to play: " stringByAppendingString:self.title], @"Play", ^{ AFSelectTab(AFTabStream); [self play]; });
-    if (now == AFStreamChoosing) AFToastAction([@"Several videos in " stringByAppendingString:self.title], @"Choose", ^{ AFSelectTab(AFTabStream); [self react]; });
-    if (now == AFStreamFailed) AFToastAction([@"The video didn't open: " stringByAppendingString:self.stateText], @"Show", ^{ AFSelectTab(AFTabStream); });
+    if (now == AFStreamReady) AFToastAction([[L(@"Ready to play:") stringByAppendingString:@" "] stringByAppendingString:self.title], L(@"Play"), ^{ AFSelectTab(AFTabStream); [self play]; });
+    if (now == AFStreamChoosing) AFToastAction([[L(@"Several videos in") stringByAppendingString:@" "] stringByAppendingString:self.title], L(@"Choose"), ^{ AFSelectTab(AFTabStream); [self react]; });
+    if (now == AFStreamFailed) AFToastAction([[L(@"The video didn't open:") stringByAppendingString:@" "] stringByAppendingString:self.stateText], L(@"Show"), ^{ AFSelectTab(AFTabStream); });
 }
 
 #pragma mark The player

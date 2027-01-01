@@ -2,14 +2,14 @@
 #import "AFLog.h"
 
 @implementation AFLogController { UITextView *_text; UISegmentedControl *_which; }
-- (instancetype)init { if ((self = [super init])) self.title = @"Log"; return self; }
+- (instancetype)init { if ((self = [super init])) self.title = L(@"Log"); return self; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = AFBack();
     self.edgesForExtendedLayout = UIRectEdgeNone;
     self.automaticallyAdjustsScrollViewInsets = NO;
     CGFloat w = self.view.bounds.size.width, h = self.view.bounds.size.height;
-    _which = [[UISegmentedControl alloc] initWithItems:@[ @"This session", @"Session before" ]];
+    _which = [[UISegmentedControl alloc] initWithItems:@[ L(@"This session"), L(@"Session before") ]];
     _which.frame = CGRectMake(16, 12, w - 32, 36); _which.autoresizingMask = UIViewAutoresizingFlexibleWidth; _which.selectedSegmentIndex = 0;
     [_which addTarget:self action:@selector(switched) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:_which];
@@ -19,8 +19,8 @@
     _text.backgroundColor = AFBack(); _text.textColor = AFInk(); _text.font = [UIFont fontWithName:@"Menlo" size:13];
     _text.indicatorStyle = AFCurrentTheme() == AFThemeLight ? UIScrollViewIndicatorStyleDefault : UIScrollViewIndicatorStyleWhite;
     [self.view addSubview:_text];
-    self.navigationItem.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Copy" style:UIBarButtonItemStylePlain target:self action:@selector(copyLog)],
-                                                 [[UIBarButtonItem alloc] initWithTitle:@"Clear" style:UIBarButtonItemStylePlain target:self action:@selector(clearLog)] ];
+    self.navigationItem.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:L(@"Copy") style:UIBarButtonItemStylePlain target:self action:@selector(copyLog)],
+                                                 [[UIBarButtonItem alloc] initWithTitle:L(@"Clear") style:UIBarButtonItemStylePlain target:self action:@selector(clearLog)] ];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(added) name:AFLogChanged object:nil];
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
@@ -33,12 +33,12 @@
 - (void)show:(BOOL)toEnd {
     NSString *l = [self log];
     CGPoint at = _text.contentOffset;
-    _text.text = l.length ? l : _which.selectedSegmentIndex ? @"The session before this one left no log." : @"Nothing yet. The log starts when you open a video.";
+    _text.text = l.length ? l : _which.selectedSegmentIndex ? L(@"The session before this one left no log.") : L(@"Nothing yet. The log starts when you open a video.");
     if (toEnd) [self toEnd]; else [_text setContentOffset:at animated:NO];
 }
 - (void)copyLog {
     [UIPasteboard generalPasteboard].string = [NSString stringWithFormat:@"TorrentFeed %@, iOS %@\n%@", [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"], [UIDevice currentDevice].systemVersion, [self log]];
-    AFToast(@"Log copied");
+    AFToast(L(@"Log copied"));
 }
 - (void)clearLog { AFLogClear(); [self switched]; }
 @end

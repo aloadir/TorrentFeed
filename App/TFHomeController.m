@@ -14,7 +14,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
 }
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
-        self.title = @"Customize Home";
+        self.title = L(@"Customize Home");
         NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
         _order = [TFHomeOrder([prefs arrayForKey:OrderKey]) mutableCopy];
         _hidden = [NSMutableSet setWithArray:[prefs arrayForKey:HiddenKey] ?: @[]];
@@ -25,7 +25,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     [super viewDidLoad];
     self.tableView.rowHeight = 56;
     [self setEditing:YES animated:NO];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Reset" style:UIBarButtonItemStylePlain target:self action:@selector(reset)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:L(@"Reset") style:UIBarButtonItemStylePlain target:self action:@selector(reset)];
 }
 - (void)save {
     [NSUserDefaults.standardUserDefaults setObject:_order forKey:OrderKey];
@@ -38,7 +38,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)section { return _order.count; }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    return @"Drag the handles to reorder sections. Empty sections are hidden automatically. Changes are saved immediately.";
+    return L(@"Drag the handles to reorder sections. Empty sections are hidden automatically. Changes are saved immediately.");
 }
 - (void)toggle:(UISwitch *)sender {
     NSString *name = sender.accessibilityIdentifier;
@@ -54,7 +54,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     toggle.accessibilityLabel = name;
     toggle.on = ![_hidden containsObject:name]; toggle.onTintColor = AFFill();
     [toggle addTarget:self action:@selector(toggle:) forControlEvents:UIControlEventValueChanged];
-    cell.textLabel.text = name;
+    cell.textLabel.text = L(name);
     cell.editingAccessoryView = toggle;
     cell.showsReorderControl = YES;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -99,13 +99,13 @@ static NSString *const HiddenKey = @"homeHiddenRows";
 - (void)show:(NSDictionary *)card {
     AFItem *item = card[@"item"];
     _title.text = card[@"title"];
-    _tag.text = [card[@"tag"] uppercaseString];
+    _tag.text = [L(card[@"tag"]) uppercaseString];
     _detail.text = card[@"detail"];
     if (item && !card[@"file"]) {
         NSString *source = [[TFProviderManager shared] providerWithID:item.sourceID].name ?: item.sourceID;
         _tag.text = source.length ? source.uppercaseString : _tag.text;
         if (item.date) _detail.text = item.sizeText.length ?
-            [NSString stringWithFormat:@"%@ · %@",AFDateText(item.date),item.sizeText] : AFDateText(item.date);
+            [NSString stringWithFormat:@"%@ · %@",AFDateText(item.date),TFSize(item.sizeText)] : AFDateText(item.date);
     }
     UIColor *tint = card[@"progress"] ? AFTint() : item ? AFGreen() : AFTint();
     _tag.textColor = _accent.backgroundColor = _progress.progressTintColor = tint;
@@ -166,7 +166,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
 }
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStylePlain])) {
-        self.title = @"Home";
+        self.title = L(@"Home");
         _offsets = [NSMutableDictionary dictionary];
     }
     return self;
@@ -177,7 +177,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     self.tableView.rowHeight = 152;
     self.tableView.sectionHeaderHeight = 46;
     [self.tableView registerClass:TFHomeShelf.class forCellReuseIdentifier:@"row"];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Customize" style:UIBarButtonItemStylePlain target:self action:@selector(customize)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:L(@"Customize") style:UIBarButtonItemStylePlain target:self action:@selector(customize)];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(search)];
     _empty = [UILabel new]; _empty.textColor = AFSoft(); _empty.textAlignment = NSTextAlignmentCenter;
     _empty.numberOfLines = 0; _empty.font = [UIFont systemFontOfSize:18];
@@ -203,8 +203,8 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     for (TFHomeShelf *row in self.tableView.visibleCells)
         if (row.name) _offsets[row.name] = @(row.strip.contentOffset.x);
     _rows = TFHomeRows(AFStore.shared,AFHistory.shared,[prefs arrayForKey:OrderKey],hidden);
-    _empty.text = hidden.count ? @"No visible items. Tap Customize to check your sections." :
-        @"Welcome to TorrentFeed\n\nUse Search to follow a title or start watching.";
+    _empty.text = hidden.count ? L(@"No visible items. Tap Customize to check your sections.") :
+        L(@"Welcome to TorrentFeed\n\nUse Search to follow a title or start watching.");
     self.tableView.backgroundView = _rows.count ? nil : _empty;
     [self.tableView reloadData];
 }
@@ -212,17 +212,17 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     NSString *key = card[@"identity"];
     if (!key || self.presentedViewController) return;
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:card[@"title"] message:card[@"detail"] preferredStyle:UIAlertControllerStyleAlert];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Resume") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [self open:card];
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Remove from Continue watching" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Remove from Continue watching") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
         NSMutableDictionary *removed = [[prefs dictionaryForKey:@"TFHiddenContinue"] mutableCopy] ?: [NSMutableDictionary dictionary];
         removed[key] = card[@"date"];
         [prefs setObject:removed forKey:@"TFHiddenContinue"];
         [self reload];
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:menu animated:YES completion:nil];
 }
 - (void)open:(NSDictionary *)card {
@@ -246,7 +246,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)section {
     UIView *view = [UIView new]; view.backgroundColor = AFBack();
     UILabel *name = [[UILabel alloc] initWithFrame:CGRectMake(16,6,500,36)];
-    name.font = [UIFont boldSystemFontOfSize:21]; name.textColor = AFInk(); name.text = _rows[section][@"name"];
+    name.font = [UIFont boldSystemFontOfSize:21]; name.textColor = AFInk(); name.text = L(_rows[section][@"name"]);
     [view addSubview:name];
     return view;
 }

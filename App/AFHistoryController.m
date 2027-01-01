@@ -31,7 +31,7 @@ static const CGFloat kPad = 16;
 }
 - (void)held:(UILongPressGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan && self.onHold) self.onHold(); }
 - (void)show:(AFWatch *)w open:(BOOL)open {
-    _name.text = w.title.length ? TFSearchDisplayName(w.title) : [@"Unknown title " stringByAppendingString:[w.infoHash substringToIndex:8]];
+    _name.text = w.title.length ? TFSearchDisplayName(w.title) : [[L(@"Unknown title") stringByAppendingString:@" "] stringByAppendingString:[w.infoHash substringToIndex:8]];
     _video.text = [AFWatchCell video:w];
     NSString *spot = [w spotText:w.file];
     _part = [w watched:w.file] ? 1 : [w lengthOf:w.file] > 0 ? [w resumeAt:w.file] / [w lengthOf:w.file] : 0;
@@ -40,9 +40,9 @@ static const CGFloat kPad = 16;
         [m appendAttributedString:[[NSAttributedString alloc] initWithString:t attributes:
             @{ NSForegroundColorAttributeName: c, NSFontAttributeName: bold ? [UIFont boldSystemFontOfSize:14] : [UIFont systemFontOfSize:14] }]];
     };
-    if (open) put(@"OPEN NOW    ", AFTint(), YES);
-    put([spot ?: @"Not started" stringByAppendingString:@"    "], [w watched:w.file] ? AFGreen() : spot ? AFInk() : AFSoft(), spot != nil);
-    put([@"Opened " stringByAppendingString:AFDateText(w.date)], AFSoft(), NO);
+    if (open) put([L(@"OPEN NOW") stringByAppendingString:@"    "], AFTint(), YES);
+    put([spot ?: L(@"Not started") stringByAppendingString:@"    "], [w watched:w.file] ? AFGreen() : spot ? AFInk() : AFSoft(), spot != nil);
+    put([[L(@"Opened") stringByAppendingString:@" "] stringByAppendingString:AFDateText(w.date)], AFSoft(), NO);
     _meta.attributedText = m;
     self.backgroundColor = open ? AFNewRow() : AFCurrentTheme() == AFThemeLight ? [UIColor whiteColor] : AFCard();
     [self colors]; [self setNeedsLayout];
@@ -62,16 +62,16 @@ static const CGFloat kPad = 16;
 @end
 
 @implementation AFHistoryController { UILabel *_empty; UIBarButtonItem *_clear; NSArray *_list; BOOL _own; }
-- (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) self.title = @"History"; return self; }
+- (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) self.title = L(@"History"); return self; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self.tableView registerClass:[AFWatchCell class] forCellReuseIdentifier:@"w"];
     self.tableView.tableFooterView = [UIView new];
-    _clear = [[UIBarButtonItem alloc] initWithTitle:@"Clear" style:UIBarButtonItemStylePlain target:self action:@selector(clear)];
+    _clear = [[UIBarButtonItem alloc] initWithTitle:L(@"Clear") style:UIBarButtonItemStylePlain target:self action:@selector(clear)];
     self.navigationItem.rightBarButtonItem = _clear;
     _empty = [UILabel new];
     _empty.numberOfLines = 0; _empty.textAlignment = NSTextAlignmentCenter; _empty.textColor = AFSoft(); _empty.font = [UIFont systemFontOfSize:18];
-    _empty.text = @"Nothing here yet.\n\nThe videos you open appear here, with the point where you stopped.";
+    _empty.text = L(@"Nothing here yet.\n\nThe videos you open appear here, with the point where you stopped.");
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(changed) name:AFHistoryChanged object:nil];
     [self reload];
 }
@@ -84,10 +84,10 @@ static const CGFloat kPad = 16;
     [self.tableView reloadData];
 }
 - (void)clear {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Clear the history?" message:@"The links and the points where you stopped are removed. The current video and episode marks in Following are kept."
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:L(@"Clear the history?") message:L(@"The links and the points where you stopped are removed. The current video and episode marks in Following are kept.")
                                                        preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Clear" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { [[AFHistory shared] clear]; [self reload]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Clear") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { [[AFHistory shared] clear]; [self reload]; }]];
     AFPresent(self, a);
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _list.count; }
@@ -97,7 +97,7 @@ static const CGFloat kPad = 16;
     AFWatch *w = _list[p.row];
     AFStream *s = [AFStream shared];
     [c show:w open:s.state != AFStreamIdle && [s.infoHash isEqualToString:w.infoHash]];
-    c.onHold = ^{ [UIPasteboard generalPasteboard].string = w.magnet; AFToast(@"Magnet link copied"); };
+    c.onHold = ^{ [UIPasteboard generalPasteboard].string = w.magnet; AFToast(L(@"Magnet link copied")); };
     return c;
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
@@ -105,7 +105,7 @@ static const CGFloat kPad = 16;
     AFWatch *w = _list[p.row];
     [[AFStream shared] open:w.magnet title:w.title];
 }
-- (NSString *)tableView:(UITableView *)t titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)p { return @"Remove"; }
+- (NSString *)tableView:(UITableView *)t titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)p { return L(@"Remove"); }
 - (void)tableView:(UITableView *)t commitEditingStyle:(UITableViewCellEditingStyle)e forRowAtIndexPath:(NSIndexPath *)p {
     if (e != UITableViewCellEditingStyleDelete) return;
     _own = YES;

@@ -23,7 +23,7 @@
     [_sort addTarget:self action:@selector(sorted) forControlEvents:UIControlEventValueChanged];
     UIView *h = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 108)];
     _collapsed = [NSMutableSet set]; _expanded = [NSMutableSet set];
-    _mode = [[UISegmentedControl alloc] initWithItems:@[@"Releases", @"Episodes"]];
+    _mode = [[UISegmentedControl alloc] initWithItems:@[L(@"Releases"), L(@"Episodes")]];
     _mode.selectedSegmentIndex = ![[NSUserDefaults standardUserDefaults] boolForKey:@"followingFlat"];
     _mode.frame = CGRectMake(16, 12, h.bounds.size.width-32, 36);
     _mode.autoresizingMask = UIViewAutoresizingFlexibleWidth;
@@ -35,8 +35,8 @@
     _status = [UILabel new]; _status.numberOfLines = 0; _status.textAlignment = NSTextAlignmentCenter;
     _status.textColor = AFSoft(); _status.font = [UIFont systemFontOfSize:18];
     self.tableView.backgroundView = _status;
-    _filterButton = [[UIBarButtonItem alloc] initWithTitle:@"Filter" style:UIBarButtonItemStylePlain target:self action:@selector(openFilter)];
-    self.navigationItem.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Edit search" style:UIBarButtonItemStylePlain target:self action:@selector(edit)], _filterButton ];
+    _filterButton = [[UIBarButtonItem alloc] initWithTitle:L(@"Filter") style:UIBarButtonItemStylePlain target:self action:@selector(openFilter)];
+    self.navigationItem.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:L(@"Edit search") style:UIBarButtonItemStylePlain target:self action:@selector(edit)], _filterButton ];
     self.refreshControl = [UIRefreshControl new];
     [self.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
     if (!_s.lastChecked || fabs([_s.lastChecked timeIntervalSinceNow]) > 5 * 60) [self refresh];
@@ -83,8 +83,8 @@
         _feed = vis.count == all.count ? _plan : [[TFEpisodePlan alloc] initWithGroups:TFReleaseGroups(all,nil) history:nil];
     }
     _status.hidden = vis.count > 0;
-    _status.text = ![TFProviderManager shared].sources.enabledIDs.count ? @"Enable a source in Settings to refresh." : _busy ? @"Checking sources…" : _total ? @"Your filters hide every result. Change them in Filter." : _s.lastError ? _s.lastError : _hidden ? @"Every result is in a format you chose to hide."
-        : @"No results yet. Pull down to check again, or tap Edit search.";
+    _status.text = ![TFProviderManager shared].sources.enabledIDs.count ? L(@"Enable a source in Settings to refresh.") : _busy ? L(@"Checking sources…") : _total ? L(@"Your filters hide every result. Change them in Filter.") : _s.lastError ? _s.lastError : _hidden ? L(@"Every result is in a format you chose to hide.")
+        : L(@"No results yet. Pull down to check again, or tap Edit search.");
     [self rebuildRows];
     [self footer];
 }
@@ -92,7 +92,7 @@
     if (!_hidden) { self.tableView.tableFooterView = [UIView new]; return; }
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = CGRectMake(0, 0, self.view.bounds.size.width, 60); b.titleLabel.font = [UIFont systemFontOfSize:16];
-    [b setTitle:_showHidden ? @"Hide HEVC, 10-bit, AV1 and 4K again" : [NSString stringWithFormat:@"%ld hidden (HEVC, 10-bit, AV1 or 4K). Show them", (long)_hidden] forState:UIControlStateNormal];
+    [b setTitle:_showHidden ? L(@"Hide HEVC, 10-bit, AV1 and 4K again") : [NSString stringWithFormat:L(@"%ld hidden (HEVC, 10-bit, AV1 or 4K). Show them"), (long)_hidden] forState:UIControlStateNormal];
     [b setTitleColor:AFTint() forState:UIControlStateNormal];
     [b addTarget:self action:@selector(toggleHidden) forControlEvents:UIControlEventTouchUpInside];
     self.tableView.tableFooterView = b;
@@ -101,7 +101,7 @@
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _rows.count; }
 - (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return _total ? 34 : 0; }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
-    return _total ? AFCountHeader(AFCountText(_total, _shown.count, _full), t.bounds.size.width) : nil;
+    return _total ? AFCountHeader(TFLocalizedCount(_total, _shown.count, _full), t.bounds.size.width) : nil;
 }
 - (void)changeMode {
     [[NSUserDefaults standardUserDefaults] setBool:!_mode.selectedSegmentIndex forKey:@"followingFlat"];
@@ -110,15 +110,15 @@
 }
 - (void)rebuildRows {
     NSMutableArray *rows = [NSMutableArray array];
-    if (_plan.continuing) [rows addObject:@{@"action":@"Continue watching", @"episode":_plan.continuing}];
+    if (_plan.continuing) [rows addObject:@{@"action":L(@"Continue watching"), @"episode":_plan.continuing}];
     if (_plan.nextEpisode && _plan.nextEpisode != _plan.continuing)
-        [rows addObject:@{@"action":@"Next episode", @"episode":_plan.nextEpisode}];
+        [rows addObject:@{@"action":L(@"Next episode"), @"episode":_plan.nextEpisode}];
     NSString *previous = nil;
     for (TFReleaseGroup *g in _groups) {
         if (g.episode >= 0) {
             NSString *key = [NSString stringWithFormat:@"%@/%ld",g.family,(long)g.season];
             if (![key isEqual:previous]) {
-                NSString *season = g.season < 0 ? @"Episodes" : [NSString stringWithFormat:@"Season %ld",(long)g.season];
+                NSString *season = g.season < 0 ? L(@"Episodes") : [NSString stringWithFormat:L(@"Season %ld"),(long)g.season];
                 [rows addObject:@{@"season":key, @"title":[NSString stringWithFormat:@"%@  ·  %@",g.seriesTitle,season]}];
                 previous = key;
             }
@@ -169,13 +169,13 @@
         for (AFItem *i in g.releases) if ([_new containsObject:i.infoHash]) { [parts addObject:@"NEW"]; break; }
         if (g.episode >= 0) {
             NSString *state = [_plan state:g];
-            [parts addObject:state];
+            [parts addObject:L(state)];
             AFWatch *w = [_plan resumeFor:g];
             if (w) [parts addObject:AFClock([w resumeAt:w.file])];
             NSString *gap = [_feed gapBefore:g];
-            if (gap) [parts addObject:[@"Missing from feed " stringByAppendingString:gap]];
+            if (gap) [parts addObject:[[L(@"Missing from feed") stringByAppendingString:@" "] stringByAppendingString:gap]];
             UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-            [button setTitle:[state isEqual:@"Watched"] ? @"Mark unwatched" : @"Mark watched" forState:UIControlStateNormal];
+            [button setTitle:[state isEqual:@"Watched"] ? L(@"Mark unwatched") : L(@"Mark watched") forState:UIControlStateNormal];
             [button sizeToFit]; button.tag = p.row;
             [button addTarget:self action:@selector(mark:) forControlEvents:UIControlEventTouchUpInside];
             cell.accessoryView = button;
@@ -227,10 +227,10 @@
         if (k == 0) AFPlay(i);
         else if (k == 1) AFCopyMagnet(i);
         else if ([action isEqual:@"Add to Following"]) {
-            if (!i.infoHash.length || !i.magnet.length) { AFToast(@"No magnet available"); return; }
-            AFToast([[AFStore shared] saveTorrent:i] ? @"Torrent added to Following" : @"Torrent already in Following");
+            if (!i.infoHash.length || !i.magnet.length) { AFToast(L(@"No magnet available")); return; }
+            AFToast([[AFStore shared] saveTorrent:i] ? L(@"Torrent added to Following") : L(@"Torrent already in Following"));
         }
-        else if ([action isEqual:@"Copy .torrent address"]) { [UIPasteboard generalPasteboard].string = i.torrentURL; AFToast(@"Address copied"); }
+        else if ([action isEqual:@"Copy .torrent address"]) { [UIPasteboard generalPasteboard].string = i.torrentURL; AFToast(L(@"Address copied")); }
         else if ([action isEqual:@"Open source page in Safari"]) {
             NSURL *u = [NSURL URLWithString:i.pageURL];
             if ([u.scheme.lowercaseString isEqual:@"https"]) [[UIApplication sharedApplication] openURL:u];

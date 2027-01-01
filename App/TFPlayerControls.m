@@ -1,7 +1,8 @@
 #import "TFPlayerControls.h"
 #import "AFHistory.h"
+#import "AFUI.h"
 
-static UIColor *Accent(void) { return [UIColor colorWithRed:0.25 green:0.88 blue:0.79 alpha:1]; }
+static UIColor *Accent(void) { return TFPlayerTint(NO); }
 
 // Draw transport icons at the screen scale, including on iOS 9 without system symbols.
 static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
@@ -41,7 +42,7 @@ static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
 - (UIButton *)button:(NSString *)name text:(NSString *)text image:(UIImage *)image in:(UIView *)parent {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.accessibilityLabel = name;
-    button.titleLabel.font = [UIFont boldSystemFontOfSize:18];
+    button.titleLabel.adjustsFontSizeToFitWidth = YES; button.titleLabel.minimumScaleFactor = 0.65; button.titleLabel.font = [UIFont boldSystemFontOfSize:18];
     [button setTitle:text forState:UIControlStateNormal];
     [button setImage:image forState:UIControlStateNormal];
     [button setTitleColor:Accent() forState:UIControlStateHighlighted];
@@ -57,24 +58,24 @@ static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
     }
     _title = [self labelIn:_top]; _title.text = title;
     _title.font = [UIFont boldSystemFontOfSize:17]; _title.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    _done = [self button:@"Close player" text:@"Done" image:nil in:_top];
+    _done = [self button:L(@"Close player") text:L(@"Done") image:nil in:_top];
     [_done setTitleColor:Accent() forState:UIControlStateNormal];
-    _lock = [self button:@"Lock player" text:@"Lock" image:nil in:_bottom];
-    _options = [self button:@"Playback options" text:@"Options" image:nil in:_bottom];
+    _lock = [self button:L(@"Lock player") text:L(@"Lock") image:nil in:_bottom];
+    _options = [self button:L(@"Playback options") text:L(@"Options") image:nil in:_bottom];
     for (UIButton *b in @[_lock,_options]) {
-        b.titleLabel.font = [UIFont boldSystemFontOfSize:16];
+        b.titleLabel.adjustsFontSizeToFitWidth = YES; b.titleLabel.minimumScaleFactor = 0.65; b.titleLabel.font = [UIFont boldSystemFontOfSize:16];
         [b setTitleColor:Accent() forState:UIControlStateNormal];
     }
-    _previous = [self button:@"Previous episode" text:nil image:Transport(NO,YES,NO) in:_bottom];
-    _back = [self button:@"Rewind 10 seconds" text:@"−10 s" image:nil in:_bottom];
+    _previous = [self button:L(@"Previous episode") text:nil image:Transport(NO,YES,NO) in:_bottom];
+    _back = [self button:L(@"Rewind") text:@"−10 s" image:nil in:_bottom];
     _playIcon = Transport(NO,NO,NO); _pauseIcon = Transport(YES,NO,NO);
-    _toggle = [self button:@"Play" text:nil image:_playIcon in:_bottom];
-    _toggle.backgroundColor = [UIColor colorWithRed:0 green:0.48 blue:0.44 alpha:1];
+    _toggle = [self button:L(@"Play") text:nil image:_playIcon in:_bottom];
+    _toggle.backgroundColor = TFPlayerTint(YES);
     _toggle.layer.cornerRadius = 26;
-    _forward = [self button:@"Advance 10 seconds" text:@"+10 s" image:nil in:_bottom];
-    _next = [self button:@"Next episode" text:nil image:Transport(NO,NO,YES) in:_bottom];
+    _forward = [self button:L(@"Advance") text:@"+10 s" image:nil in:_bottom];
+    _next = [self button:L(@"Next episode") text:nil image:Transport(NO,NO,YES) in:_bottom];
     _elapsed = [self labelIn:_bottom]; _remaining = [self labelIn:_bottom];
-    _slider = [UISlider new]; _slider.accessibilityLabel = @"Video position";
+    _slider = [UISlider new]; _slider.accessibilityLabel = L(@"Video position");
     _slider.minimumTrackTintColor = Accent();
     _slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.35];
     [_bottom addSubview:_slider];
@@ -124,7 +125,7 @@ static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
     if (_playing != playing) {
         _playing = playing;
         [_toggle setImage:playing ? _pauseIcon : _playIcon forState:UIControlStateNormal];
-        _toggle.accessibilityLabel = playing ? @"Pause" : @"Play";
+        _toggle.accessibilityLabel = playing ? L(@"Pause") : L(@"Play");
     }
     if (buffering && !_spinner.isAnimating) [_spinner startAnimating];
     else if (!buffering && _spinner.isAnimating) [_spinner stopAnimating];
@@ -140,7 +141,7 @@ static UIImage *Transport(BOOL pause, BOOL previous, BOOL next) {
         _lastSecond = elapsed; _lastRemaining = remaining;
         _elapsed.text = valid ? AFClock(elapsed) : @"–:––";
         _remaining.text = valid ? [@"−" stringByAppendingString:AFClock(remaining)] : @"–:––";
-        _slider.accessibilityValue = valid ? [NSString stringWithFormat:@"%@ of %@",_elapsed.text,AFClock(duration)] : @"Loading";
+        _slider.accessibilityValue = valid ? [NSString stringWithFormat:L(@"%@ of %@"),_elapsed.text,AFClock(duration)] : L(@"Loading");
     }
     _preview.hidden = !preview;
     if (preview) { _preview.text = _elapsed.text; [self setNeedsLayout]; }

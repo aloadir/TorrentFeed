@@ -14,11 +14,11 @@ static NSString *const RecentKey = @"TFRecentSearches";
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
     NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched, *_resultTitle; UIBarButtonItem *_follow, *_filterButton;
 }
-- (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = @"Search"; _category = TFSearchCategory(); } return self; }
+- (instancetype)init { if ((self = [super initWithStyle:UITableViewStylePlain])) { self.title = L(@"Search"); _category = TFSearchCategory(); } return self; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     _bar = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 52)];
-    _bar.placeholder = @"Search movies and series"; _bar.delegate = self; _bar.autocorrectionType = UITextAutocorrectionTypeNo;
+    _bar.placeholder = L(@"Search movies and series"); _bar.delegate = self; _bar.autocorrectionType = UITextAutocorrectionTypeNo;
     _bar.autocapitalizationType = UITextAutocapitalizationTypeNone; _bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     AFStyleSearchBar(_bar);
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0,0,self.view.bounds.size.width,98)];
@@ -27,7 +27,7 @@ static NSString *const RecentKey = @"TFRecentSearches";
     [header addSubview:_bar];
     NSUserDefaults *prefs = [NSUserDefaults standardUserDefaults];
     _expanded = [NSMutableSet set];
-    _mode = [[UISegmentedControl alloc] initWithItems:@[@"Flat list",@"Grouped"]];
+    _mode = [[UISegmentedControl alloc] initWithItems:@[L(@"Flat list"),L(@"Grouped")]];
     _mode.selectedSegmentIndex = [prefs boolForKey:@"groupSearchResults"] ? 1 : 0;
     _mode.frame = CGRectMake(16,56,235,32);
     _mode.tintColor = AFTint();
@@ -50,11 +50,11 @@ static NSString *const RecentKey = @"TFRecentSearches";
     _status = [UILabel new]; _status.numberOfLines = 0; _status.textAlignment = NSTextAlignmentCenter;
     _status.textColor = AFSoft(); _status.font = [UIFont systemFontOfSize:18];
     self.tableView.backgroundView = _status;
-    _follow = [[UIBarButtonItem alloc] initWithTitle:@"Follow this search" style:UIBarButtonItemStylePlain target:self action:@selector(followSearch)];
+    _follow = [[UIBarButtonItem alloc] initWithTitle:L(@"Follow this search") style:UIBarButtonItemStylePlain target:self action:@selector(followSearch)];
     _follow.enabled = NO;
-    _filterButton = [[UIBarButtonItem alloc] initWithTitle:@"Filter" style:UIBarButtonItemStylePlain target:self action:@selector(openFilter)];
+    _filterButton = [[UIBarButtonItem alloc] initWithTitle:L(@"Filter") style:UIBarButtonItemStylePlain target:self action:@selector(openFilter)];
     self.navigationItem.rightBarButtonItems = @[ _follow, _filterButton ];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Sources" style:UIBarButtonItemStylePlain target:self action:@selector(pickSources)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:L(@"Sources") style:UIBarButtonItemStylePlain target:self action:@selector(pickSources)];
     [self updateSources];
     [self apply];
 }
@@ -64,7 +64,7 @@ static NSString *const RecentKey = @"TFRecentSearches";
 }
 - (void)updateLanguage {
     _language.hidden = !_mode.selectedSegmentIndex;
-    [_language setTitle:[NSString stringWithFormat:@"Prefer language · %@ ▾", _preferred ?: @"Any"] forState:UIControlStateNormal];
+    [_language setTitle:[NSString stringWithFormat:L(@"Prefer language · %@ ▾"), L(_preferred) ?: L(@"Any")] forState:UIControlStateNormal];
 }
 - (void)buildRows {
     if (!_mode.selectedSegmentIndex) { _rows = _items; return; }
@@ -90,7 +90,7 @@ static NSString *const RecentKey = @"TFRecentSearches";
 - (void)chooseLanguage {
     [_bar resignFirstResponder];
     NSArray *languages = TFLanguageChoices();
-    AFSheet(self,_language,@"Prefer in each group",[@[@"Any"] arrayByAddingObjectsFromArray:languages],^(NSInteger i) {
+    AFSheet(self,_language,L(@"Prefer in each group"),[@[L(@"Any")] arrayByAddingObjectsFromArray:languages],^(NSInteger i) {
         self->_preferred = i ? languages[i-1] : nil;
         [[NSUserDefaults standardUserDefaults] setObject:self->_preferred ?: @"" forKey:@"groupLanguage"];
         [self updateLanguage];
@@ -112,10 +112,10 @@ static NSString *const RecentKey = @"TFRecentSearches";
 - (void)updateSources {
     TFProviderManager *manager = [TFProviderManager shared];
     NSArray *ids = manager.sources.selectedIDs;
-    NSString *label = manager.sources.usesAll && ids.count ? @"All" :
+    NSString *label = manager.sources.usesAll && ids.count ? L(@"All") :
         ids.count == 1 ? [manager providerWithID:ids.firstObject].name :
         [NSString stringWithFormat:@"%lu", (unsigned long)ids.count];
-    self.navigationItem.leftBarButtonItem.title = [NSString stringWithFormat:@"Sources (%@)", label];
+    self.navigationItem.leftBarButtonItem.title = [NSString stringWithFormat:L(@"Sources (%@)"), label];
     if ([_ids isEqualToArray:ids] && _usesAll == manager.sources.usesAll) return;
     _usesAll = manager.sources.usesAll;
     _ids = ids;
@@ -123,9 +123,9 @@ static NSString *const RecentKey = @"TFRecentSearches";
         [_task cancel]; ++_run; _progress = nil; _failed = nil;
         _all = nil; [self resetRows]; _follow.enabled = NO;
         [self.tableView reloadData];
-        [self status:manager.sources.enabledIDs.count ? @"Choose a source in Sources." : @"No sources enabled. Turn on a source in Settings."];
+        [self status:manager.sources.enabledIDs.count ? L(@"Choose a source in Sources.") : L(@"No sources enabled. Turn on a source in Settings.")];
     } else if (_searched) [self search:_searched];
-    else [self status:@"Search for a title. Tap Play to watch, tap a title for options, or hold it to copy its magnet link."];
+    else [self status:L(@"Search for a title. Tap Play to watch, tap a title for options, or hold it to copy its magnet link.")];
 }
 - (void)openFilter {
     [_bar resignFirstResponder];
@@ -153,7 +153,7 @@ static NSString *const RecentKey = @"TFRecentSearches";
     }
     _items = AFFilterItems(_all, f, [NSDate date]);
     [self regroup];
-    [self status:_items.count ? nil : @"Your filters hide every result. Change them in Filter."];
+    [self status:_items.count ? nil : L(@"Your filters hide every result. Change them in Filter.")];
     [self.tableView reloadData];
     if (_suggestions) return;
     if (keep) {
@@ -212,12 +212,12 @@ static NSString *const RecentKey = @"TFRecentSearches";
 }
 - (void)clearRecent {
     [_bar resignFirstResponder];
-    UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Clear recent searches?" message:@"Following and playback history will be kept." preferredStyle:UIAlertControllerStyleAlert];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Clear all" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:L(@"Clear recent searches?") message:L(@"Following and playback history will be kept.") preferredStyle:UIAlertControllerStyleAlert];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Clear all") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         [NSUserDefaults.standardUserDefaults removeObjectForKey:RecentKey];
         [self->_bar becomeFirstResponder];
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
         [self->_bar becomeFirstResponder];
     }]];
     [self presentViewController:menu animated:YES completion:nil];
@@ -240,8 +240,8 @@ static NSString *const RecentKey = @"TFRecentSearches";
     NSInteger run = ++_run;
     _searched = q; [self resetRows]; _all = nil; _follow.enabled = YES;
     _failed = nil;
-    _progress = [NSString stringWithFormat:@"0/%@ sources", @(_ids.count)];
-    [self.tableView reloadData]; [self status:@"Searching…"];
+    _progress = [NSString stringWithFormat:L(@"0/%@ sources"), @(_ids.count)];
+    [self.tableView reloadData]; [self status:L(@"Searching…")];
     NSDictionary *options = @{@"nyaa": @{@"category":_category, @"filter":@"0"}};
     TFSearchCompletion display = ^(NSArray *items, NSError *error, NSDictionary *responses) {
         if (run != self->_run) return;
@@ -250,14 +250,14 @@ static NSString *const RecentKey = @"TFRecentSearches";
             TFResponse *result = responses[provider.identifier];
             if (result.error) [failed addObject:provider.name];
         }
-        self->_failed = failed.count ? [@"Unavailable: " stringByAppendingString:[failed componentsJoinedByString:@", "]] : nil;
+        self->_failed = failed.count ? [[L(@"Unavailable:") stringByAppendingString:@" "] stringByAppendingString:[failed componentsJoinedByString:@", "]] : nil;
         BOOL keep = self->_items.count > 0;
         self->_all = items;
         BOOL pending = !error && responses.count < self->_ids.count;
         self->_progress = !error && self->_ids.count > 1 ?
-            [NSString stringWithFormat:@"%@/%@ sources", @(responses.count), @(self->_ids.count)] : nil;
-        NSString *message = error ? AFExplain(error) : @"Nothing found. Try fewer words, another spelling or another category.";
-        if (pending) message = @"Searching…";
+            [NSString stringWithFormat:L(@"%@/%@ sources"), @(responses.count), @(self->_ids.count)] : nil;
+        NSString *message = error ? AFExplain(error) : L(@"Nothing found. Try fewer words, another spelling or another category.");
+        if (pending) message = L(@"Searching…");
         if (self->_failed) message = [NSString stringWithFormat:@"%@\n%@", self->_failed, message];
         [self status:items.count ? nil : message];
         if (items.count) [self applyKeepingPosition:keep];
@@ -270,26 +270,26 @@ static NSString *const RecentKey = @"TFRecentSearches";
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
     if (_suggestions) {
         BOOL saved = [NSUserDefaults.standardUserDefaults arrayForKey:RecentKey].count>0;
-        UIView *header = AFCountHeader(_suggestions.count ? @"Recent searches" : (saved ? @"No matching searches" : @"No recent searches"),t.bounds.size.width);
+        UIView *header = AFCountHeader(_suggestions.count ? L(@"Recent searches") : (saved ? L(@"No matching searches") : L(@"No recent searches")),t.bounds.size.width);
         UIButton *done = [UIButton buttonWithType:UIButtonTypeSystem];
         done.frame = CGRectMake(t.bounds.size.width-80,0,76,44);
         done.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-        [done setTitle:@"Done" forState:UIControlStateNormal];
+        [done setTitle:L(@"Done") forState:UIControlStateNormal];
         [done addTarget:_bar action:@selector(resignFirstResponder) forControlEvents:UIControlEventTouchUpInside];
         [header addSubview:done];
         if (saved) {
             UIButton *clear = [UIButton buttonWithType:UIButtonTypeSystem];
             clear.frame = CGRectMake(t.bounds.size.width-180,0,96,44);
             clear.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-            [clear setTitle:@"Clear all" forState:UIControlStateNormal];
+            [clear setTitle:L(@"Clear all") forState:UIControlStateNormal];
             [clear addTarget:self action:@selector(clearRecent) forControlEvents:UIControlEventTouchUpInside];
             [header addSubview:clear];
         }
         return header;
     }
     if (!_all.count && !_progress) return nil;
-    NSString *count = AFCountText(_all.count, _items.count, _ids.count == 1 && [_ids containsObject:@"nyaa"] && _all.count >= 75);
-    if (_groups.count) count = [NSString stringWithFormat:@"%@ %@ · %@", @(_groups.count), _groups.count == 1 ? @"group" : @"groups", count];
+    NSString *count = TFLocalizedCount(_all.count, _items.count, _ids.count == 1 && [_ids containsObject:@"nyaa"] && _all.count >= 75);
+    if (_groups.count) count = [NSString stringWithFormat:@"%@ %@ · %@", @(_groups.count), _groups.count == 1 ? L(@"group") : L(@"groups"), count];
     if (_progress) count = _all.count ? [NSString stringWithFormat:@"%@ · %@", _progress, count] : _progress;
     if (_failed && _all.count) count = [NSString stringWithFormat:@"%@ · %@", count, _failed];
     return AFCountHeader(count, t.bounds.size.width);
@@ -308,12 +308,12 @@ static NSString *const RecentKey = @"TFRecentSearches";
             cell.textLabel.textColor = AFInk();
             UIButton *remove = [UIButton buttonWithType:UIButtonTypeSystem];
             remove.frame = CGRectMake(0,0,80,44);
-            [remove setTitle:@"Remove" forState:UIControlStateNormal];
+            [remove setTitle:L(@"Remove") forState:UIControlStateNormal];
             [remove addTarget:self action:@selector(forget:) forControlEvents:UIControlEventTouchUpInside];
             cell.accessoryView = remove;
         }
         cell.textLabel.text = _suggestions[p.row];
-        cell.accessoryView.accessibilityLabel = [@"Remove " stringByAppendingString:cell.textLabel.text];
+        cell.accessoryView.accessibilityLabel = [[L(@"Remove") stringByAppendingString:@" "] stringByAppendingString:cell.textLabel.text];
         return cell;
     }
     id row = _rows[p.row];
@@ -334,12 +334,12 @@ static NSString *const RecentKey = @"TFRecentSearches";
         NSMutableArray *names = [NSMutableArray array];
         for (NSString *key in best.providersForItem) [names addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
         if (names.count) [meta addObject:[names componentsJoinedByString:@" + "]];
-        [meta addObject:[NSString stringWithFormat:@"%@ seeders",@(best.seeders)]];
+        [meta addObject:[NSString stringWithFormat:L(@"%ld seeders"),(long)best.seeders]];
         cell.detailTextLabel.textColor = AFTint();
         cell.detailTextLabel.text = [meta componentsJoinedByString:@"  ·  "];
         cell.detailTextLabel.adjustsFontSizeToFitWidth = YES;
         cell.detailTextLabel.minimumScaleFactor = 0.8;
-        cell.accessibilityHint = open ? @"Collapse releases" : @"Show releases, preferred first";
+        cell.accessibilityHint = open ? L(@"Collapse releases") : L(@"Show releases, preferred first");
         return cell;
     }
     AFItemCell *c = [t dequeueReusableCellWithIdentifier:@"i" forIndexPath:p];
@@ -363,20 +363,20 @@ static NSString *const RecentKey = @"TFRecentSearches";
     }
     AFItem *i = row;
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:i.title message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Add to Following" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        if (!i.infoHash.length || !i.magnet.length) { AFToast(@"No magnet available"); return; }
-        AFToast([[AFStore shared] saveTorrent:i] ? @"Torrent added to Following" : @"Torrent already in Following");
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Add to Following") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        if (!i.infoHash.length || !i.magnet.length) { AFToast(L(@"No magnet available")); return; }
+        AFToast([[AFStore shared] saveTorrent:i] ? L(@"Torrent added to Following") : L(@"Torrent already in Following"));
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Copy magnet link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Copy magnet link") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         AFCopyMagnet(i);
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"New search from title" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"New search from title") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         self->_resultTitle = i.title;
         self->_bar.text = i.title;
         self.tableView.contentOffset = CGPointMake(0,-self.tableView.contentInset.top);
         [self submit:i.title];
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,menu);
 }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {

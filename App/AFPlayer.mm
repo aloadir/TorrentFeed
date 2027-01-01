@@ -42,6 +42,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 @property (nonatomic, strong) UIButton *unlockButton;
 @property (nonatomic, strong) UILabel *levelHint;
 @property (nonatomic, weak) AFSubtitlePanel *captionPanel;
+@property (nonatomic, weak) TFPlaybackPanel *optionsPanel;
 @property (nonatomic, strong) NSLayoutConstraint *captionCenter, *captionWidth;
 @property (nonatomic) BOOL itemReady;      // iOS repeats "ready" for MKV; only the first one counts
 @property (nonatomic) BOOL positionKnown;  // the item is where it should be, so its time can be trusted
@@ -116,7 +117,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     __weak AFPlayer *weakSelf = self;
     [vc presentViewController:self.playerVC animated:YES completion:^{
         weakSelf.shown = YES;
-        weakSelf.playerVC.view.tintColor = [UIColor colorWithRed:0 green:0.478 blue:1 alpha:1]; // iOS's own blue, not the theme's
+        weakSelf.playerVC.view.tintColor = TFPlayerTint(NO);
         [weakSelf addSubtitleViews];
     }];
 }
@@ -136,7 +137,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
         NSInteger remaining = (NSInteger)ceil(self.deadline - [NSProcessInfo processInfo].systemUptime);
         if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive) [self cancelNext];
         else if (remaining <= 0) [self playNext];
-        else self.nextDialog.title = [NSString stringWithFormat:@"Next episode in %ld s",(long)remaining];
+        else self.nextDialog.title = [NSString stringWithFormat:L(@"Next episode in %ld s"),(long)remaining];
     }
     if (!self.item || !self.positionKnown) return;
     CMTime t = self.item.currentTime;
@@ -203,11 +204,11 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     if (!self.playerVC || self.playerVC.presentedViewController || !_core) return;
     NSArray<NSString *> *titles = [self soundTitles];
     AFChoicePanel *panel = [[AFChoicePanel alloc] init];
-    panel.header = @"Sound track";
+    panel.header = L(@"Sound track");
     panel.titles = titles;
     panel.selected = [self currentSound];
-    panel.footer = titles.count == 0 ? (self.itemReady ? @"This video has no sound that the app can play." : @"The video is still opening.")
-        : titles.count == 1 ? @"This video has only one sound track." : nil;
+    panel.footer = titles.count == 0 ? (self.itemReady ? L(@"This video has no sound that the app can play.") : L(@"The video is still opening."))
+        : titles.count == 1 ? L(@"This video has only one sound track.") : nil;
     __weak AFPlayer *weakSelf = self;
     panel.picked = ^(NSInteger index) { [weakSelf useSound:index title:titles[(NSUInteger)index]]; };
     [self showPanel:panel from:self.soundButton height:130 + 44 * (CGFloat)titles.count];
@@ -244,7 +245,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     [b setTitle:title forState:UIControlStateNormal];
     [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont boldSystemFontOfSize:17];
+    b.titleLabel.adjustsFontSizeToFitWidth = YES; b.titleLabel.minimumScaleFactor = 0.65; b.titleLabel.font = [UIFont boldSystemFontOfSize:17];
     b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
     b.layer.cornerRadius = 8;
     b.layer.borderWidth = 1;
@@ -337,8 +338,8 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     }
     UIView *buttons = [[UIView alloc] init];
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
-    self.soundButton = [self playerButton:@"Sound" action:@selector(soundButtonTapped)];
-    self.subtitleButton = [self playerButton:@"Subtitles" action:@selector(subtitleButtonTapped)];
+    self.soundButton = [self playerButton:L(@"Sound") action:@selector(soundButtonTapped)];
+    self.subtitleButton = [self playerButton:L(@"Subtitles") action:@selector(subtitleButtonTapped)];
     [buttons addSubview:self.soundButton];
     [buttons addSubview:self.subtitleButton];
     [view addSubview:buttons];
@@ -453,8 +454,8 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     NSString *seconds = [NSString stringWithFormat:@"%ld s",(long)self.jump];
     [self.controls.back setTitle:[@"−" stringByAppendingString:seconds] forState:UIControlStateNormal];
     [self.controls.forward setTitle:[@"+" stringByAppendingString:seconds] forState:UIControlStateNormal];
-    self.controls.back.accessibilityLabel = [@"Rewind " stringByAppendingString:seconds];
-    self.controls.forward.accessibilityLabel = [@"Advance " stringByAppendingString:seconds];
+    self.controls.back.accessibilityLabel = [[L(@"Rewind") stringByAppendingString:@" "] stringByAppendingString:seconds];
+    self.controls.forward.accessibilityLabel = [[L(@"Advance") stringByAppendingString:@" "] stringByAppendingString:seconds];
 }
 - (NSInteger)aspect {
     NSInteger index = [NSUserDefaults.standardUserDefaults integerForKey:@"TFAspect"];
@@ -464,22 +465,29 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     self.playerVC.videoGravity = @[AVLayerVideoGravityResizeAspect,AVLayerVideoGravityResizeAspectFill,AVLayerVideoGravityResize][self.aspect];
 }
 - (NSArray *)optionRows {
-    NSArray *modes = @[@"Fit",@"Fill",@"Stretch"];
-    NSString *hide = self.hideDelay<0 ? @"Never" : [NSString stringWithFormat:@"%ld s",(long)self.hideDelay];
-    NSString *timer = self.stopAtEnd ? @"End of video" : @"Off";
-    if (self.sleepUntil>0) timer = [NSString stringWithFormat:@"%@ min left",@(MAX(0,ceil((self.sleepUntil-NSProcessInfo.processInfo.systemUptime)/60)))];
+    NSMutableArray *rates = [NSMutableArray array];
+    NSString *(^rateLabel)(double) = ^NSString *(double v) {
+        NSInteger hundredths = lround(v * 100);
+        return [TFNumber(v,hundredths%10 ? 2 : hundredths%100 ? 1 : 0) stringByAppendingString:@"×"];
+    };
+    for (NSInteger i=50;i<=200;i+=25) [rates addObject:rateLabel(i/100.0)];
+    NSArray *modes = @[L(@"Fit"),L(@"Fill"),L(@"Stretch")];
+    NSString *hide = self.hideDelay<0 ? L(@"Never") : [NSString stringWithFormat:@"%ld s",(long)self.hideDelay];
+    NSString *timer = self.stopAtEnd ? L(@"End of video") : L(@"Off");
+    if (self.sleepUntil>0) timer = [NSString stringWithFormat:L(@"%@ min left"),@(MAX(0,ceil((self.sleepUntil-NSProcessInfo.processInfo.systemUptime)/60)))];
     return @[
-        @[@"Speed",[NSString stringWithFormat:@"%g×",self.speed],@[@"0.5×",@"0.75×",@"1×",@"1.25×",@"1.5×",@"1.75×",@"2×"]],
-        @[@"Skip interval",[NSString stringWithFormat:@"%ld s",(long)self.jump],@[@"5 s",@"10 s",@"15 s",@"30 s",@"60 s"]],
-        @[@"Hide controls",hide,@[@"3 s",@"5 s",@"8 s",@"10 s",@"15 s",@"Never"]],
-        @[@"Video size",modes[self.aspect],modes],
-        @[@"Swipe and pinch",[NSUserDefaults.standardUserDefaults boolForKey:@"TFNoSwipes"] ? @"Off" : @"On",@[@"On",@"Off"]],
-        @[@"Sleep timer",timer,@[@"Off",@"End of video",@"1 min",@"5 min",@"15 min",@"30 min",@"45 min",@"60 min",@"90 min"]]
+        @[L(@"Speed"),rateLabel(self.speed),rates],
+        @[L(@"Skip interval"),[NSString stringWithFormat:@"%ld s",(long)self.jump],@[@"5 s",@"10 s",@"15 s",@"30 s",@"60 s"]],
+        @[L(@"Hide controls"),hide,@[@"3 s",@"5 s",@"8 s",@"10 s",@"15 s",L(@"Never")]],
+        @[L(@"Video size"),modes[self.aspect],modes],
+        @[L(@"Swipe and pinch"),[NSUserDefaults.standardUserDefaults boolForKey:@"TFNoSwipes"] ? L(@"Off") : L(@"On"),@[L(@"On"),L(@"Off")]],
+        @[L(@"Sleep timer"),timer,@[L(@"Off"),L(@"End of video"),@"1 min",@"5 min",@"15 min",@"30 min",@"45 min",@"60 min",@"90 min"]]
     ];
 }
 - (void)showOptions {
     if (!self.controls || self.playerVC.presentedViewController) return;
     TFPlaybackPanel *panel = [TFPlaybackPanel new];
+    self.optionsPanel = panel;
     panel.rows = self.optionRows;
     __weak AFPlayer *weak = self;
     __weak TFPlaybackPanel *weakPanel = panel;
@@ -528,7 +536,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     UIControl *shield = [[UIControl alloc] initWithFrame:view.bounds];
     shield.autoresizingMask = UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     [shield addTarget:self action:@selector(revealUnlock) forControlEvents:UIControlEventTouchUpInside];
-    UIButton *button = [self playerButton:@"Unlock" action:@selector(unlockSurface)];
+    UIButton *button = [self playerButton:L(@"Unlock") action:@selector(unlockSurface)];
     [shield addSubview:button];
     [NSLayoutConstraint activateConstraints:@[
         [button.leadingAnchor constraintEqualToAnchor:shield.leadingAnchor constant:18],
@@ -581,7 +589,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
         double level = TFSlideLevel(self.startLevel,[g translationInView:view].y,view.bounds.size.height,self.adjustBrightness);
         if (self.adjustBrightness) UIScreen.mainScreen.brightness = level;
         else self.playerVC.player.volume = level;
-        self.levelHint.text = [NSString stringWithFormat:@"%@  %.0f%%",self.adjustBrightness ? @"Brightness" : @"Video volume",100*level];
+        self.levelHint.text = [NSString stringWithFormat:@"%@  %.0f%%",self.adjustBrightness ? L(@"Brightness") : L(@"Video volume"),100*level];
     } else {
         if (!self.adjustBrightness && self.playerVC.player) self.videoVolume = @(self.playerVC.player.volume);
         [self.levelHint removeFromSuperview]; self.levelHint = nil;
@@ -740,11 +748,11 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 - (void)refreshPanel:(AFSubtitlePanel *)panel {
     NSArray *tracks = [self subtitleTitles];
     panel.selected = self.usingFile ? (NSInteger)tracks.count : self.subtitleTrack;
-    panel.tracks = self.cues.count ? [tracks arrayByAddingObject:[@"File · " stringByAppendingString:self.captionFile]] : tracks;
+    panel.tracks = self.cues.count ? [tracks arrayByAddingObject:[[L(@"File ·") stringByAppendingString:@" "] stringByAppendingString:self.captionFile]] : tracks;
     panel.external = self.captionFile;
     panel.prefs = self.captionPrefs;
     panel.local = self.localPrefs;
-    panel.scopeName = [self.subtitleProfile hasPrefix:@"series/"] ? @"Customize this series" : @"Customize this torrent";
+    panel.scopeName = [self.subtitleProfile hasPrefix:@"series/"] ? L(@"Customize this series") : L(@"Customize this torrent");
     panel.size = self.subtitleSize;
     panel.position = self.subtitlePosition;
     panel.delay = self.subtitleDelay;
@@ -781,7 +789,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     } else if ([key isEqual:@"file"]) {
         NSArray *cues = TFReadCaptions([TFSubtitleFolder() stringByAppendingPathComponent:value.lastPathComponent]);
         if (!cues.count) {
-            AFAlert(panel,@"Cannot read subtitles",@"Choose a valid SRT or WebVTT file up to 2 MiB.");
+            AFAlert(panel,L(@"Cannot read subtitles"),L(@"Choose a valid SRT or WebVTT file up to 2 MiB."));
             return;
         }
         self.cues = cues;
@@ -842,9 +850,10 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 - (BOOL)layoutCaptionPreview {
     AFSubtitlePanel *panel = self.captionPanel;
     UIView *overlay = self.subtitleLabel.superview;
-    BOOL visible = panel.isViewLoaded && panel.view.window && !panel.isBeingDismissed;
+    UIViewController *popover = panel ?: (UIViewController *)self.optionsPanel;
+    BOOL visible = popover.isViewLoaded && popover.view.window && !popover.isBeingDismissed;
     if (!visible && self.captionWidth.constant==1024) return NO;
-    CGRect rect = visible ? [panel.view convertRect:panel.view.bounds toView:overlay] : CGRectZero;
+    CGRect rect = visible ? [popover.view convertRect:popover.view.bounds toView:overlay] : CGRectZero;
     TFCaptionSpace area = TFSpaceForCaptions(overlay.bounds.size.width,CGRectGetMinX(rect),CGRectGetMaxX(rect));
     if (self.captionCenter.constant != area.offset || self.captionWidth.constant != area.width) {
         self.captionCenter.constant = area.offset;
@@ -861,7 +870,7 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     double time = now - self.subtitleDelay / 10.0;
     NSString *text = self.usingFile ? TFCaption(self.cues,time) : AFText(_core->subtitleAt(time));
     if (!self.usingFile && text.length == 0 && self.subtitleTrack >= 0 && _core->subtitleLoading()) text = @"…";
-    if ([self layoutCaptionPreview] && !text.length) text = @"Subtitle preview";
+    if ([self layoutCaptionPreview] && !text.length) text = L(@"Subtitle preview");
     if (self.subtitleText && [text isEqualToString:self.subtitleText]) return;
     self.subtitleText = text;
     NSDictionary *prefs = self.captionPrefs;
@@ -1012,13 +1021,13 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
         [UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
     self.advance = play;
     self.deadline = [NSProcessInfo processInfo].systemUptime + 10;
-    UIAlertController *dialog = [UIAlertController alertControllerWithTitle:@"Next episode in 10 s" message:name preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *dialog = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:L(@"Next episode in %ld s"),(long)10] message:name preferredStyle:UIAlertControllerStyleAlert];
     self.nextDialog = dialog;
     __weak AFPlayer *weak = self;
-    [dialog addAction:[UIAlertAction actionWithTitle:@"Play now" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [dialog addAction:[UIAlertAction actionWithTitle:L(@"Play now") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         dispatch_async(dispatch_get_main_queue(), ^{ [weak playNext]; });
     }]];
-    [dialog addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+    [dialog addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
         weak.advance = nil; weak.nextDialog = nil;
     }]];
     [self.playerVC presentViewController:dialog animated:YES completion:nil];
@@ -1054,12 +1063,12 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
         [self loadItem:[NSURL URLWithString:AFText(_core->url())]];
         return;
     }
-    NSString *message = error.localizedDescription ?: @"Unknown error";
+    NSString *message = error.localizedDescription ?: L(@"Unknown error");
     UIViewController *vc = self.presenter;
     __weak AFPlayer *weakSelf = self;
     [vc dismissViewControllerAnimated:YES completion:^{
         [weakSelf close];
-        AFAlert(vc, @"The iPad couldn't play this video", message);
+        AFAlert(vc, L(@"The iPad couldn't play this video"), message);
     }];
 }
 

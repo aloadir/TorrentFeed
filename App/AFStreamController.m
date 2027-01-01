@@ -7,7 +7,7 @@
     UITextField *_field; UIButton *_start, *_play, *_videos, *_stop;
     UILabel *_title, *_state, *_detail, *_hint; UIProgressView *_bar;
 }
-- (instancetype)init { if ((self = [super init])) self.title = @"Stream"; return self; }
+- (instancetype)init { if ((self = [super init])) self.title = L(@"Stream"); return self; }
 
 static UIColor *Shade(CGFloat r, CGFloat g, CGFloat b) { return [UIColor colorWithRed:r / 255 green:g / 255 blue:b / 255 alpha:1]; }
 - (UIButton *)button:(NSString *)t color:(UIColor *)c action:(SEL)a {
@@ -33,18 +33,18 @@ static UIColor *Shade(CGFloat r, CGFloat g, CGFloat b) { return [UIColor colorWi
     _field = [UITextField new];
     _field.backgroundColor = AFCurrentTheme() == AFThemeLight ? AFGroupBack() : AFField();
     _field.textColor = AFInk(); _field.font = [UIFont systemFontOfSize:17]; _field.layer.cornerRadius = 8;
-    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Magnet link" attributes:@{ NSForegroundColorAttributeName: AFSoft() }];
+    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:L(@"Magnet link") attributes:@{ NSForegroundColorAttributeName: AFSoft() }];
     _field.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 10)]; _field.leftViewMode = UITextFieldViewModeAlways;
     _field.clearButtonMode = UITextFieldViewModeWhileEditing;
     _field.autocorrectionType = UITextAutocorrectionTypeNo; _field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     _field.keyboardType = UIKeyboardTypeURL; _field.returnKeyType = UIReturnKeyGo; _field.keyboardAppearance = AFKeyboard(); _field.delegate = self;
     [_field.heightAnchor constraintEqualToConstant:50].active = YES;
-    UIButton *paste = [self button:@"Paste" color:Shade(86, 92, 112) action:@selector(paste)];
+    UIButton *paste = [self button:L(@"Paste") color:Shade(86, 92, 112) action:@selector(paste)];
     [paste.widthAnchor constraintEqualToConstant:100].active = YES;
-    _start = [self button:@"Start" color:AFFill() action:@selector(start)];
-    _play = [self button:@"Play" color:Shade(29, 118, 77) action:@selector(play)];
-    _videos = [self button:@"Videos" color:Shade(86, 92, 112) action:@selector(videos)];
-    _stop = [self button:@"Stop stream" color:Shade(160, 52, 48) action:@selector(stop)];
+    _start = [self button:L(@"Start") color:AFFill() action:@selector(start)];
+    _play = [self button:L(@"Play") color:Shade(29, 118, 77) action:@selector(play)];
+    _videos = [self button:L(@"Videos") color:Shade(86, 92, 112) action:@selector(videos)];
+    _stop = [self button:L(@"Stop stream") color:Shade(160, 52, 48) action:@selector(stop)];
     _title = [self label:[UIFont boldSystemFontOfSize:20] color:AFInk() lines:3];
     _state = [self label:[UIFont systemFontOfSize:18] color:AFOrange() lines:4];
     _detail = [self label:[UIFont systemFontOfSize:16] color:AFSoft() lines:4];
@@ -52,7 +52,7 @@ static UIColor *Shade(CGFloat r, CGFloat g, CGFloat b) { return [UIColor colorWi
     _bar.progressTintColor = AFTint(); _bar.trackTintColor = AFLine();
     _hint = [self label:[UIFont systemFontOfSize:18] color:AFSoft() lines:0];
     _hint.textAlignment = NSTextAlignmentCenter;
-    _hint.text = @"Nothing is open.\n\nTap Play on a result in Following or Search, or paste a magnet link above and tap Start.";
+    _hint.text = L(@"Nothing is open.\n\nTap Play on a result in Following or Search, or paste a magnet link above and tap Start.");
 
     UIStackView *s = [[UIStackView alloc] initWithArrangedSubviews:@[ [self row:@[ _field, paste ] equal:NO], [self row:@[ _start, _play, _videos, _stop ] equal:YES], _title, _state, _bar, _detail ]];
     s.axis = UILayoutConstraintAxisVertical; s.spacing = 16;

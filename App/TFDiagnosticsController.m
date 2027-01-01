@@ -20,7 +20,7 @@
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Source diagnostics";
+    self.title = L(@"Source diagnostics");
     _view = [[UITextView alloc] initWithFrame:self.view.bounds];
     _view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _view.editable = NO;
@@ -29,11 +29,11 @@
     _view.font = [UIFont systemFontOfSize:16];
     _view.textContainerInset = UIEdgeInsetsMake(16,16,16,16);
     [self.view addSubview:_view];
-    _run = [[UIBarButtonItem alloc] initWithTitle:@"Run all" style:UIBarButtonItemStyleDone target:self action:@selector(toggle)];
-    _copy = [[UIBarButtonItem alloc] initWithTitle:@"Copy" style:UIBarButtonItemStylePlain target:self action:@selector(copyReport)];
-    _export = [[UIBarButtonItem alloc] initWithTitle:@"Export" style:UIBarButtonItemStylePlain target:self action:@selector(exportReport)];
-    _retry = [[UIBarButtonItem alloc] initWithTitle:@"Retry failed" style:UIBarButtonItemStylePlain target:self action:@selector(retryFailed)];
-    _retry.accessibilityLabel = @"Retry failed sources";
+    _run = [[UIBarButtonItem alloc] initWithTitle:L(@"Run all") style:UIBarButtonItemStyleDone target:self action:@selector(toggle)];
+    _copy = [[UIBarButtonItem alloc] initWithTitle:L(@"Copy") style:UIBarButtonItemStylePlain target:self action:@selector(copyReport)];
+    _export = [[UIBarButtonItem alloc] initWithTitle:L(@"Export") style:UIBarButtonItemStylePlain target:self action:@selector(exportReport)];
+    _retry = [[UIBarButtonItem alloc] initWithTitle:L(@"Retry failed") style:UIBarButtonItemStylePlain target:self action:@selector(retryFailed)];
+    _retry.accessibilityLabel = L(@"Retry failed sources");
     self.navigationItem.rightBarButtonItems = @[_run,_retry,_export,_copy];
     _path = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject
         stringByAppendingPathComponent:@"TorrentFeed-diagnostics.txt"];
@@ -41,7 +41,7 @@
     _saved = _log.length > 0;
     _retry.enabled = self.failures.count > 0;
     _export.enabled = _copy.enabled = _saved;
-    _view.text = _saved ? _log : @"Tap Run all to search every enabled source with built-in queries. Keep this screen open.\n\nThe latest report replaces the previous one. It contains technical details and result counts. Your searches, history and magnet links are excluded. No videos are downloaded.";
+    _view.text = _saved ? _log : L(@"Tap Run all to search every enabled source with built-in queries. Keep this screen open.\n\nThe latest report replaces the previous one. It contains technical details and result counts. Your searches, history and magnet links are excluded. No videos are downloaded.");
 }
 - (void)releaseScreen {
     if (_heldAwake) UIApplication.sharedApplication.idleTimerDisabled = NO;
@@ -52,15 +52,16 @@
     [super viewDidDisappear:animated];
     if (_running && !self.navigationController) [self finish:@"Cancelled"];
 }
-- (void)show:(NSString *)status {
+- (void)show:(NSString *)status { [self show:status display:status]; }
+- (void)show:(NSString *)status display:(NSString *)display {
     NSString *text = [NSString stringWithFormat:@"%@\n%@", _log, status];
     _saved = [text writeToFile:_path atomically:YES encoding:NSUTF8StringEncoding error:nil];
-    _view.text = text;
+    _view.text = [NSString stringWithFormat:@"%@\n%@",_log,display];
     _copy.enabled = !_running;
     _retry.enabled = !_running && self.failures.count > 0;
     _export.enabled = !_running && _saved;
-    [_view scrollRangeToVisible:NSMakeRange(text.length-1,1)];
-    if (!_running && !_saved) AFToast(@"Could not save the report. Use Copy.");
+    [_view scrollRangeToVisible:NSMakeRange(_view.text.length-1,1)];
+    if (!_running && !_saved) AFToast(L(@"Could not save the report. Use Copy."));
 }
 - (void)finish:(NSString *)state {
     _generation++;
@@ -68,7 +69,7 @@
     _task = nil;
     _running = NO;
     [self releaseScreen];
-    _run.title = @"Run all";
+    _run.title = L(@"Run all");
     if ([state isEqual:@"Finished"]) {
         [_log appendString:TFMergeReport(_raw)];
         [_log appendString:TFAdvancedReport()];
@@ -79,6 +80,7 @@
         [_log appendString:TFCacheReport()];
         [_log appendString:TFPlayerReport()];
         [_log appendString:TFSubtitleReport()];
+        [_log appendString:TFTranslationReport()];
         [_log appendString:[AFStore followingReport]];
         [_log appendString:[AFStore homeReport]];
         NSArray *input = TFMergeItems(_raw);
@@ -121,7 +123,7 @@
     _running = YES;
     _heldAwake = !UIApplication.sharedApplication.idleTimerDisabled;
     if (_heldAwake) UIApplication.sharedApplication.idleTimerDisabled = YES;
-    _run.title = @"Cancel";
+    _run.title = L(@"Cancel");
     _next = 0;
     _counts = [NSMutableDictionary new];
     _log = retry ? [_view.text mutableCopy] : [NSMutableString new];
@@ -143,7 +145,7 @@
         [self nextSource];
         return;
     }
-    [self show:[NSString stringWithFormat:@"Testing %@/%@ — %@…", @(_next), @(_batch.count), p.name]];
+    [self show:[NSString stringWithFormat:@"Testing %@/%@ — %@…", @(_next), @(_batch.count), p.name] display:[NSString stringWithFormat:L(@"Testing %@/%@ — %@…"), @(_next), @(_batch.count), p.name]];
     NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
     NSUInteger token = ++_generation;
     __weak TFDiagnosticsController *weakSelf = self;
@@ -188,7 +190,7 @@
 - (void)probe:(NSArray *)hosts index:(NSUInteger)i {
     if (i >= hosts.count) { [self nextSource]; return; }
     NSString *host = hosts[i];
-    [self show:[NSString stringWithFormat:@"Checking DNS and TCP for %@…", host]];
+    [self show:[NSString stringWithFormat:@"Checking DNS and TCP for %@…", host] display:[NSString stringWithFormat:L(@"Checking DNS and TCP for %@…"), host]];
     NSUInteger token = ++_generation;
     __weak TFDiagnosticsController *weakSelf = self;
     void (^finish)(NSString *) = ^(NSString *note) {
@@ -217,7 +219,7 @@
 }
 - (void)copyReport {
     UIPasteboard.generalPasteboard.string = _view.text;
-    AFToast(@"Report copied");
+    AFToast(L(@"Report copied"));
 }
 - (void)exportReport {
     UIActivityViewController *share = [[UIActivityViewController alloc]

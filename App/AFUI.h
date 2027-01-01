@@ -1,3 +1,4 @@
+#import "TFStrings.h"
 #import <UIKit/UIKit.h>
 #import "AFStore.h"
 #import "AFClient.h"
@@ -8,6 +9,7 @@ extern "C" {
 // The tabs, in the order they appear.
 enum { AFTabHome, AFTabSeries, AFTabSearch, AFTabStream, AFTabHistory, AFTabSettings };
 UITabBarController *AFTabs(void);
+NSString *TFLocalizedCount(NSInteger total, NSInteger shown, BOOL full);
 void AFSelectTab(NSInteger tab);
 
 typedef NS_ENUM(NSInteger, AFTheme) { AFThemeLight, AFThemeGray, AFThemeBlack };
@@ -15,6 +17,9 @@ extern NSString *const AFThemeChanged;
 AFTheme AFCurrentTheme(void);
 void AFSetTheme(AFTheme t);                          // saves it and rebuilds the screens
 UIColor *AFTint(void), *AFInk(void), *AFSoft(void), *AFGreen(void), *AFRed(void), *AFOrange(void);
+UIColor *TFAccent(NSInteger theme, NSInteger rgb, BOOL fill), *TFPlayerTint(BOOL fill);
+NSInteger TFCurrentRGB(void);
+UIViewController *TFAppearance(void);
 UIColor *AFFill(void);                               // behind white text: buttons, badges, chosen pieces
 UIColor *AFBack(void), *AFGroupBack(void), *AFCard(void), *AFLine(void), *AFBar(void), *AFHead(void), *AFNewRow(void), *AFField(void);
 void AFStyleBars(void), AFStyleTable(UITableView *t), AFStyleCell(UITableViewCell *c), AFStyleSearchBar(UISearchBar *b);

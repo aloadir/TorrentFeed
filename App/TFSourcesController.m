@@ -10,7 +10,7 @@
 }
 - (instancetype)initWithApplied:(void (^)(void))applied {
     if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
-        self.title = @"Sources";
+        self.title = L(@"Sources");
         TFSourcePreferences *prefs = [TFProviderManager shared].sources;
         _available = prefs.enabledIDs;
         _selected = [NSMutableSet setWithArray:prefs.selectedIDs];
@@ -32,7 +32,7 @@
     [super viewDidLoad];
     self.tableView.rowHeight = 50;
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancel)];
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Apply" style:UIBarButtonItemStyleDone target:self action:@selector(apply)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:L(@"Apply") style:UIBarButtonItemStyleDone target:self action:@selector(apply)];
     self.navigationItem.rightBarButtonItem.enabled = _selected.count > 0;
 }
 - (void)cancel { [self dismissViewControllerAnimated:YES completion:nil]; }
@@ -52,16 +52,16 @@
     return _available.count ? _available.count + 1 : 0;
 }
 - (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
-    return !_available.count ? @"Enable a source in Settings first." :
-        !_selected.count ? @"Select at least one source." :
-        _local ? @"Apply saves the selected enabled sources for this search only. Disabled sources are excluded." :
-        @"All sources includes new sources as they become available. Use Settings to enable or disable sources.";
+    return !_available.count ? L(@"Enable a source in Settings first.") :
+        !_selected.count ? L(@"Select at least one source.") :
+        _local ? L(@"Apply saves the selected enabled sources for this search only. Disabled sources are excluded.") :
+        L(@"All sources includes new sources as they become available. Use Settings to enable or disable sources.");
 }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)p {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     AFStyleCell(cell);
     NSString *key = p.row ? _available[p.row - 1] : nil;
-    cell.textLabel.text = key ? [[TFProviderManager shared] providerWithID:key].name : @"All sources";
+    cell.textLabel.text = key ? [[TFProviderManager shared] providerWithID:key].name : L(@"All sources");
     BOOL checked = key ? [_selected containsObject:key] : _all;
     cell.tintColor = AFTint();
     cell.accessoryType = checked ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;

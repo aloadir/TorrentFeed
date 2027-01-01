@@ -57,19 +57,19 @@
     _detail.textColor = AFSoft();
     _status.textColor = AFSoft();
     NSMutableArray *tags = [NSMutableArray array];
-    if (choosing) [tags addObject:checked ? @"✓ Selected" : @"○ Select"];
-    if (entry.pinned) [tags addObject:@"Pinned"];
+    if (choosing) [tags addObject:checked ? L(@"✓ Selected") : L(@"○ Select")];
+    if (entry.pinned) [tags addObject:L(@"Pinned")];
     if (entry.favorite) [tags addObject:@"★"];
-    if (!tags.count) [tags addObject:entry.savedTorrent ? @"TORRENT" : @"SEARCH"];
+    if (!tags.count) [tags addObject:entry.savedTorrent ? L(@"Torrent").uppercaseString : L(@"Search").uppercaseString];
     _flag.text = [tags componentsJoinedByString:@"  "];
     AFItem *item = entry.torrentItem;
     _bar.hidden = !item;
     if (item) {
         NSMutableArray *info = [NSMutableArray array];
-        if (item.sizeText.length) [info addObject:item.sizeText];
+        if (item.sizeText.length) [info addObject:TFSize(item.sizeText)];
         for (NSString *key in item.providersForItem)
             [info addObject:[[TFProviderManager shared] providerWithID:key].name ?: key];
-        _detail.text = info.count ? [info componentsJoinedByString:@"  ·  "] : @"Saved torrent";
+        _detail.text = info.count ? [info componentsJoinedByString:@"  ·  "] : L(@"Saved torrent");
         NSString *hash = item.infoHash.lowercaseString;
         AFHistory *history = [AFHistory shared];
         AFWatch *watch = [history progressFor:hash];
@@ -84,23 +84,23 @@
                 else if ([watch lengthOf:index] > 0) fraction += MIN(1,[watch positionOf:index]/[watch lengthOf:index]);
             }
             fraction /= count;
-            _status.text = [NSString stringWithFormat:@"%ld of %ld watched",(long)done,(long)count];
+            _status.text = [NSString stringWithFormat:L(@"%ld of %ld watched"),(long)done,(long)count];
         } else {
             NSInteger index = watch.file;
             if (index < 0 && watch.spots.count == 1) index = [watch.spots.allKeys.firstObject integerValue];
             double length = [watch lengthOf:index];
             fraction = [watch watched:index] ? 1 : length > 0 ? MIN(1,[watch positionOf:index]/length) : 0;
-            _status.text = fraction >= 1 ? @"Watched" : fraction > 0 ?
-                [NSString stringWithFormat:@"%@ of %@  ·  %.0f%%",AFClock([watch positionOf:index]),AFClock(length),fraction*100] : @"Unwatched";
+            _status.text = fraction >= 1 ? L(@"Watched") : fraction > 0 ?
+                [NSString stringWithFormat:L(@"%@ of %@  ·  %.0f%%"),AFClock([watch positionOf:index]),AFClock(length),fraction*100] : L(@"Unwatched");
         }
         _bar.progress = fraction;
         _bar.progressTintColor = fraction >= 1 ? AFGreen() : AFTint();
         if (fraction > 0) _status.textColor = _bar.progressTintColor;
     } else {
-        _detail.text = entry.latestDate ? [NSString stringWithFormat:@"Latest · %@",AFDateText(entry.latestDate)] :
-            (entry.lastChecked ? @"No results yet" : @"Not checked yet");
-        NSString *status = entry.newCount ? [NSString stringWithFormat:@"%ld new",(long)entry.newCount] :
-            (entry.lastChecked ? @"Up to date" : @"Pull down to check");
+        _detail.text = entry.latestDate ? [NSString stringWithFormat:L(@"Latest · %@"),AFDateText(entry.latestDate)] :
+            (entry.lastChecked ? L(@"No results yet") : L(@"Not checked yet"));
+        NSString *status = entry.newCount ? [NSString stringWithFormat:L(@"%ld new"),(long)entry.newCount] :
+            (entry.lastChecked ? L(@"Up to date") : L(@"Pull down to check"));
         if (entry.latestTitle.length && !grid) status = [NSString stringWithFormat:@"%@  ·  %@",status,entry.latestTitle];
         _status.text = entry.lastError ?: status;
         if (entry.lastError || entry.newCount) _status.textColor = entry.lastError ? AFRed() : AFTint();
@@ -151,14 +151,14 @@
 }
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStylePlain])) {
-        self.title = @"Following";
+        self.title = L(@"Following");
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(changed) name:AFStoreChanged object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(changed) name:AFHistoryChanged object:[AFHistory shared]];
         [self badge];
     }
     return self;
 }
-- (NSArray *)sorts { return @[@"Manual",@"Title",@"Favorites first",@"Most new"]; }
+- (NSArray *)sorts { return @[L(@"Manual"),L(@"Title"),L(@"Favorites first"),L(@"Most new")]; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
@@ -174,11 +174,11 @@
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0,0,self.view.bounds.size.width,58)];
     header.backgroundColor = AFBar();
     _search = [[UISearchBar alloc] initWithFrame:CGRectMake(6,6,header.bounds.size.width-418,46)];
-    _search.placeholder = @"Search Following"; _search.delegate = self;
+    _search.placeholder = L(@"Search Following"); _search.delegate = self;
     _search.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     AFStyleSearchBar(_search);
     [header addSubview:_search];
-    _layout = [[UISegmentedControl alloc] initWithItems:@[@"List",@"Grid"]];
+    _layout = [[UISegmentedControl alloc] initWithItems:@[L(@"List"),L(@"Grid")]];
     _layout.selectedSegmentIndex = _grid ? 1 : 0;
     _layout.tintColor = AFTint();
     [_layout addTarget:self action:@selector(changeLayout) forControlEvents:UIControlEventValueChanged];
@@ -220,33 +220,33 @@
 }
 - (void)buttons {
     if (_reordering) {
-        self.navigationItem.leftBarButtonItems = @[[self button:@"Done" action:@selector(reorder)]];
+        self.navigationItem.leftBarButtonItems = @[[self button:L(@"Done") action:@selector(reorder)]];
         self.navigationItem.rightBarButtonItems = nil;
     } else if (_choosing) {
-        self.navigationItem.leftBarButtonItems = @[[self button:@"Cancel" action:@selector(selectMode)],[self button:@"Select all" action:@selector(selectAll)]];
-        UIBarButtonItem *actions = [self button:[NSString stringWithFormat:@"Actions (%@)",@(_marked.count)] action:@selector(actions)];
+        self.navigationItem.leftBarButtonItems = @[[self button:L(@"Cancel") action:@selector(selectMode)],[self button:L(@"Select all") action:@selector(selectAll)]];
+        UIBarButtonItem *actions = [self button:[NSString stringWithFormat:L(@"Actions (%@)"),@(_marked.count)] action:@selector(actions)];
         actions.enabled = _marked.count > 0;
         self.navigationItem.rightBarButtonItems = @[actions];
     } else {
-        self.navigationItem.leftBarButtonItems = @[[self button:@"Select" action:@selector(selectMode)],[self button:@"Reorder" action:@selector(reorder)]];
+        self.navigationItem.leftBarButtonItems = @[[self button:L(@"Select") action:@selector(selectMode)],[self button:L(@"Reorder") action:@selector(reorder)]];
         self.navigationItem.rightBarButtonItems = @[[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(find)]];
     }
 }
 - (void)changed {
     [self badge];
     if (!_empty || _own) return;
-    [_star setTitle:_favorites ? @"★ Favorites" : @"☆ Favorites" forState:UIControlStateNormal];
-    _star.accessibilityValue = _favorites ? @"On" : @"Off";
+    [_star setTitle:_favorites ? L(@"★ Favorites") : L(@"☆ Favorites") forState:UIControlStateNormal];
+    _star.accessibilityValue = _favorites ? L(@"On") : L(@"Off");
     [_order setTitle:[NSString stringWithFormat:@"%@ ▾",self.sorts[_sort]] forState:UIControlStateNormal];
     _search.userInteractionEnabled = _star.enabled = _order.enabled = !_reordering && !_choosing;
     _layout.enabled = !_reordering;
     _layout.selectedSegmentIndex = _grid && !_reordering ? 1 : 0;
     _columns = [self columnCount];
     AFStore *store = AFStore.shared;
-    _sections = _reordering ? @[@{@"title":@"Manual order · All items",@"entries":[store.series copy]}] :
+    _sections = _reordering ? @[@{@"title":L(@"Manual order · All items"),@"entries":[store.series copy]}] :
         [store followingSections:_search.text favorites:_favorites sort:_sort];
-    _empty.text = !store.series.count ? @"Tap + to find a movie or series to follow." :
-        (_favorites ? @"No matching favorites. Tap ★ Favorites to show all." : @"No matches. Try another title.");
+    _empty.text = !store.series.count ? L(@"Tap + to find a movie or series to follow.") :
+        (_favorites ? L(@"No matching favorites. Tap ★ Favorites to show all.") : L(@"No matches. Try another title."));
     self.tableView.backgroundView = _sections.count ? nil : _empty;
     [_marked intersectSet:[NSSet setWithArray:store.series]];
     [self buttons];
@@ -265,7 +265,7 @@
 }
 - (void)sortMenu {
     [_search resignFirstResponder];
-    AFSheet(self,_order,@"Sort within sections · Pinned items first",self.sorts,^(NSInteger i) {
+    AFSheet(self,_order,L(@"Sort within sections · Pinned items first"),self.sorts,^(NSInteger i) {
         self->_sort = i;
         [NSUserDefaults.standardUserDefaults setInteger:i forKey:@"followingSort"];
         [self changed];
@@ -292,39 +292,39 @@
     [self.tableView reloadData];
 }
 - (void)removeEntries:(NSArray *)entries {
-    NSString *message = entries.count == 1 ? [entries.firstObject name] : [NSString stringWithFormat:@"Remove %@ items? Playback history is kept.",@(entries.count)];
-    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:@"Remove from Following?" message:message preferredStyle:UIAlertControllerStyleAlert];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *choice) {
+    NSString *message = entries.count == 1 ? [entries.firstObject name] : [NSString stringWithFormat:L(@"Remove %@ items? Playback history is kept."),@(entries.count)];
+    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:L(@"Remove from Following?") message:message preferredStyle:UIAlertControllerStyleAlert];
+    [confirm addAction:[UIAlertAction actionWithTitle:L(@"Delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *choice) {
         if (self->_choosing) [self selectMode];
         [AFStore.shared removeEntries:entries];
     }]];
-    [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [confirm addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,confirm);
 }
 - (void)actions {
     NSArray *entries = _marked.allObjects;
     if (!entries.count) return;
-    UIAlertController *menu = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"%@ selected",@(entries.count)] message:nil preferredStyle:UIAlertControllerStyleAlert];
-    [@[@"Add to favorites",@"Remove from favorites",@"Pin",@"Unpin"] enumerateObjectsUsingBlock:^(NSString *title,NSUInteger i,BOOL *stop) {
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:L(@"%@ selected"),@(entries.count)] message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [@[L(@"Add to favorites"),L(@"Remove from favorites"),L(@"Pin"),L(@"Unpin")] enumerateObjectsUsingBlock:^(NSString *title,NSUInteger i,BOOL *stop) {
         [menu addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             [self selectMode];
             [AFStore.shared updateEntries:entries favorite:i<2 ? @(i==0) : nil pinned:i>=2 ? @(i==2) : nil];
         }]];
     }];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { [self removeEntries:entries]; }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { [self removeEntries:entries]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,menu);
 }
 - (void)find { AFSelectTab(AFTabSearch); }
 - (void)pull {
     if (![TFProviderManager shared].sources.enabledIDs.count) {
         [self.refreshControl endRefreshing];
-        AFToast(@"Enable a source in Settings to refresh.");
+        AFToast(L(@"Enable a source in Settings to refresh."));
         return;
     }
     [[AFStore shared] refreshAll:^(NSInteger failed) {
         [self.refreshControl endRefreshing];
-        if (failed) AFToast(failed == 1 ? @"1 search couldn't be checked" : [NSString stringWithFormat:@"%ld searches couldn't be checked", (long)failed]);
+        if (failed) AFToast(failed == 1 ? L(@"1 search couldn't be checked") : [NSString stringWithFormat:L(@"%ld searches couldn't be checked"), (long)failed]);
     }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return _sections.count; }
@@ -338,7 +338,7 @@
 }
 - (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
     NSDictionary *group = _sections[section];
-    return [NSString stringWithFormat:@"%@  ·  %@",group[@"title"],@([group[@"entries"] count])];
+    return [NSString stringWithFormat:@"%@  ·  %@",L(group[@"title"]),@([group[@"entries"] count])];
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)section {
     NSInteger count = [_sections[section][@"entries"] count];
@@ -401,17 +401,17 @@
     [self.navigationController pushViewController:[[AFResultsController alloc] initWithSeries:entry] animated:YES];
 }
 - (void)renameEntry:(AFSeries *)entry {
-    UIAlertController *dialog = [UIAlertController alertControllerWithTitle:@"Rename in Following" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *dialog = [UIAlertController alertControllerWithTitle:L(@"Rename in Following") message:nil preferredStyle:UIAlertControllerStyleAlert];
     [dialog addTextFieldWithConfigurationHandler:^(UITextField *field) { field.text = entry.name; }];
     UITextField *field = dialog.textFields.firstObject;
-    [dialog addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [dialog addAction:[UIAlertAction actionWithTitle:L(@"Save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *value = field.text;
         if (![value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length) {
-            AFToast(@"Name unchanged. Enter a nonempty name."); return;
+            AFToast(L(@"Name unchanged. Enter a nonempty name.")); return;
         }
         [[AFStore shared] rename:entry name:value];
     }]];
-    [dialog addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [dialog addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,dialog);
 }
 - (void)held:(UILongPressGestureRecognizer *)gesture {
@@ -419,31 +419,31 @@
     [_search resignFirstResponder];
     AFSeries *entry = [(TFFollowCard *)gesture.view entry];
     UIAlertController *menu = [UIAlertController alertControllerWithTitle:entry.name message:entry.savedTorrent && ![entry.name isEqual:entry.torrentItem.title] ? entry.torrentItem.title : nil preferredStyle:UIAlertControllerStyleAlert];
-    [menu addAction:[UIAlertAction actionWithTitle:entry.favorite ? @"Remove from favorites" : @"Add to favorites" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [menu addAction:[UIAlertAction actionWithTitle:entry.favorite ? L(@"Remove from favorites") : L(@"Add to favorites") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [AFStore.shared updateEntries:@[entry] favorite:@(!entry.favorite) pinned:nil];
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:entry.pinned ? @"Unpin" : @"Pin" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [menu addAction:[UIAlertAction actionWithTitle:entry.pinned ? L(@"Unpin") : L(@"Pin") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         [AFStore.shared updateEntries:@[entry] favorite:nil pinned:@(!entry.pinned)];
     }]];
     if (entry.savedTorrent) {
-        [menu addAction:[UIAlertAction actionWithTitle:@"Change section" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-            UIAlertController *types = [UIAlertController alertControllerWithTitle:@"Show in Following" message:nil preferredStyle:UIAlertControllerStyleAlert];
-            [@[@"Automatic",@"Movies",@"Series"] enumerateObjectsUsingBlock:^(NSString *name,NSUInteger i,BOOL *stop) {
+        [menu addAction:[UIAlertAction actionWithTitle:L(@"Change section") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            UIAlertController *types = [UIAlertController alertControllerWithTitle:L(@"Show in Following") message:nil preferredStyle:UIAlertControllerStyleAlert];
+            [@[L(@"Automatic"),L(@"Movies"),L(@"Series")] enumerateObjectsUsingBlock:^(NSString *name,NSUInteger i,BOOL *stop) {
                 [types addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *choice) {
                     [AFStore.shared setDisplayType:i forEntry:entry];
                 }]];
             }];
-            [types addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            [types addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
             AFPresent(self,types);
         }]];
     }
-    [menu addAction:[UIAlertAction actionWithTitle:@"Rename" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self renameEntry:entry]; }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { [self removeEntries:@[entry]]; }]];
-    [menu addAction:[UIAlertAction actionWithTitle:entry.savedTorrent ? @"Copy magnet link" : @"Edit search" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Rename") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self renameEntry:entry]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { [self removeEntries:@[entry]]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:entry.savedTorrent ? L(@"Copy magnet link") : L(@"Edit search") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         if (entry.savedTorrent) AFCopyMagnet(entry.torrentItem);
         else [self.navigationController pushViewController:[[AFBuilderController alloc] initWithSeries:entry] animated:YES];
     }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,menu);
 }
 - (BOOL)tableView:(UITableView *)t canEditRowAtIndexPath:(NSIndexPath *)p {
@@ -461,7 +461,7 @@
     if (!_reordering) return;
     _own = YES;
     [AFStore.shared moveFrom:a.row to:b.row];
-    _sections = @[@{@"title":@"Manual order · All items",@"entries":[AFStore.shared.series copy]}];
+    _sections = @[@{@"title":L(@"Manual order · All items"),@"entries":[AFStore.shared.series copy]}];
     _own = NO;
 }
 @end

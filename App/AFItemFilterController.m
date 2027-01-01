@@ -1,6 +1,6 @@
 #import "AFUI.h"
 
-NSString *AFFilterTitle(NSInteger n) { return n ? [NSString stringWithFormat:@"Filter (%ld on)", (long)n] : @"Filter"; }
+NSString *AFFilterTitle(NSInteger n) { return n ? [NSString stringWithFormat:L(@"Filter (%ld on)"), (long)n] : L(@"Filter"); }
 void AFShowPanel(UIViewController *vc, UIViewController *panel, UIBarButtonItem *from) {
     if (vc.presentedViewController) return;
     UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:panel];
@@ -47,7 +47,7 @@ NSString *TFSearchCategory(void) {
 }
 - (instancetype)initWithName:(NSString *)name changed:(void (^)(void))changed {
     if ((self = [super initWithStyle:UITableViewStyleGrouped])) {
-        self.title = @"Filter"; _name = name; _f = [AFItemFilterController filterNamed:name]; _changed = [changed copy];
+        self.title = L(@"Filter"); _name = name; _f = [AFItemFilterController filterNamed:name]; _changed = [changed copy];
     }
     return self;
 }
@@ -55,7 +55,7 @@ NSString *TFSearchCategory(void) {
     [super viewDidLoad];
     _dead = [UISwitch new]; _dead.on = _f.hideDead; _dead.onTintColor = AFFill();
     [_dead addTarget:self action:@selector(flipped) forControlEvents:UIControlEventValueChanged];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Clear all" style:UIBarButtonItemStylePlain target:self action:@selector(clear)];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:L(@"Clear all") style:UIBarButtonItemStylePlain target:self action:@selector(clear)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
 }
 - (void)done { [self.navigationController.presentingViewController dismissViewControllerAnimated:YES completion:nil]; }
@@ -76,10 +76,10 @@ NSString *TFSearchCategory(void) {
     return @[@"resolution",@"codec",@"type",@"scope",@"language",@"dual",@"compatible",@"season",@"episode",@"year",@"min",@"max",@"seeders"];
 }
 - (NSString *)label:(NSString *)key {
-    return @{@"resolution":@"Resolution",@"codec":@"Video codec",@"type":@"Content", @"scope":@"Separate episodes/seasons",
-        @"language":@"Language tag",@"dual":@"Dual audio only",@"compatible":@"iPad 2 compatibility",
-        @"season":@"Season",@"episode":@"Episode",@"year":@"Release year",@"min":@"Minimum size",@"max":@"Maximum size",
-        @"seeders":@"Minimum seeders"}[key];
+    return @{@"resolution":L(@"Resolution"),@"codec":L(@"Video codec"),@"type":L(@"Content"), @"scope":L(@"Separate episodes/seasons"),
+        @"language":L(@"Language tag"),@"dual":L(@"Dual audio only"),@"compatible":L(@"iPad 2 compatibility"),
+        @"season":L(@"Season"),@"episode":L(@"Episode"),@"year":L(@"Release year"),@"min":L(@"Minimum size"),@"max":L(@"Maximum size"),
+        @"seeders":L(@"Minimum seeders")}[key];
 }
 - (NSArray *)choices:(NSString *)key {
     return @{@"resolution":@[@"480p",@"720p",@"1080p",@"2160p"],
@@ -101,18 +101,18 @@ NSString *TFSearchCategory(void) {
     if ([key isEqual:@"year"]) { low = 1888; high = 2100; }
     if ([key isEqual:@"min"] && _f.advanced[@"max"]) high = [_f.advanced[@"max"] integerValue];
     if ([key isEqual:@"max"] && _f.advanced[@"min"]) low = [_f.advanced[@"min"] integerValue];
-    NSString *note = [NSString stringWithFormat:@"Whole number from %ld to %ld%@. Leave blank for Any.",
+    NSString *note = [NSString stringWithFormat:L(@"Whole number from %ld to %ld%@. Leave blank for Any."),
         (long)low, (long)high, size ? @" MiB (1024 MiB = 1 GiB)" : @""];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:[self label:key] message:note preferredStyle:UIAlertControllerStyleAlert];
     [a addTextFieldWithConfigurationHandler:^(UITextField *field) {
         field.keyboardType = UIKeyboardTypeNumberPad;
-        field.placeholder = @"Any";
+        field.placeholder = L(@"Any");
         field.text = [self->_f.advanced[key] stringValue];
         field.clearButtonMode = UITextFieldViewModeAlways;
     }];
     UITextField *field = a.textFields.firstObject;
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Apply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Apply") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *s = [field.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
         if (s.length && (s.length > 8 || [s rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location != NSNotFound ||
             s.integerValue < low || s.integerValue > high)) {
@@ -133,11 +133,11 @@ NSString *TFSearchCategory(void) {
     return s == 0 ? AFOrderCount : s == 1 ? self.fields.count+1 : s == 2 ? AFSpanCount : AFCategoryCodes().count;
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return @[ @"Order", @"Advanced filters", @"Uploaded", @"Nyaa category" ][s];
+    return @[ L(@"Order"), L(@"Advanced filters"), L(@"Uploaded"), L(@"Nyaa category") ][s];
 }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if (s == 1) return @"Title and source tags can be incomplete. Languages may describe subtitles. The iPad 2 filter hides likely incompatible formats but cannot guarantee playback. Sizes use 1024 MiB per GiB.";
-    return s == 2 ? @"These options apply to the results returned by the selected sources." : nil;
+    if (s == 1) return L(@"Title and source tags can be incomplete. Languages may describe subtitles. The iPad 2 filter hides likely incompatible formats but cannot guarantee playback. Sizes use 1024 MiB per GiB.");
+    return s == 2 ? L(@"These options apply to the results returned by the selected sources.") : nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
@@ -145,7 +145,7 @@ NSString *TFSearchCategory(void) {
     c.tintColor = AFTint();
     if (p.section == 1) {
         if (p.row == (NSInteger)self.fields.count) {
-            c.textLabel.text = @"Hide 0 seeders";
+            c.textLabel.text = L(@"Hide 0 seeders");
             c.accessoryView = _dead;
             c.selectionStyle = UITableViewCellSelectionStyleNone;
             return c;
@@ -157,16 +157,16 @@ NSString *TFSearchCategory(void) {
         c.textLabel.minimumScaleFactor = 0.75;
         if ([key isEqual:@"dual"] || [key isEqual:@"compatible"]) {
             c.accessoryType = value ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-            c.detailTextLabel.text = value ? @"On" : @"Off";
+            c.detailTextLabel.text = value ? L(@"On") : L(@"Off");
         } else {
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             NSString *units = [key isEqual:@"min"] || [key isEqual:@"max"] ? @" MiB" : @"";
-            c.detailTextLabel.text = value ? [NSString stringWithFormat:@"%@%@", value, units] : ([key isEqual:@"scope"] ? @"All" : @"Any");
+            c.detailTextLabel.text = value ? [NSString stringWithFormat:@"%@%@", [value isKindOfClass:NSString.class] ? L(value) : value, units] : ([key isEqual:@"scope"] ? L(@"All") : L(@"Any"));
         }
         if (value) c.detailTextLabel.textColor = AFTint();
         return c;
     }
-    c.textLabel.text = p.section == 0 ? AFOrderName(p.row) : p.section == 2 ? AFSpanName(p.row) : AFCategoryName(AFCategoryCodes()[p.row]);
+    c.textLabel.text = p.section == 0 ? L(AFOrderName(p.row)) : p.section == 2 ? L(AFSpanName(p.row)) : AFCategoryName(AFCategoryCodes()[p.row]);
     c.accessoryType = [self on:p] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     return c;
 }
@@ -177,7 +177,7 @@ NSString *TFSearchCategory(void) {
         NSString *key = self.fields[p.row];
         NSArray *values = [self choices:key];
         if (values) {
-            AFSheet(self,[t cellForRowAtIndexPath:p],[self label:key],[@[([key isEqual:@"scope"] ? @"All" : @"Any")] arrayByAddingObjectsFromArray:values],^(NSInteger i) {
+            AFSheet(self,[t cellForRowAtIndexPath:p],[self label:key],[@[([key isEqual:@"scope"] ? L(@"All") : L(@"Any"))] arrayByAddingObjectsFromArray:values],^(NSInteger i) {
                 [self setValueForFilter:key value:i ? values[i-1] : nil];
             });
         } else if ([key isEqual:@"dual"] || [key isEqual:@"compatible"]) {

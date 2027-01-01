@@ -1,3 +1,8 @@
+#ifdef GNUSTEP
+#define L(x) (x)
+#else
+#import "TFStrings.h"
+#endif
 #import "AFHistory.h"
 #import "AFCore.h"
 NSString *const AFHistoryChanged = @"AFHistoryChanged";
@@ -63,9 +68,9 @@ NSString *AFMagnetName(NSString *magnet) {
     return d;
 }
 - (NSString *)spotText:(NSInteger)file {
-    if ([self watched:file]) return @"Watched";
+    if ([self watched:file]) return L(@"Watched");
     double p = [self resumeAt:file], l = [self lengthOf:file];
-    return p > 0 ? [NSString stringWithFormat:@"Stopped at %@ of %@", AFClock(p), AFClock(l)] : nil;
+    return p > 0 ? [NSString stringWithFormat:L(@"Stopped at %@ of %@"), AFClock(p), AFClock(l)] : nil;
 }
 - (NSDictionary *)dictionary {
     return @{ @"hash": self.infoHash ?: @"", @"title": self.title ?: @"", @"magnet": self.magnet ?: @"", @"name": self.fileName ?: @"",

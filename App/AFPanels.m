@@ -5,9 +5,9 @@
 @implementation TFPlaybackPanel
 - (instancetype)init { return [super initWithStyle:UITableViewStyleGrouped]; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return self.rows.count; }
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @"Playback options"; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return L(@"Playback options"); }
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    return @"Swipe vertically on the left for brightness or on the right for video volume. Pinch to switch between Fit and Fill. Sleep pauses playback.";
+    return L(@"Swipe vertically on the left for brightness or on the right for video volume. Pinch to switch between Fit and Fill. Sleep pauses playback.");
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
@@ -108,7 +108,7 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.pages = [[UISegmentedControl alloc] initWithItems:@[@"Track",@"Appearance",@"Sync"]];
+    self.pages = [[UISegmentedControl alloc] initWithItems:@[L(@"Track"),L(@"Appearance"),L(@"Sync")]];
     self.pages.selectedSegmentIndex = 0;
     self.pages.tintColor = AFTint();
     [self.pages addTarget:self action:@selector(switchPage) forControlEvents:UIControlEventValueChanged];
@@ -137,7 +137,7 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 - (void)showValues {
     self.sizeLabel.text = [NSString stringWithFormat:@"%ld%%", (long)self.size];
     self.positionLabel.text = [NSString stringWithFormat:@"%ld%%", (long)self.position];
-    self.delayLabel.text = [NSString stringWithFormat:@"%@%.1f s", self.delay > 0 ? @"+" : @"", self.delay / 10.0];
+    self.delayLabel.text = [NSString stringWithFormat:@"%@%@ s", self.delay > 0 ? @"+" : @"", TFNumber(self.delay / 10.0,1)];
 }
 
 - (void)sizeTapped:(UIButton *)b {
@@ -164,6 +164,9 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 - (void)switchPage {
     [self stopHolding];
     [self.tableView reloadData];
+    [self.tableView layoutIfNeeded];
+    CGFloat height = self.tableView.contentSize.height+10;
+    self.preferredContentSize = CGSizeMake(360,MIN(600,MAX(230,height)));
     self.tableView.contentOffset = CGPointMake(0,-self.tableView.contentInset.top);
 }
 - (NSInteger)sectionID:(NSInteger)section {
@@ -184,16 +187,16 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     s = [self sectionID:s];
-    return @[@"Subtitles", @"Size", @"Position", @"Delay", @"Automatic selection", @"Appearance", @"External subtitles"][s];
+    return @[L(@"Subtitles"), L(@"Size"), L(@"Position"), L(@"Delay"), L(@"Automatic selection"), L(@"Appearance"), L(@"External subtitles")][s];
 }
 
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
     s = [self sectionID:s];
-    if (s == 0 && self.tracks.count == 0) return @"No selectable tracks. Scroll down to attach an external file. Text embedded in the picture cannot be changed.";
-    if (s==4) return @"Choose a preferred language for automatic selection. A manual track overrides it for this playback. Local settings include size and position.";
-    if (s==6) return @"Open an SRT or VTT file in TorrentFeed or put it in Documents/Subtitles. Attach it here for this video only. Maximum 2 MiB.";
-    if (s == 2) return @"+ moves the text up, − moves it down. 0% is the bottom of the screen.";
-    if (s == 3) return @"+ shows text later, − earlier. Delay is saved for this video.";
+    if (s == 0 && self.tracks.count == 0) return L(@"No selectable tracks. Scroll down to attach an external file. Text embedded in the picture cannot be changed.");
+    if (s==4) return L(@"Choose a preferred language for automatic selection. A manual track overrides it for this playback. Local settings include size and position.");
+    if (s==6) return L(@"Open an SRT or VTT file in TorrentFeed or put it in Documents/Subtitles. Attach it here for this video only. Maximum 2 MiB.");
+    if (s == 2) return L(@"+ moves the text up, − moves it down. 0% is the bottom of the screen.");
+    if (s == 3) return L(@"+ shows text later, − earlier. Delay is saved for this video.");
     return nil;
 }
 
@@ -205,19 +208,19 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
         c.textLabel.textColor = AFInk(); c.detailTextLabel.textColor = AFSoft();
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         if (section==5 && p.row==4) {
-            c.textLabel.text = @"Reset appearance";
+            c.textLabel.text = L(@"Reset appearance");
             c.textLabel.textColor = AFTint();
             c.accessoryType = UITableViewCellAccessoryNone;
         } else if (section==6) {
-            c.textLabel.text = p.row ? @"Detach subtitle file" : @"Choose file";
+            c.textLabel.text = p.row ? L(@"Detach subtitle file") : L(@"Choose file");
             if (!p.row) c.detailTextLabel.text = self.external;
         } else if (section==4 && p.row==2) {
             c.textLabel.text = self.scopeName;
             c.accessoryType = self.local ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
         } else {
             NSUInteger i = section==4 ? p.row : p.row+2;
-            c.textLabel.text = @[@"Preferred",@"Fallback",@"Text color",@"Background",@"Outline",@"Font"][i];
-            c.detailTextLabel.text = self.prefs[@[@"primary",@"fallback",@"color",@"back",@"stroke",@"font"][i]];
+            c.textLabel.text = @[L(@"Preferred"),L(@"Fallback"),L(@"Text color"),L(@"Background"),L(@"Outline"),L(@"Font")][i];
+            c.detailTextLabel.text = L(self.prefs[@[@"primary",@"fallback",@"color",@"back",@"stroke",@"font"][i]]);
         }
         return c;
     }
@@ -230,11 +233,16 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
     AFStyleCell(cell);
     cell.tintColor = AFTint();
     if (section == 3) {
-        cell.textLabel.text = @"Reset delay";
+        cell.textLabel.text = L(@"Reset delay");
         cell.textLabel.textColor = AFTint();
         return cell;
     }
-    cell.textLabel.text = p.row == 0 ? @"Off" : self.tracks[p.row - 1];
+    NSString *track = p.row == 0 ? L(@"Off") : self.tracks[p.row - 1];
+    if (p.row && [track hasPrefix:@"Subtitle "]) {
+        int number = [track substringFromIndex:9].intValue;
+        if ([track isEqual:[NSString stringWithFormat:@"Subtitle %d",number]]) track = [NSString stringWithFormat:L(@"Subtitle %d"),number];
+    }
+    cell.textLabel.text = track;
     if (p.row - 1 == self.selected) cell.accessoryType = UITableViewCellAccessoryCheckmark;
     return cell;
 }
@@ -266,7 +274,7 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
             for (NSString *name in [fm contentsOfDirectoryAtPath:folder error:NULL])
                 if ([@[@"srt",@"vtt"] containsObject:name.pathExtension.lowercaseString]) [files addObject:name];
             if (!files.count) {
-                AFAlert(self,@"No subtitle files",@"Open an SRT or VTT file in TorrentFeed first, or copy it into Documents/Subtitles.");
+                AFAlert(self,L(@"No subtitle files"),L(@"Open an SRT or VTT file in TorrentFeed first, or copy it into Documents/Subtitles."));
                 return;
             }
             choices = [files sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
@@ -312,7 +320,12 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"c"];
     AFStyleCell(cell);
     cell.tintColor = AFTint();
-    cell.textLabel.text = self.titles[(NSUInteger)p.row];
+    NSString *name = self.titles[(NSUInteger)p.row];
+    if ([name hasPrefix:@"Track "]) {
+        int number = [name substringFromIndex:6].intValue;
+        if (number>0) name = [name stringByReplacingOccurrencesOfString:[NSString stringWithFormat:@"Track %d",number] withString:[NSString stringWithFormat:L(@"Track %d"),number]];
+    }
+    cell.textLabel.text = name;
     cell.accessoryType = p.row == self.selected ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     return cell;
 }
@@ -380,21 +393,21 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
         row.index = [file[@"index"] intValue]; row.playable = YES;
         row.name = file[@"name"];
         if (row.index == target) next = row.name;
-        NSString *status = [watch spotText:row.index] ?: @"Unwatched";
+        NSString *status = [watch spotText:row.index] ?: L(@"Unwatched");
         double length = [watch lengthOf:row.index];
         if (length > 0 && [watch resumeAt:row.index] > 0)
-            status = [NSString stringWithFormat:@"In progress · %ld%% · %@",(long)(100 * [watch resumeAt:row.index]/length),status];
+            status = [NSString stringWithFormat:L(@"In progress · %ld%% · %@"),(long)(100 * [watch resumeAt:row.index]/length),status];
         row.detail = [NSString stringWithFormat:@"%@  ·  %@",status,file[@"detail"]];
         [rows addObject:row];
     }
     self.rows = rows;
-    self.title = [NSString stringWithFormat:@"%@ of %@ watched",@([h watchedCount:_torrentHash]),@(files.count)];
+    self.title = [NSString stringWithFormat:L(@"%@ of %@ watched"),@([h watchedCount:_torrentHash]),@(files.count)];
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     button.frame = CGRectMake(0,0,self.tableView.bounds.size.width,60);
     button.contentEdgeInsets = UIEdgeInsetsMake(0,16,0,16);
     button.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     button.titleLabel.font = [UIFont boldSystemFontOfSize:17];
-    [button setTitle:next ? [@"Continue watching  ·  " stringByAppendingString:next] : @"All videos watched" forState:UIControlStateNormal];
+    [button setTitle:next ? [[L(@"Continue watching  ·") stringByAppendingString:@"  "] stringByAppendingString:next] : L(@"All videos watched") forState:UIControlStateNormal];
     button.enabled = next != nil;
     [button addTarget:self action:@selector(continueTapped) forControlEvents:UIControlEventTouchUpInside];
     NSInteger following = target < 0 || [watch resumeAt:target] <= 0 ? -1 : [h nextFile:_torrentHash after:target];
@@ -407,7 +420,7 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
         skip.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         skip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         for (AFFileRow *row in rows) if (row.index == following)
-            [skip setTitle:[@"Play next episode  ·  " stringByAppendingString:row.name] forState:UIControlStateNormal];
+            [skip setTitle:[[L(@"Play next episode  ·") stringByAppendingString:@"  "] stringByAppendingString:row.name] forState:UIControlStateNormal];
         skip.tag = following;
         [skip addTarget:self action:@selector(nextTapped:) forControlEvents:UIControlEventTouchUpInside];
         [header addSubview:skip];
@@ -434,27 +447,27 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
     [self refreshFiles];
 }
 - (void)markAll {
-    UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Update all videos?" message:@"This resets individual resume points." preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:L(@"Update all videos?") message:L(@"This resets individual resume points.") preferredStyle:UIAlertControllerStyleAlert];
     for (NSNumber *choice in @[@(YES),@(NO)]) {
-        [menu addAction:[UIAlertAction actionWithTitle:choice.boolValue ? @"Mark all watched" : @"Mark all unwatched" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [menu addAction:[UIAlertAction actionWithTitle:choice.boolValue ? L(@"Mark all watched") : L(@"Mark all unwatched") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
             AFHistory *h = [AFHistory shared];
             [h markFiles:[h filesFor:self.torrentHash] hash:self.torrentHash watched:choice.boolValue];
             [self refreshFiles];
         }]];
     }
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [menu addAction:[UIAlertAction actionWithTitle:L(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,menu);
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Choose a video";
+    self.title = L(@"Choose a video");
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 72;
     self.tableView.tableFooterView = [[UIView alloc] init];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
         initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(cancelTapped)];
     if (_torrentHash) {
-        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Mark all" style:UIBarButtonItemStylePlain target:self action:@selector(markAll)];
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:L(@"Mark all") style:UIBarButtonItemStylePlain target:self action:@selector(markAll)];
         [self refreshFiles];
     }
 }
@@ -487,7 +500,7 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
     if (_torrentHash) {
         BOOL watched = [[[AFHistory shared] progressFor:_torrentHash] watched:r.index];
         UIButton *toggle = [UIButton buttonWithType:UIButtonTypeSystem];
-        [toggle setTitle:watched ? @"Mark unwatched" : @"Mark watched" forState:UIControlStateNormal];
+        [toggle setTitle:watched ? L(@"Mark unwatched") : L(@"Mark watched") forState:UIControlStateNormal];
         [toggle sizeToFit]; toggle.tag = p.row;
         [toggle addTarget:self action:@selector(markTapped:) forControlEvents:UIControlEventTouchUpInside];
         cell.accessoryView = toggle;

@@ -1,6 +1,14 @@
 # TorrentFeed
 
-TorrentFeed 1.2.5 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.6 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+
+## Stage 23 — Language and appearance
+
+On first launch without a language preference, TorrentFeed reads the iPad’s preferred language and falls back to English. In **Settings → Language**, choose English, Brazilian Portuguese, Latin American Spanish, French, Italian, German or Japanese. The tabs refresh immediately. Search titles, filenames, user-entered names and technical logs retain their original text. System dialogs follow iOS. Some lower-level error messages remain in English.
+
+In **Settings → Theme and accent**, preview Light, Dark gray or Black with 12 presets or custom RGB sliders. Tint and fill brightness adjust for contrast. The custom player follows your accent unless **Keep original player teal** is enabled. Apply saves the preview. Cancel discards it.
+
+The Options popover leaves space for captions. The subtitle panel adjusts its height to the selected page. Run all includes a catalog check. Run python3 Tests/localization.py to verify translation columns, literal keys and format arguments.
 
 ## Stage 22 — Advanced player controls
 
@@ -114,7 +122,7 @@ Double-tap the left or right half of the video to seek back or forward by the co
 
 ## Saved torrents and searches
 
-Install 1.2.5 over 1.2.4 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.6 over 1.2.5 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -212,7 +220,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.5 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.6 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.
