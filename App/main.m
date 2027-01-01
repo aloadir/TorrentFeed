@@ -1,4 +1,5 @@
 #import "AFUI.h"
+#import "TFSubtitles.h"
 #import "AFStream.h"
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
@@ -59,9 +60,28 @@ static UIImage *Icon(int kind) {
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged) name:AFThemeChanged object:nil];
     [self build:AFTabHome];
+    TFSubtitleFolder();
     [self.window makeKeyAndVisible];
     [AFStream shared];                          // clears videos left behind by the last session
     return YES;
+}
+- (BOOL)application:(UIApplication *)app openURL:(NSURL *)url options:(NSDictionary *)options {
+    if (!url.isFileURL || ![@[@"srt",@"vtt"] containsObject:url.pathExtension.lowercaseString]) return NO;
+    NSString *folder = TFSubtitleFolder(), *name = url.lastPathComponent;
+    NSString *dest = [folder stringByAppendingPathComponent:name];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    BOOL ok = TFReadCaptions(url.path).count>0;
+    if (ok && ![url.path isEqual:dest]) {
+        if ([fm fileExistsAtPath:dest]) {
+            name = [NSString stringWithFormat:@"%@-%@.%@",name.stringByDeletingPathExtension,NSUUID.UUID.UUIDString,url.pathExtension];
+            dest = [folder stringByAppendingPathComponent:name];
+        }
+        ok = [fm copyItemAtPath:url.path toPath:dest error:NULL];
+        NSString *inbox = [folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Inbox"];
+        if (ok && [url.path.stringByDeletingLastPathComponent isEqual:inbox]) [fm removeItemAtURL:url error:NULL];
+    }
+    AFToast(ok ? @"Imported. Open Subtitles → Choose file in the player." : @"Import failed. Check the subtitle format and 2 MiB limit.");
+    return ok;
 }
 - (void)applicationDidEnterBackground:(UIApplication *)app { [[AFStream shared] appDidLeave]; }
 - (void)applicationWillEnterForeground:(UIApplication *)app { [[AFStream shared] appWillReturn]; }

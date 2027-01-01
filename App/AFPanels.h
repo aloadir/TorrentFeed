@@ -8,6 +8,11 @@
 
 // Subtitle list, size, position and delay. It never pauses the video.
 @interface AFSubtitlePanel : AFTableController
+@property (nonatomic, strong) NSMutableDictionary *prefs;
+@property (nonatomic) BOOL local;
+@property (nonatomic, copy) NSString *scopeName, *external;
+@property (nonatomic, copy) void (^option)(NSString *key, NSString *value);
+- (void)showValues;
 @property (nonatomic, weak) id<AFSubtitlePanelDelegate> delegate;
 @property (nonatomic, copy) NSArray<NSString *> *tracks; // titles, without "Off"
 @property (nonatomic) NSInteger selected;                // -1 = off

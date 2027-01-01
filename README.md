@@ -1,6 +1,6 @@
 # TorrentFeed
 
-TorrentFeed 1.2.3 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.4 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 13 — Player controls
 
@@ -9,6 +9,16 @@ Tap the video to show or hide controls. The top bar shows Done, the filename, So
 The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. Controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
+
+## Stage 21 Subtitles
+
+Open **Subtitles** during playback and scroll below Delay. Choose a preferred language and optional fallback. Last choice preserves the previous exact track title behavior. Off disables automatic selection. Named languages use embedded track labels, with full dialogue preferred over SDH and forced tracks in the same language. PT-BR requires an explicit Brazilian marker. Unlabeled tracks can still be selected manually.
+
+Enable **Customize this series** before changing language, size, position, text color, font, background or outline to keep separate preferences across seasons. The series key comes from the recognized title. Unrecognized titles and films use a torrent-specific profile. Turning the option off removes the override and restores global preferences. Delay belongs to the individual video. Positive delay shows text later.
+
+Open an SRT or WebVTT file in TorrentFeed, use file sharing, or copy it to Documents/Subtitles. From **Subtitles → External subtitles → Choose file**, select a file. File sharing on the Documents root copies new subtitle names into Subtitles. The selection is remembered by torrent and file index. Detach removes the link and retains the file. A manual embedded track or Off deactivates an attached file. Choose it again in the track list to reactivate it.
+
+External text limits are 2 MiB, 15,000 cues and 4,096 characters per cue. Use UTF-8, UTF-16 with BOM or Windows-1252. Text cues are displayed in the player's style. WebVTT positioning, animations and rich styling are ignored. No subtitle service or account is required.
 
 ## Stage 19 Search and episode shortcuts
 
@@ -94,7 +104,7 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.2.3 over 1.2.2 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.4 over 1.2.3 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -192,7 +202,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.3 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.4 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

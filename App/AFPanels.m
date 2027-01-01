@@ -1,4 +1,5 @@
 #import "AFHistory.h"
+#import "TFSubtitles.h"
 #import "AFPanels.h"
 
 #pragma mark Subtitles
@@ -126,25 +127,48 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 
 #pragma mark - Table
 
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 4; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 7; }
 
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
     if (s == 0) return self.tracks.count + 1;
+    if (s==4) return 3;
+    if (s==5) return 4;
+    if (s==6) return self.external ? 2 : 1;
     return s == 3 ? 2 : 1;
 }
 
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return @[@"Subtitles", @"Size", @"Position", @"Delay"][s];
+    return @[@"Subtitles", @"Size", @"Position", @"Delay", @"Automatic selection", @"Appearance", @"External subtitles"][s];
 }
 
 - (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
-    if (s == 0 && self.tracks.count == 0) return @"This video has no separate subtitles. If you see text in the picture, it is part of the image and cannot be changed.";
+    if (s == 0 && self.tracks.count == 0) return @"No selectable tracks. Scroll down to attach an external file. Text embedded in the picture cannot be changed.";
+    if (s==4) return @"Choose a preferred language for automatic selection. A manual track overrides it for this playback. Local settings include size and position.";
+    if (s==6) return @"Open an SRT or VTT file in TorrentFeed or put it in Documents/Subtitles. Attach it here for this video only. Maximum 2 MiB.";
     if (s == 2) return @"+ moves the text up, − moves it down. 0% is the bottom of the screen.";
-    if (s == 3) return @"+ shows the text later, − shows it earlier.";
+    if (s == 3) return @"+ shows text later, − earlier. Delay is saved for this video.";
     return nil;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+    if (p.section>=4) {
+        UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+        AFStyleCell(c);
+        c.textLabel.textColor = AFInk(); c.detailTextLabel.textColor = AFSoft();
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        if (p.section==6) {
+            c.textLabel.text = p.row ? @"Detach subtitle file" : @"Choose file";
+            if (!p.row) c.detailTextLabel.text = self.external;
+        } else if (p.section==4 && p.row==2) {
+            c.textLabel.text = self.scopeName;
+            c.accessoryType = self.local ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+        } else {
+            NSUInteger i = p.section==4 ? p.row : p.row+2;
+            c.textLabel.text = @[@"Preferred",@"Fallback",@"Text color",@"Background",@"Outline",@"Font"][i];
+            c.detailTextLabel.text = self.prefs[@[@"primary",@"fallback",@"color",@"back",@"stroke",@"font"][i]];
+        }
+        return c;
+    }
     if (p.section == 1) return self.sizeCell;
     if (p.section == 2) return self.positionCell;
     if (p.section == 3 && p.row == 0) return self.delayCell;
@@ -165,9 +189,51 @@ static NSInteger const kMinSize = 50, kMaxSize = 250, kMaxPosition = 90, kMaxDel
 
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
+    if (p.section>=4) {
+        if (p.section==4 && p.row==2) { self.option(@"scope",nil); return; }
+        if (p.section==6 && p.row) { self.option(@"detach",nil); return; }
+        NSString *key;
+        NSArray *choices;
+        if (p.section==6) {
+            key = @"file";
+            NSMutableArray *files = [NSMutableArray array];
+            NSString *folder = TFSubtitleFolder();
+            // File sharing clients generally transfer to the Documents root.
+            NSFileManager *fm = NSFileManager.defaultManager;
+            NSString *root = folder.stringByDeletingLastPathComponent;
+            for (NSString *name in [fm contentsOfDirectoryAtPath:root error:NULL]) {
+                if (![@[@"srt",@"vtt"] containsObject:name.pathExtension.lowercaseString]) continue;
+                NSString *to = [folder stringByAppendingPathComponent:name];
+                NSString *from = [root stringByAppendingPathComponent:name];
+                NSDictionary *attrs = [fm attributesOfItemAtPath:from error:NULL];
+                if ([attrs.fileType isEqual:NSFileTypeRegular] && attrs.fileSize<=2*1024*1024 && ![fm fileExistsAtPath:to])
+                    [fm copyItemAtPath:from toPath:to error:NULL];
+            }
+            for (NSString *name in [fm contentsOfDirectoryAtPath:folder error:NULL])
+                if ([@[@"srt",@"vtt"] containsObject:name.pathExtension.lowercaseString]) [files addObject:name];
+            if (!files.count) {
+                AFAlert(self,@"No subtitle files",@"Open an SRT or VTT file in TorrentFeed first, or copy it into Documents/Subtitles.");
+                return;
+            }
+            choices = [files sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+        } else {
+            NSInteger i = p.section==4 ? p.row : p.row+2;
+            key = @[@"primary",@"fallback",@"color",@"back",@"stroke",@"font"][i];
+            choices = @[
+                [@[@"Last choice",@"Off"] arrayByAddingObjectsFromArray:TFSubtitleLanguages()],
+                [@[@"None"] arrayByAddingObjectsFromArray:TFSubtitleLanguages()],
+                @[@"White",@"Yellow",@"Cyan",@"Green"],
+                @[@"Transparent",@"Dim black",@"Black",@"Navy"],
+                @[@"None",@"Thin",@"Normal",@"Thick"],
+                @[@"Regular",@"Bold",@"Italic"]][i];
+        }
+        UITableViewCell *cell = [t cellForRowAtIndexPath:p];
+        AFSheet(self,cell,cell.textLabel.text,choices,^(NSInteger i) { self.option(key,choices[i]); });
+        return;
+    }
     if (p.section == 0) {
         self.selected = p.row - 1;
-        [t reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationNone];
+        self.option(@"track",nil); return;
     } else if (p.section == 3 && p.row == 1) {
         self.delay = 0;
         [self showValues];

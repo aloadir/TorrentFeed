@@ -4,6 +4,7 @@
 #import <mach/mach.h>
 #import "AFLog.h"
 #import "AFPanels.h"
+#import "TFSubtitles.h"
 #import <AVFoundation/AVFoundation.h>
 #import <AVKit/AVKit.h>
 
@@ -55,6 +56,10 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 @property (nonatomic) NSInteger subtitlePosition; // percent, 0 = bottom
 @property (nonatomic, strong) NSLayoutConstraint *subtitleHeight;
 @property (nonatomic) NSInteger subtitleDelay;    // tenths of a second
+@property (nonatomic, strong) NSMutableDictionary *captionPrefs;
+@property (nonatomic, copy) NSString *captionFile;
+@property (nonatomic, strong) NSArray *cues;
+@property (nonatomic) BOOL localPrefs, usingFile;
 @property (nonatomic) BOOL subtitleChosen;        // a track was picked for this video
 @end
 
@@ -67,6 +72,9 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
 
 // Nothing from the previous video (position, subtitle, delay) applies to the next one.
 - (void)forgetVideo {
+    self.cues = nil;
+    self.captionFile = nil;
+    self.usingFile = NO;
     self.subtitleChosen = NO;
     self.subtitleTrack = -1;
     self.subtitleDelay = 0;
@@ -247,21 +255,44 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     return titles;
 }
 
+- (NSString *)profileKey {
+    return [@"TFSubProfile." stringByAppendingString:self.subtitleProfile];
+}
+- (void)loadCaptionPreferences {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSDictionary *local = [d dictionaryForKey:self.profileKey];
+    self.localPrefs = local!=nil;
+    self.captionPrefs = [@{@"primary":@"Last choice",@"fallback":@"None",@"last":[d stringForKey:kLanguageKey] ?: @"",
+        @"color":@"White",@"font":@"Bold",@"stroke":@"Normal",@"back":@"Transparent",
+        @"size":[d objectForKey:kSizeKey] ?: @100,@"position":[d objectForKey:kPositionKey] ?: @8} mutableCopy];
+    [self.captionPrefs addEntriesFromDictionary:local ?: [d dictionaryForKey:@"TFSubDefaults"] ?: @{}];
+    self.subtitleSize = MAX(50,MIN(250,[self.captionPrefs[@"size"] integerValue]));
+    self.subtitlePosition = MAX(0,MIN(90,[self.captionPrefs[@"position"] integerValue]));
+}
+- (void)saveCaptionPreferences {
+    [NSUserDefaults.standardUserDefaults setObject:self.captionPrefs forKey:self.localPrefs ? self.profileKey : @"TFSubDefaults"];
+}
+- (void)saveFilePreferences {
+    NSMutableDictionary *file = [@{@"delay":@(self.subtitleDelay),@"active":@(self.usingFile)} mutableCopy];
+    if (self.captionFile) file[@"name"] = self.captionFile;
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (self.captionFile || self.subtitleDelay) [d setObject:file forKey:self.subtitleFileKey];
+    else [d removeObjectForKey:self.subtitleFileKey];
+}
 - (void)addSubtitleViews {
     if (!self.playerVC || !_core) return;
-    NSInteger saved = [[NSUserDefaults standardUserDefaults] integerForKey:kSizeKey];
-    self.subtitleSize = saved ? saved : 100;
-    NSNumber *position = [[NSUserDefaults standardUserDefaults] objectForKey:kPositionKey];
-    self.subtitlePosition = [position isKindOfClass:[NSNumber class]] ? MAX(0, MIN(90, position.integerValue)) : 8;
-
-    // Use the same choice as last time, if this video has it.
     if (!self.subtitleChosen) {
         self.subtitleChosen = YES;
-        NSString *last = [[NSUserDefaults standardUserDefaults] stringForKey:kLanguageKey];
-        NSUInteger found = last.length ? [[self subtitleTitles] indexOfObject:last] : NSNotFound;
-        self.subtitleTrack = found == NSNotFound ? -1 : (NSInteger)found;
+        [self loadCaptionPreferences];
+        NSDictionary *file = [NSUserDefaults.standardUserDefaults dictionaryForKey:self.subtitleFileKey];
+        self.subtitleDelay = MAX(-6000,MIN(6000,[file[@"delay"] integerValue]));
+        self.captionFile = [file[@"name"] lastPathComponent];
+        if (self.captionFile.length)
+            self.cues = TFReadCaptions([TFSubtitleFolder() stringByAppendingPathComponent:self.captionFile]);
+        self.usingFile = self.cues.count && [file[@"active"] boolValue];
+        self.subtitleTrack = TFSubtitleChoice([self subtitleTitles],self.captionPrefs);
     }
-    _core->selectSubtitle((int)self.subtitleTrack);
+    _core->selectSubtitle(self.usingFile ? -1 : (int)self.subtitleTrack);
 
     // The text goes between the video and the player's own controls.
     UIView *overlay = self.playerVC.contentOverlayView;
@@ -520,36 +551,87 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     [self setBars:NO];
 }
 
+- (void)refreshPanel:(AFSubtitlePanel *)panel {
+    NSArray *tracks = [self subtitleTitles];
+    panel.selected = self.usingFile ? (NSInteger)tracks.count : self.subtitleTrack;
+    panel.tracks = self.cues.count ? [tracks arrayByAddingObject:[@"File · " stringByAppendingString:self.captionFile]] : tracks;
+    panel.external = self.captionFile;
+    panel.prefs = self.captionPrefs;
+    panel.local = self.localPrefs;
+    panel.scopeName = [self.subtitleProfile hasPrefix:@"series/"] ? @"Customize this series" : @"Customize this torrent";
+    panel.size = self.subtitleSize;
+    panel.position = self.subtitlePosition;
+    panel.delay = self.subtitleDelay;
+    if (panel.isViewLoaded) { [panel showValues]; [panel.tableView reloadData]; }
+}
 - (void)subtitleButtonTapped {
     if (!self.playerVC || self.playerVC.presentedViewController || !_core) return;
     AFSubtitlePanel *panel = [[AFSubtitlePanel alloc] init];
     panel.delegate = self;
-    panel.tracks = [self subtitleTitles];
-    panel.selected = self.subtitleTrack;
-    panel.size = self.subtitleSize;
-    panel.position = self.subtitlePosition;
-    panel.delay = self.subtitleDelay;
-    [self showPanel:panel from:self.subtitleButton height:530 + 44 * (CGFloat)panel.tracks.count];
+    [self refreshPanel:panel];
+    __weak AFPlayer *owner = self;
+    __weak AFSubtitlePanel *weakPanel = panel;
+    panel.option = ^(NSString *key, NSString *value) {
+        [owner changeCaption:key value:value panel:weakPanel];
+    };
+    [self showPanel:panel from:self.subtitleButton height:600];
 }
-
-- (void)subtitlePanelDidChange:(AFSubtitlePanel *)panel {
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    if (panel.selected != self.subtitleTrack) {
-        self.subtitleTrack = panel.selected;
-        NSString *title = panel.selected < 0 ? @"" : panel.tracks[panel.selected];
-        [defaults setObject:title forKey:kLanguageKey];
-        if (_core) _core->selectSubtitle((int)panel.selected);
-        AFLogAdd([NSString stringWithFormat:@"subtitles: %@", title.length ? title : @"off"]);
+- (void)changeCaption:(NSString *)key value:(NSString *)value panel:(AFSubtitlePanel *)panel {
+    if (!_core || !panel || !self.playerVC) return;
+    NSArray *tracks = [self subtitleTitles];
+    BOOL automatic = NO;
+    if ([key isEqual:@"scope"]) {
+        if (self.localPrefs) {
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:self.profileKey];
+            [self loadCaptionPreferences];
+            automatic = YES;
+        } else self.localPrefs = YES;
+    } else if ([key isEqual:@"file"]) {
+        NSArray *cues = TFReadCaptions([TFSubtitleFolder() stringByAppendingPathComponent:value.lastPathComponent]);
+        if (!cues.count) {
+            AFAlert(panel,@"Cannot read subtitles",@"Choose a valid SRT or WebVTT file up to 2 MiB.");
+            return;
+        }
+        self.cues = cues;
+        self.captionFile = value;
+        self.usingFile = YES;
+    } else if ([key isEqual:@"detach"]) {
+        self.cues = nil; self.captionFile = nil; self.usingFile = NO;
+        automatic = YES;
+    } else if ([key isEqual:@"track"]) {
+        self.usingFile = self.cues.count && panel.selected==(NSInteger)tracks.count;
+        if (!self.usingFile) {
+            self.subtitleTrack = panel.selected;
+            self.captionPrefs[@"last"] = panel.selected<0 ? @"" : tracks[panel.selected];
+        }
+    } else {
+        self.captionPrefs[key] = value;
+        automatic = [key isEqual:@"primary"] || [key isEqual:@"fallback"];
+        if (automatic) self.usingFile = NO;
     }
-    self.subtitleDelay = panel.delay;
-    self.subtitleSize = panel.size;
-    [defaults setInteger:panel.size forKey:kSizeKey];
-    if (panel.position != self.subtitlePosition) {
+    if (automatic) self.subtitleTrack = TFSubtitleChoice(tracks,self.captionPrefs);
+    [self saveCaptionPreferences];
+    [self saveFilePreferences];
+    _core->selectSubtitle(self.usingFile ? -1 : (int)self.subtitleTrack);
+    [self refreshPanel:panel];
+    [self placeSubtitle];
+    self.subtitleText = nil;
+    [self updateSubtitle];
+}
+- (void)subtitlePanelDidChange:(AFSubtitlePanel *)panel {
+    if (self.subtitleDelay!=panel.delay) {
+        self.subtitleDelay = panel.delay;
+        [self saveFilePreferences];
+    }
+    if (self.subtitleSize!=panel.size || self.subtitlePosition!=panel.position) {
+        self.subtitleSize = panel.size;
         self.subtitlePosition = panel.position;
-        [defaults setInteger:panel.position forKey:kPositionKey];
+        self.captionPrefs[@"size"] = @(panel.size);
+        self.captionPrefs[@"position"] = @(panel.position);
+        [self saveCaptionPreferences];
         [self placeSubtitle];
     }
-    self.subtitleText = nil; // draw again
+    self.subtitleText = nil;
     [self updateSubtitle];
 }
 
@@ -570,15 +652,23 @@ static NSString *const kLanguageKey = @"subtitleLanguage"; // last choice, "" = 
     if (!self.subtitleLabel || !self.item || !_core) return;
     double now = CMTimeGetSeconds(self.item.currentTime);
     if (!isfinite(now)) return;
-    NSString *text = AFText(_core->subtitleAt(now - self.subtitleDelay / 10.0));
-    if (text.length == 0 && self.subtitleTrack >= 0 && _core->subtitleLoading()) text = @"…";
+    double time = now - self.subtitleDelay / 10.0;
+    NSString *text = self.usingFile ? TFCaption(self.cues,time) : AFText(_core->subtitleAt(time));
+    if (!self.usingFile && text.length == 0 && self.subtitleTrack >= 0 && _core->subtitleLoading()) text = @"…";
     if (self.subtitleText && [text isEqualToString:self.subtitleText]) return;
     self.subtitleText = text;
+    NSDictionary *prefs = self.captionPrefs;
+    CGFloat size = 34*self.subtitleSize/100.0;
+    UIFont *font = [prefs[@"font"] isEqual:@"Regular"] ? [UIFont systemFontOfSize:size] :
+        [prefs[@"font"] isEqual:@"Italic"] ? [UIFont italicSystemFontOfSize:size] : [UIFont boldSystemFontOfSize:size];
+    UIColor *ink = @{@"Yellow":UIColor.yellowColor,@"Cyan":UIColor.cyanColor,@"Green":UIColor.greenColor}[prefs[@"color"]] ?: UIColor.whiteColor;
+    UIColor *back = @{@"Dim black":[UIColor colorWithWhite:0 alpha:0.6],@"Black":UIColor.blackColor,
+        @"Navy":[UIColor colorWithRed:0.04 green:0.09 blue:0.2 alpha:0.85]}[prefs[@"back"]] ?: UIColor.clearColor;
+    NSNumber *stroke = @{@"None":@0,@"Thin":@(-1.5),@"Thick":@(-5)}[prefs[@"stroke"]] ?: @(-3);
+    self.subtitleLabel.layer.shadowOpacity = stroke.doubleValue==0 ? 0 : 1;
     self.subtitleLabel.attributedText = [[NSAttributedString alloc] initWithString:text attributes:@{
-        NSFontAttributeName: [UIFont boldSystemFontOfSize:34 * self.subtitleSize / 100.0],
-        NSForegroundColorAttributeName: [UIColor whiteColor],
-        NSStrokeColorAttributeName: [UIColor blackColor],
-        NSStrokeWidthAttributeName: @(-3), // negative = fill and outline
+        NSFontAttributeName:font, NSForegroundColorAttributeName:ink, NSBackgroundColorAttributeName:back,
+        NSStrokeColorAttributeName:UIColor.blackColor, NSStrokeWidthAttributeName:stroke
     }];
     self.subtitleLabel.textAlignment = NSTextAlignmentCenter;
 }

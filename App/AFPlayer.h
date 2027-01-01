@@ -8,7 +8,7 @@ NSString *AFText(std::string const &s);
 @property (nonatomic) ts::StreamCore *core;             // set to null before the engine is deleted
 @property (nonatomic, readonly) BOOL isOpen, shown;     // shown: the opening animation ended
 @property (nonatomic, readonly) double stoppedAt;       // seconds, for opening the same video again
-@property (nonatomic, copy) NSString *videoTitle;
+@property (nonatomic, copy) NSString *videoTitle, *subtitleProfile, *subtitleFileKey;
 @property (nonatomic) NSTimeInterval startupBegan;
 @property (nonatomic) NSInteger previousFile, nextFile;
 @property (nonatomic, copy) void (^leave)(NSInteger file);

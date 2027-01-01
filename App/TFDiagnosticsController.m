@@ -1,4 +1,5 @@
 #import "TFPlayerLogic.h"
+#import "TFSubtitles.h"
 #import "AFStream.h"
 #import "AFHistory.h"
 #import "AFUI.h"
@@ -77,6 +78,7 @@
         [_log appendString:[AFHistory packReport]];
         [_log appendString:TFCacheReport()];
         [_log appendString:TFPlayerReport()];
+        [_log appendString:TFSubtitleReport()];
         [_log appendString:[AFStore followingReport]];
         [_log appendString:[AFStore homeReport]];
         NSArray *input = TFMergeItems(_raw);

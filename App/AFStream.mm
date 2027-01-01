@@ -1,6 +1,7 @@
 #import "TFPlayerLogic.h"
 #import "AFStream.h"
 #import "AFPlayer.h"
+#import "TFSubtitles.h"
 #import "AFHistory.h"
 #import "AFStore.h"
 #include "../Engine/PieceStore.hpp"
@@ -331,6 +332,8 @@ static NSString *Videos(void) {
     NSArray *files = [[AFHistory shared] filesFor:self.infoHash];
     _player.startupBegan = again ? [NSProcessInfo processInfo].systemUptime : _startupBegan;
     _player.videoTitle = self.title;
+    _player.subtitleProfile = TFSubtitleProfile(self.watch.title,self.title,self.infoHash);
+    _player.subtitleFileKey = [NSString stringWithFormat:@"TFSubFile.%@.%ld",self.infoHash,(long)_status.file];
     _player.previousFile = TFAdjacentFile(files,_status.file,-1);
     _player.nextFile = TFAdjacentFile(files,_status.file,1);
     _player.leave = ^(NSInteger file) {

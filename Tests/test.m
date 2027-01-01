@@ -1,6 +1,7 @@
 #import "TFPlayerLogic.h"
 #import "TFNyaaFeed.h"
 #import "AFCore.h"
+#import "TFSubtitles.h"
 #import "AFHistory.h"
 static int bad;
 #define EQ(a,b) do{NSString*_a=(a),*_b=(b);if(![_a isEqual:_b]){bad++;printf("FAIL line %d\n   got  %s\n   want %s\n",__LINE__,[_a UTF8String],[_b UTF8String]);}}while(0)
@@ -19,6 +20,7 @@ int main(){@autoreleasepool{
  testStageSix();
  testStageSeven();
  testAdvancedFilters();
+ NSString *sub=TFSubtitleReport();printf("%s",sub.UTF8String);OK([sub hasPrefix:@"Subtitles PASS"]);
  NSString *smart=TFIntelligentReport();printf("%s",smart.UTF8String);OK([smart hasPrefix:@"Intelligent search PASS"]);
  NSString *playerReport=TFPlayerReport();printf("%s",playerReport.UTF8String);OK([playerReport hasPrefix:@"Player controls PASS"]);
  testGroupedAlternatives();
