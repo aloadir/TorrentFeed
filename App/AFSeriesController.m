@@ -97,9 +97,12 @@
         _bar.progressTintColor = fraction >= 1 ? AFGreen() : AFTint();
         if (fraction > 0) _status.textColor = _bar.progressTintColor;
     } else {
-        _detail.text = entry.latestDate ? [NSString stringWithFormat:@"%@  ·  %@",AFDateText(entry.latestDate),entry.fullQuery] : entry.fullQuery;
-        NSString *latest = entry.lastError ?: entry.latestTitle ?: (entry.lastChecked ? @"No results yet" : @"Not checked yet");
-        _status.text = entry.newCount ? [NSString stringWithFormat:@"%ld new  ·  %@",(long)entry.newCount,latest] : latest;
+        _detail.text = entry.latestDate ? [NSString stringWithFormat:@"Latest · %@",AFDateText(entry.latestDate)] :
+            (entry.lastChecked ? @"No results yet" : @"Not checked yet");
+        NSString *status = entry.newCount ? [NSString stringWithFormat:@"%ld new",(long)entry.newCount] :
+            (entry.lastChecked ? @"Up to date" : @"Pull down to check");
+        if (entry.latestTitle.length && !grid) status = [NSString stringWithFormat:@"%@  ·  %@",status,entry.latestTitle];
+        _status.text = entry.lastError ?: status;
         if (entry.lastError || entry.newCount) _status.textColor = entry.lastError ? AFRed() : AFTint();
     }
     self.accessibilityTraits = UIAccessibilityTraitButton | (checked ? UIAccessibilityTraitSelected : 0);
@@ -325,6 +328,14 @@
     }];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)table { return _sections.count; }
+- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
+    [super tableView:t willDisplayHeaderView:view forSection:section];
+    if ([view isKindOfClass:UITableViewHeaderFooterView.class]) {
+        UITableViewHeaderFooterView *header = (UITableViewHeaderFooterView *)view;
+        header.contentView.backgroundColor = AFBack();
+        header.textLabel.font = [UIFont boldSystemFontOfSize:14];
+    }
+}
 - (NSString *)tableView:(UITableView *)table titleForHeaderInSection:(NSInteger)section {
     NSDictionary *group = _sections[section];
     return [NSString stringWithFormat:@"%@  ·  %@",group[@"title"],@([group[@"entries"] count])];

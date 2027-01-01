@@ -2,7 +2,8 @@
 extern NSString *const AFStoreChanged;
 
 @interface AFSeries : NSObject
-@property (nonatomic) BOOL favorite, pinned;
+@property (nonatomic) BOOL favorite, pinned, customName;
+@property (nonatomic, strong) NSDate *addedAt;
 @property (nonatomic) NSInteger displayType; // 0 automatic, 1 movie, 2 series
 - (NSString *)displayName;
 - (NSString *)sectionName;
@@ -27,6 +28,7 @@ extern NSString *const AFStoreChanged;
 - (BOOL)saveTorrent:(AFItem *)item;
 - (void)rename:(AFSeries *)entry name:(NSString *)name;
 + (NSString *)followingReport;
++ (NSString *)homeReport;
 - (void)add:(AFSeries *)s items:(NSArray *)items;      // what is already listed counts as seen
 - (void)updated:(AFSeries *)s items:(NSArray *)items;  // after an edit: starts over
 - (void)touched:(AFSeries *)s;                         // name or hide switch changed
@@ -36,6 +38,7 @@ extern NSString *const AFStoreChanged;
 - (void)updateEntries:(NSArray *)entries favorite:(NSNumber *)favorite pinned:(NSNumber *)pinned;
 - (NSArray *)followingSections:(NSString *)query favorites:(BOOL)favorites sort:(NSInteger)sort;
 - (void)moveFrom:(NSInteger)a to:(NSInteger)b;
+- (NSArray *)homeItemsFor:(AFSeries *)entry;
 - (NSArray *)itemsFor:(AFSeries *)s;
 - (void)markSeen:(AFSeries *)s items:(NSArray *)items;
 - (void)refresh:(AFSeries *)s completion:(void (^)(NSArray *items, NSError *error))done;

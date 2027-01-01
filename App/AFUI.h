@@ -6,7 +6,7 @@ extern "C" {
 #endif
 
 // The tabs, in the order they appear.
-enum { AFTabSeries, AFTabSearch, AFTabStream, AFTabHistory, AFTabSettings };
+enum { AFTabHome, AFTabSeries, AFTabSearch, AFTabStream, AFTabHistory, AFTabSettings };
 UITabBarController *AFTabs(void);
 void AFSelectTab(NSInteger tab);
 
@@ -49,6 +49,8 @@ void AFAlert(UIViewController *vc, NSString *title, NSString *text);
 
 // Table screen in the current colors.
 @interface AFTableController : UITableViewController
+@end
+@interface TFHomeController : AFTableController
 @end
 @interface AFSeriesController : AFTableController
 @end

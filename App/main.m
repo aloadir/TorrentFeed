@@ -9,7 +9,12 @@ static UIImage *Icon(int kind) {
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(28, 28), NO, 0);
     [[UIColor blackColor] set];
     UIBezierPath *b = [UIBezierPath bezierPath]; b.lineWidth = 2; b.lineCapStyle = kCGLineCapRound;
-    if (kind == AFTabSeries) for (int i = 0; i < 3; i++) {                       // list
+    if (kind == AFTabHome) {
+        [b moveToPoint:CGPointMake(2,13)]; [b addLineToPoint:CGPointMake(14,3)]; [b addLineToPoint:CGPointMake(26,13)];
+        [b moveToPoint:CGPointMake(5,11)]; [b addLineToPoint:CGPointMake(5,25)]; [b addLineToPoint:CGPointMake(11,25)];
+        [b addLineToPoint:CGPointMake(11,17)]; [b addLineToPoint:CGPointMake(17,17)]; [b addLineToPoint:CGPointMake(17,25)];
+        [b addLineToPoint:CGPointMake(23,25)]; [b addLineToPoint:CGPointMake(23,11)];
+    } else if (kind == AFTabSeries) for (int i = 0; i < 3; i++) {                       // list
         [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(3, 5 + i * 8, 3, 3)] fill];
         [b moveToPoint:CGPointMake(10, 6.5 + i * 8)]; [b addLineToPoint:CGPointMake(25, 6.5 + i * 8)];
     } else if (kind == AFTabSearch) {                                             // magnifier
@@ -36,7 +41,7 @@ static UIImage *Icon(int kind) {
     self.window.tintColor = AFTint(); self.window.backgroundColor = AFBack();
     NSMutableArray *a = [NSMutableArray array];
     int k = 0;
-    for (UIViewController *v in @[ [AFSeriesController new], [AFSearchController new],
+    for (UIViewController *v in @[ [TFHomeController new], [AFSeriesController new], [AFSearchController new],
                                  [AFStreamController new], [AFHistoryController new], [AFSettingsController new] ]) {
         UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:v];
         n.navigationBar.barStyle = AFBarStyle();   // decides the status bar color
@@ -47,13 +52,13 @@ static UIImage *Icon(int kind) {
     t.viewControllers = a; t.selectedIndex = tab;
     self.window.rootViewController = t;
     NSInteger n = [[AFStore shared] totalNew];
-    [(UIViewController *)a[0] tabBarItem].badgeValue = n ? [NSString stringWithFormat:@"%ld", (long)n] : nil;
+    [(UIViewController *)a[AFTabSeries] tabBarItem].badgeValue = n ? [NSString stringWithFormat:@"%ld", (long)n] : nil;
 }
 - (void)themeChanged { [self build:AFTabSettings]; }
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)o {
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themeChanged) name:AFThemeChanged object:nil];
-    [self build:AFTabSeries];
+    [self build:AFTabHome];
     [self.window makeKeyAndVisible];
     [AFStream shared];                          // clears videos left behind by the last session
     return YES;

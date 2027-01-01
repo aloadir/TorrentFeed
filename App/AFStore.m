@@ -1,10 +1,11 @@
+#import "TFHome.h"
 #import "TFProvider.h"
 #import "AFStore.h"
 #import "AFClient.h"
 NSString *const AFStoreChanged = @"AFStoreChanged";
 
 @implementation AFSeries
-+ (NSArray *)keys { return @[ @"ident", @"favorite", @"pinned", @"displayType", @"savedTorrent", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
++ (NSArray *)keys { return @[ @"ident", @"addedAt", @"customName", @"favorite", @"pinned", @"displayType", @"savedTorrent", @"sourceIDs", @"name", @"query", @"exclude", @"category", @"filter", @"sourceTitle", @"lastError",
                               @"latestTitle", @"hideIncompatible", @"seen", @"baseline", @"lastChecked", @"latestDate", @"newCount" ]; }
 - (instancetype)init {
     if ((self = [super init])) { _sourceIDs = @[@"nyaa"]; _ident = [NSUUID UUID].UUIDString; _category = @"0_0"; _filter = @"0"; _query = @""; _exclude = @""; _seen = @[]; }
@@ -21,6 +22,8 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 }
 - (AFItem *)torrentItem { return self.savedTorrent ? [AFItem itemWithDictionary:self.savedTorrent] : nil; }
 - (NSString *)displayName {
+    if (self.customName) return self.name;
+    if (!self.savedTorrent) return TFSearchDisplayName(self.name);
     AFItem *item = self.torrentItem;
     return item && [self.name isEqual:item.title] ? TFFollowTitle(item) : self.name;
 }
@@ -63,6 +66,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
         if (entry.savedTorrent && [entry.torrentItem.infoHash caseInsensitiveCompare:item.infoHash] == NSOrderedSame) return NO;
     }
     AFSeries *entry = [AFSeries new];
+    entry.addedAt = [NSDate date];
     entry.name = item.title.length ? item.title : item.infoHash;
     entry.sourceIDs = item.providersForItem;
     entry.savedTorrent = item.dictionary;
@@ -73,6 +77,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
 - (void)rename:(AFSeries *)entry name:(NSString *)name {
     NSString *trimmed = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (!trimmed.length || ![_series containsObject:entry]) return;
+    entry.customName = YES;
     entry.name = trimmed;
     [self save];
 }
@@ -108,15 +113,20 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     }
     return c;
 }
+// Avoid retaining the full result set for every search when Home opens.
+- (NSArray *)homeItemsFor:(AFSeries *)entry {
+    BOOL loaded = [_cache objectForKey:entry.ident] != nil;
+    NSArray *visible = [entry visible:[self itemsFor:entry]];
+    if (!loaded) [_cache removeObjectForKey:entry.ident];
+    return visible;
+}
 // Only current releases qualify. Avoid keeping every saved search in RAM
 // just to determine which video cache entries are still eligible.
 - (NSSet *)followingHashes {
     NSMutableSet *hashes = [NSMutableSet set];
     for (AFSeries *s in _series) @autoreleasepool {
-        BOOL loaded = [_cache objectForKey:s.ident] != nil;
-        for (AFItem *item in [s visible:[self itemsFor:s]])
+        for (AFItem *item in [self homeItemsFor:s])
             if (item.infoHash.length == 40) [hashes addObject:item.infoHash.lowercaseString];
-        if (!loaded) [_cache removeObjectForKey:s.ident];
     }
     return hashes;
 }
@@ -140,6 +150,7 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if (newest && (!s.baseline || [newest compare:s.baseline] == NSOrderedDescending)) s.baseline = newest;
 }
 - (void)add:(AFSeries *)s items:(NSArray *)items {
+    s.addedAt = [NSDate date];
     [_series insertObject:s atIndex:0];
     [self updated:s items:items];
 }
@@ -341,5 +352,64 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     dispatch_sync(store->_io, ^{});
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
     return [NSString stringWithFormat:@"Following %@ | %ld/20 local checks\n",passed == 20 ? @"PASS" : @"FAIL",(long)passed];
+}
++ (NSString *)homeReport {
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+    AFStore *store = [[AFStore alloc] initWithDirectory:dir];
+    NSString *path = [dir stringByAppendingPathComponent:@"watch.plist"];
+    AFHistory *history = [[AFHistory alloc] initWithPath:path];
+    NSInteger passed = 0;
+    if (!TFHomeRows(store,history,nil,nil).count) passed++;
+    NSArray *order = TFHomeOrder(@[@"Favorites",@"Favorites",@"Unknown"]);
+    if (order.count==5 && [order.firstObject isEqual:@"Favorites"]) passed++;
+    AFItem *pack = [AFItem new];
+    pack.infoHash = @"1234567890123456789012345678901234567890";
+    pack.title = @"Example S01 Complete"; pack.sourceID = @"nyaa";
+    [store saveTorrent:pack];
+    [store updateEntries:store.series favorite:@(YES) pinned:nil];
+    NSString *hash = pack.infoHash;
+    [history opened:pack.magnet title:pack.title at:[NSDate date]];
+    [history torrent:hash title:pack.title videos:3];
+    NSArray *files = @[@{@"name":@"Example.S01E01.mkv",@"index":@7},@{@"name":@"Example.S01E02.mkv",@"index":@3},@{@"name":@"Example.S01E03.mkv",@"index":@11}];
+    [history registerFiles:files hash:hash];
+    [history torrent:hash file:7 name:@"Example.S01E01.mkv"];
+    [history torrent:hash file:7 position:50 length:100];
+    [history save];
+    AFSeries *show = [AFSeries new];
+    show.name = @"Spy x Family Henshū Saison 3 1080p.MULTI.VF/VOSTFR.x264"; show.query = @"original terms";
+    [store add:show items:nil];
+    if ([show.displayName isEqual:@"Spy x Family Henshū · S03"] && [show.query isEqual:@"original terms"]) passed++;
+    [store rename:show name:@"My show 1080p"];
+    if ([show.displayName isEqual:@"My show 1080p"]) passed++;
+    AFItem *episode = [AFItem new]; episode.title = @"Orbit S02E01 720p";
+    episode.infoHash = @"abcdef0123456789abcdef0123456789abcdef01"; episode.date = [NSDate date]; episode.sourceID = @"nyaa";
+    show.addedAt = [NSDate dateWithTimeIntervalSinceNow:10];
+    [store applyItems:@[episode] to:show];
+    [store save];
+    dispatch_sync(store->_io, ^{});
+    store = [[AFStore alloc] initWithDirectory:dir];
+    history = [[AFHistory alloc] initWithPath:path];
+    NSArray *rows = TFHomeRows(store,history,order,nil);
+    if (rows.count==5 && [[[rows firstObject] objectForKey:@"name"] isEqual:@"Favorites"]) passed++;
+    NSMutableDictionary *all = [NSMutableDictionary dictionary];
+    for (NSDictionary *row in rows) [all setObject:[row objectForKey:@"cards"] forKey:[row objectForKey:@"name"]];
+    NSDictionary *resume = [[all objectForKey:@"Continue watching"] firstObject];
+    if ([[resume objectForKey:@"file"] isEqual:@7] && [[resume objectForKey:@"progress"] doubleValue]==0.5) passed++;
+    NSArray *next = [all objectForKey:@"Next episodes"];
+    if (next.count==2 && [[next valueForKey:@"file"] containsObject:@3]) passed++;
+    if ([[[all objectForKey:@"New releases"] firstObject] objectForKey:@"item"] && store.totalNew==1) passed++;
+    if ([[[[all objectForKey:@"Recently added"] firstObject] objectForKey:@"title"] isEqual:@"My show 1080p"]) passed++;
+    if (TFHomeRows(store,history,nil,@[@"Favorites",@"Recently added"]).count==3) passed++;
+    if (!TFHomeRows(store,history,nil,order).count) passed++;
+    [history markFiles:files hash:hash watched:YES];
+    if (TFHomeRows(store,history,nil,@[@"Recently added",@"Favorites",@"Next episodes",@"New releases"]).count==0) passed++;
+    AFSeries *reloaded = store.searches.firstObject;
+    [store markSeen:reloaded items:[store itemsFor:reloaded]];
+    if (!TFHomeRows(store,history,nil,@[@"Recently added",@"Favorites",@"Next episodes",@"Continue watching"]).count) passed++;
+    if ([[[store followingSections:@"original terms" favorites:NO sort:0] firstObject] objectForKey:@"entries"]) passed++;
+    if (store.series.count==2 && reloaded.addedAt && reloaded.customName) passed++;
+    dispatch_sync(store->_io, ^{});
+    [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
+    return [NSString stringWithFormat:@"Home %@ | %ld/15 local checks\n",passed==15 ? @"PASS" : @"FAIL",(long)passed];
 }
 @end

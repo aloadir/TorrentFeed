@@ -12,6 +12,7 @@ typedef NS_ENUM(NSInteger, AFStreamState) { AFStreamIdle, AFStreamLooking, AFStr
 @property (nonatomic, readonly) float progress;
 @property (nonatomic, readonly) BOOL severalVideos;
 - (void)open:(NSString *)magnet title:(NSString *)title;    // asks first if it would delete a video that wasn't finished
+- (void)open:(NSString *)link title:(NSString *)title file:(int)file;
 - (void)play;
 - (void)chooseVideo;
 - (void)showFiles:(NSString *)magnet title:(NSString *)title;

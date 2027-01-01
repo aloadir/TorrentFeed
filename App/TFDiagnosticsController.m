@@ -77,6 +77,7 @@
         [_log appendString:TFCacheReport()];
         [_log appendString:TFPlayerReport()];
         [_log appendString:[AFStore followingReport]];
+        [_log appendString:[AFStore homeReport]];
         NSArray *input = TFMergeItems(_raw);
         NSArray *groups = TFReleaseGroups(input, nil);
         NSMutableArray *restored = [NSMutableArray array];

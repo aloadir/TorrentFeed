@@ -1,6 +1,6 @@
 # TorrentFeed
 
-TorrentFeed 1.2.1 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.2 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 13 — Player controls
 
@@ -9,6 +9,18 @@ Tap the video to show or hide controls. The top bar shows Done, the filename, So
 The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. Controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
+
+## Stage 18 Home
+
+Home opens first. Swipe across a row to see more cards. Tap **Customize** to hide sections or drag them into a different order. Changes are saved immediately. Reset restores all five sections in their original order. Empty rows disappear automatically.
+
+- **Continue watching** resumes the most recent unfinished file per torrent in History. It uses the same ten-second minimum and 90% completion rule as the player.
+- **Next episodes** opens the next unwatched file of a saved season or an episode from a followed search. A saved season needs a known file list.
+- **Recently added** shows up to 20 saved torrents and searches. Older entries without creation dates follow the dated entries in their existing manual order.
+- **New releases** uses the unseen results of saved searches, sorted by date with duplicate hashes removed. Browsing Home leaves the Following badge intact.
+- **Favorites** opens starred videos, episode lists or saved searches.
+
+Home reads local records. Normal scheduled checks and opening a saved search can still refresh results as before. The Following view has quieter section headers, shorter generated search titles and less repeated card text. Renaming overrides automatic title cleanup and keeps the query unchanged.
 
 ## Stage 17 Following
 
@@ -72,7 +84,7 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.2.1 over 1.2.0 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.2 over 1.2.1 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -154,6 +166,7 @@ TFSearchCoordinator runs up to three requests per search. It preserves source or
 
 ## Features
 
+- **Home** opens first and groups local playback and Following shortcuts in scrollable rows.
 - **Following** stores torrents and searches, checks for new releases and shows a badge.
 - **Search** uses YTS, EZTV, Knaben, Nyaa, The Pirate Bay, TorrentGalaxy, AnimeTosho, nekoBT and Rutor. Nyaa categories apply only to Nyaa. Each result shows its source.
 - **Stream** accepts magnet links, plays compatible MP4 and MKV files and offers file selection, subtitles and audio tracks.
@@ -169,7 +182,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the five tabs listed above and version 1.1.2 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.2 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

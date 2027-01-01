@@ -164,6 +164,7 @@ typedef NS_ENUM(NSInteger, Sec) { SecPieces, SecSearch, SecOptions, SecPreview }
     s.query = [AFWords(_query.text) componentsJoinedByString:@" "]; s.exclude = _exclude.text ?: @"";
     s.sourceIDs = _sourceIDs; s.category = _category; s.filter = _filter; s.hideIncompatible = _hide.on; s.sourceTitle = _title;
     NSString *n = [AFWords(_name.text ?: @"") componentsJoinedByString:@" "];
+    if (_nameTouched && (!_editing || ![s.name isEqual:n])) s.customName = n.length > 0;
     s.name = n.length ? n : s.query;
     NSArray *items = [key isEqualToString:_previewKey] ? _preview : nil;
     if (!_editing) [[AFStore shared] add:s items:items];

@@ -552,6 +552,14 @@ static NSString *Identify(AFItem *i, TFReleaseGroup *g) {
     return family;
 }
 
+NSString *TFSearchDisplayName(NSString *name) {
+    if (!name.length) return @"Saved search";
+    if (!GroupMatch(name,@"\\b(?:480p|720p|1080p|2160p|web[ .-]?(dl|rip)|blu[ .-]?ray|[hx]26[45]|hevc|saison)\\b")) return name;
+    AFItem *item = [AFItem new];
+    item.title = GroupClean(name,@"\\bsaison\\s*(?=\\d)",@"Season ");
+    return TFFollowTitle(item);
+}
+
 NSString *TFFollowTitle(AFItem *item) {
     TFReleaseGroup *group = [TFReleaseGroup new];
     Identify(item,group);
