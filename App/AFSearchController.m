@@ -1,6 +1,8 @@
 #import "TFProvider.h"
 #import "AFUI.h"
 
+static NSString *const RecentKey = @"TFRecentSearches";
+
 @interface AFSearchController () <UISearchBarDelegate>
 @end
 @implementation AFSearchController {
@@ -8,7 +10,7 @@
     UIButton *_language;
     NSString *_preferred;
     NSMutableSet *_expanded;
-    NSArray *_groups, *_rows;
+    NSArray *_groups, *_rows, *_suggestions;
     UISearchBar *_bar; UILabel *_status; NSArray *_items, *_all; TFSearchCoordinator *_task; NSInteger _run;
     NSString *_failed, *_progress; BOOL _usesAll; NSArray *_ids; NSString *_category, *_searched, *_resultTitle; UIBarButtonItem *_follow, *_filterButton;
 }
@@ -142,7 +144,7 @@
     }
     if (!_all.count) return;                    // nothing found yet: the message on screen stays
     UITableView *table = self.tableView;
-    NSIndexPath *first = keep ? table.indexPathsForVisibleRows.firstObject : nil;
+    NSIndexPath *first = keep && !_suggestions ? table.indexPathsForVisibleRows.firstObject : nil;
     NSString *anchor = nil;
     CGFloat delta = 0;
     if (first && (NSUInteger)first.row < _rows.count && table.contentOffset.y > 98) {
@@ -153,6 +155,7 @@
     [self regroup];
     [self status:_items.count ? nil : @"Your filters hide every result. Change them in Filter."];
     [self.tableView reloadData];
+    if (_suggestions) return;
     if (keep) {
         if (anchor.length) {
             for (NSUInteger n = 0; n < _rows.count; n++) {
@@ -168,14 +171,67 @@
     }
     [self.tableView setContentOffset:CGPointMake(0, -self.tableView.contentInset.top) animated:NO];
 }
-- (void)status:(NSString *)s { _status.text = s; _status.hidden = !s; }
+- (void)status:(NSString *)s { _status.text = s; _status.hidden = _suggestions || !s; }
 - (void)followSearch {
     [self.navigationController pushViewController:[[AFBuilderController alloc] initWithTitle:_resultTitle query:_searched category:_category filter:@"0" sourceIDs:_ids] animated:YES];
 }
-- (void)searchBarSearchButtonClicked:(UISearchBar *)b {
+- (void)suggest:(NSString *)text {
+    _suggestions = TFRecentMatches([NSUserDefaults.standardUserDefaults arrayForKey:RecentKey],text);
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeNone;
+    _status.hidden = YES;
+    [self.tableView reloadData];
+}
+- (void)searchBarTextDidBeginEditing:(UISearchBar *)b {
+    [b setShowsCancelButton:YES animated:YES];
+    [self suggest:b.text];
+}
+- (void)searchBar:(UISearchBar *)b textDidChange:(NSString *)text {
+    if (_suggestions) [self suggest:text];
+}
+- (void)searchBarCancelButtonClicked:(UISearchBar *)b {
+    b.text = _searched ?: @"";
     [b resignFirstResponder];
-    NSString *q = [AFWords(b.text ?: @"") componentsJoinedByString:@" "];
-    if (q.length) [self search:q];
+}
+- (void)searchBarTextDidEndEditing:(UISearchBar *)b {
+    [b setShowsCancelButton:NO animated:YES];
+    _suggestions = nil;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    _status.hidden = !_status.text.length;
+    [self.tableView reloadData];
+}
+- (void)forget:(UIButton *)button {
+    NSIndexPath *path = [self.tableView indexPathForRowAtPoint:[button convertPoint:CGPointZero toView:self.tableView]];
+    if (!path || (NSUInteger)path.row>=_suggestions.count) return;
+    NSString *query = _suggestions[path.row];
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    NSMutableArray *saved = [[prefs arrayForKey:RecentKey] mutableCopy];
+    if (!query || !saved) return;
+    [saved removeObject:query];
+    [prefs setObject:saved forKey:RecentKey];
+    [self suggest:_bar.text];
+}
+- (void)clearRecent {
+    [_bar resignFirstResponder];
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:@"Clear recent searches?" message:@"Following and playback history will be kept." preferredStyle:UIAlertControllerStyleAlert];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Clear all" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:RecentKey];
+        [self->_bar becomeFirstResponder];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        [self->_bar becomeFirstResponder];
+    }]];
+    [self presentViewController:menu animated:YES completion:nil];
+}
+- (void)submit:(NSString *)query {
+    [_bar resignFirstResponder];
+    if (!query.length) return;
+    _bar.text = query;
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    if (_ids.count) [prefs setObject:TFRecordQuery([prefs arrayForKey:RecentKey],query) forKey:RecentKey];
+    [self search:query];
+}
+- (void)searchBarSearchButtonClicked:(UISearchBar *)b {
+    [self submit:TFCleanQuery(b.text)];
 }
 - (void)search:(NSString *)q {
     if (![_resultTitle isEqual:q]) _resultTitle = nil;
@@ -209,9 +265,28 @@
     };
     _task = [[TFProviderManager shared] search:q sourceIDs:_ids options:options progress:display completion:display];
 }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _rows.count; }
-- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { return (_all.count || _progress) ? 34 : 0; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return _suggestions ? _suggestions.count : _rows.count; }
+- (CGFloat)tableView:(UITableView *)t heightForHeaderInSection:(NSInteger)s { if (_suggestions) return 44; return (_all.count || _progress) ? 34 : 0; }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s {
+    if (_suggestions) {
+        BOOL saved = [NSUserDefaults.standardUserDefaults arrayForKey:RecentKey].count>0;
+        UIView *header = AFCountHeader(_suggestions.count ? @"Recent searches" : (saved ? @"No matching searches" : @"No recent searches"),t.bounds.size.width);
+        UIButton *done = [UIButton buttonWithType:UIButtonTypeSystem];
+        done.frame = CGRectMake(t.bounds.size.width-80,0,76,44);
+        done.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+        [done setTitle:@"Done" forState:UIControlStateNormal];
+        [done addTarget:_bar action:@selector(resignFirstResponder) forControlEvents:UIControlEventTouchUpInside];
+        [header addSubview:done];
+        if (saved) {
+            UIButton *clear = [UIButton buttonWithType:UIButtonTypeSystem];
+            clear.frame = CGRectMake(t.bounds.size.width-180,0,96,44);
+            clear.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+            [clear setTitle:@"Clear all" forState:UIControlStateNormal];
+            [clear addTarget:self action:@selector(clearRecent) forControlEvents:UIControlEventTouchUpInside];
+            [header addSubview:clear];
+        }
+        return header;
+    }
     if (!_all.count && !_progress) return nil;
     NSString *count = AFCountText(_all.count, _items.count, _ids.count == 1 && [_ids containsObject:@"nyaa"] && _all.count >= 75);
     if (_groups.count) count = [NSString stringWithFormat:@"%@ %@ · %@", @(_groups.count), _groups.count == 1 ? @"group" : @"groups", count];
@@ -220,10 +295,27 @@
     return AFCountHeader(count, t.bounds.size.width);
 }
 - (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p {
+    if (_suggestions) return 48;
     id row = _rows[p.row];
     return [row isKindOfClass:[TFReleaseGroup class]] ? 78 : [AFItemCell heightFor:row width:t.bounds.size.width] + (_mode.selectedSegmentIndex ? 22 : 0);
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+    if (_suggestions) {
+        UITableViewCell *cell = [t dequeueReusableCellWithIdentifier:@"recent"];
+        if (!cell) {
+            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"recent"];
+            AFStyleCell(cell);
+            cell.textLabel.textColor = AFInk();
+            UIButton *remove = [UIButton buttonWithType:UIButtonTypeSystem];
+            remove.frame = CGRectMake(0,0,80,44);
+            [remove setTitle:@"Remove" forState:UIControlStateNormal];
+            [remove addTarget:self action:@selector(forget:) forControlEvents:UIControlEventTouchUpInside];
+            cell.accessoryView = remove;
+        }
+        cell.textLabel.text = _suggestions[p.row];
+        cell.accessoryView.accessibilityLabel = [@"Remove " stringByAppendingString:cell.textLabel.text];
+        return cell;
+    }
     id row = _rows[p.row];
     if ([row isKindOfClass:[TFReleaseGroup class]]) {
         TFReleaseGroup *g = row;
@@ -259,6 +351,7 @@
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
     [t deselectRowAtIndexPath:p animated:YES];
+    if (_suggestions) { [self submit:_suggestions[p.row]]; return; }
     id row = _rows[p.row];
     if ([row isKindOfClass:[TFReleaseGroup class]]) {
         TFReleaseGroup *group = row;
@@ -281,7 +374,7 @@
         self->_resultTitle = i.title;
         self->_bar.text = i.title;
         self.tableView.contentOffset = CGPointMake(0,-self.tableView.contentInset.top);
-        [self search:i.title];
+        [self submit:i.title];
     }]];
     [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     AFPresent(self,menu);

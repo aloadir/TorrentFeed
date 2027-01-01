@@ -13,9 +13,9 @@ static const CGFloat kPad = 16;
     CGFloat h = [t boundingRectWithSize:CGSizeMake(w, 200) options:NSStringDrawingUsesLineFragmentOrigin attributes:@{ NSFontAttributeName: f } context:nil].size.height;
     return MIN(ceil(h), ceil(f.lineHeight * n));
 }
-+ (NSString *)video:(AFWatch *)w { return w.videos > 1 && w.fileName.length ? w.fileName : nil; }      // which one, in a torrent with several
++ (NSString *)video:(AFWatch *)w { return w.videos > 1 && w.fileName.length ? TFSearchDisplayName(w.fileName.stringByDeletingPathExtension) : nil; }      // which one, in a torrent with several
 + (CGFloat)heightFor:(AFWatch *)w width:(CGFloat)width {
-    return 12 + [self text:w.title font:[self font] width:width - kPad * 2 lines:3] + ([self video:w] ? 23 : 0) + 5 + 19 + 9 + 4 + 12;
+    return 12 + [self text:TFSearchDisplayName(w.title) font:[self font] width:width - kPad * 2 lines:3] + ([self video:w] ? 23 : 0) + 5 + 19 + 9 + 4 + 12;
 }
 - (instancetype)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)r {
     if ((self = [super initWithStyle:s reuseIdentifier:r])) {
@@ -31,7 +31,7 @@ static const CGFloat kPad = 16;
 }
 - (void)held:(UILongPressGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan && self.onHold) self.onHold(); }
 - (void)show:(AFWatch *)w open:(BOOL)open {
-    _name.text = w.title.length ? w.title : [@"Unknown title " stringByAppendingString:[w.infoHash substringToIndex:8]];
+    _name.text = w.title.length ? TFSearchDisplayName(w.title) : [@"Unknown title " stringByAppendingString:[w.infoHash substringToIndex:8]];
     _video.text = [AFWatchCell video:w];
     NSString *spot = [w spotText:w.file];
     _part = [w watched:w.file] ? 1 : [w lengthOf:w.file] > 0 ? [w resumeAt:w.file] / [w lengthOf:w.file] : 0;

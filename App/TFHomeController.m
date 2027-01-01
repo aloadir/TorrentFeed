@@ -117,6 +117,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
 @end
 
 @interface TFHomeShelf : UITableViewCell <UICollectionViewDelegate,UICollectionViewDataSource>
+@property (nonatomic,copy) void (^hold)(NSDictionary *);
 @property (nonatomic,copy) void (^open)(NSDictionary *);
 @property (nonatomic,strong) UICollectionView *strip;
 @property (nonatomic,copy) NSArray *cards;
@@ -136,9 +137,15 @@ static NSString *const HiddenKey = @"homeHiddenRows";
         _strip.backgroundColor = AFBack(); _strip.showsHorizontalScrollIndicator = NO;
         [_strip registerClass:TFHomeCard.class forCellWithReuseIdentifier:@"card"];
         _strip.dataSource = self; _strip.delegate = self;
+        [_strip addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(held:)]];
         [self.contentView addSubview:_strip];
     }
     return self;
+}
+- (void)held:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state!=UIGestureRecognizerStateBegan) return;
+    NSIndexPath *p = [_strip indexPathForItemAtPoint:[gesture locationInView:_strip]];
+    if (p && (NSUInteger)p.item<self.cards.count && self.hold) self.hold(self.cards[p.item]);
 }
 - (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return self.cards.count; }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
@@ -201,6 +208,23 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     self.tableView.backgroundView = _rows.count ? nil : _empty;
     [self.tableView reloadData];
 }
+- (void)resumeMenu:(NSDictionary *)card {
+    NSString *key = card[@"identity"];
+    if (!key || self.presentedViewController) return;
+    UIAlertController *menu = [UIAlertController alertControllerWithTitle:card[@"title"] message:card[@"detail"] preferredStyle:UIAlertControllerStyleAlert];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self open:card];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Remove from Continue watching" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+        NSMutableDictionary *removed = [[prefs dictionaryForKey:@"TFHiddenContinue"] mutableCopy] ?: [NSMutableDictionary dictionary];
+        removed[key] = card[@"date"];
+        [prefs setObject:removed forKey:@"TFHiddenContinue"];
+        [self reload];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:menu animated:YES completion:nil];
+}
 - (void)open:(NSDictionary *)card {
     AFSeries *entry = card[@"entry"];
     if (entry && ![AFStore.shared.series containsObject:entry]) { [self reload]; return; }
@@ -235,6 +259,7 @@ static NSString *const HiddenKey = @"homeHiddenRows";
     row.name = _rows[p.section][@"name"];
     row.cards = _rows[p.section][@"cards"];
     __weak TFHomeController *owner = self;
+    row.hold = ^(NSDictionary *card) { [owner resumeMenu:card]; };
     row.open = ^(NSDictionary *card) { [owner open:card]; };
     [row.strip reloadData];
     CGFloat maxOffset = MAX(0,32+266*row.cards.count-12-t.bounds.size.width);

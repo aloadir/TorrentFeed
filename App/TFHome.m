@@ -18,14 +18,29 @@ NSArray *TFHomeOrder(NSArray *saved) {
 static NSComparisonResult Newest(NSDate *a, NSDate *b) {
     return [(b ?: NSDate.distantPast) compare:(a ?: NSDate.distantPast)];
 }
-static NSString *FileTitle(AFHistory *history, NSString *hash, NSInteger index, NSString *fallback) {
-    for (NSDictionary *file in [history filesFor:hash]) {
-        if ([[file objectForKey:@"index"] integerValue] != index) continue;
-        AFItem *item = [AFItem new];
-        item.title = [[file objectForKey:@"name"] stringByDeletingPathExtension];
-        if (item.title.length) return TFFollowTitle(item);
+static NSString *FileName(AFHistory *history, NSString *hash, NSInteger index) {
+    for (NSDictionary *file in [history filesFor:hash])
+        if ([[file objectForKey:@"index"] integerValue] == index) return [file objectForKey:@"name"];
+    AFWatch *watch = [history find:hash];
+    return watch.file==index ? watch.fileName : nil;
+}
+
+// Keep the winning card intact, including its own magnet, file index and progress.
+NSArray *TFVisibleResume(NSArray *cards, NSDictionary *removed) {
+    NSArray *sorted = [cards sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b) {
+        return Newest([a objectForKey:@"date"],[b objectForKey:@"date"]);
+    }];
+    NSMutableSet *seen = [NSMutableSet set];
+    NSMutableArray *visible = [NSMutableArray array];
+    for (NSDictionary *card in sorted) {
+        NSString *key = [card objectForKey:@"identity"];
+        if ([seen containsObject:key]) continue;
+        [seen addObject:key];
+        NSDate *cutoff = [removed objectForKey:key];
+        if (cutoff && [[card objectForKey:@"date"] compare:cutoff]!=NSOrderedDescending) continue;
+        [visible addObject:card];
     }
-    return fallback;
+    return visible;
 }
 static NSDictionary *EntryCard(AFSeries *entry, AFHistory *history) {
     NSString *hash = entry.torrentItem.infoHash.lowercaseString;
@@ -51,15 +66,15 @@ NSArray *TFHomeRows(AFStore *store, AFHistory *history, NSArray *order, NSArray 
         double p = [w resumeAt:index], length = [w lengthOf:index];
         if (index<0 || p<=0 || length<=0 || !w.magnet.length) continue;
         AFItem *item = [AFItem new]; item.title = w.title; item.infoHash = w.infoHash; item.originalMagnet = w.magnet;
-        NSString *title = FileTitle(history,w.infoHash,index,TFFollowTitle(item));
+        NSString *identity = nil;
+        NSString *title = TFVideoTitle(w.title,FileName(history,w.infoHash,index),&identity);
+        if (!identity) identity = [NSString stringWithFormat:@"%@/%ld",w.infoHash.lowercaseString,(long)index];
         NSArray *spot = [w.spots objectForKey:[@(index) stringValue]];
         NSDate *date = spot.count>3 ? spot.lastObject : w.date;
-        [resume addObject:@{@"title":title,@"item":item,@"file":@(index),@"progress":@(MIN(1,p/length)),
+        [resume addObject:@{@"identity":identity,@"title":title,@"item":item,@"file":@(index),@"progress":@(MIN(1,p/length)),
             @"date":date ?: NSDate.distantPast,@"tag":@"Resume",@"detail":[NSString stringWithFormat:@"%@ of %@",AFClock(p),AFClock(length)]}];
     }
-    [resume sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b) {
-        return Newest([a objectForKey:@"date"],[b objectForKey:@"date"]);
-    }];
+    NSArray *visible = TFVisibleResume(resume,[[NSUserDefaults standardUserDefaults] dictionaryForKey:@"TFHiddenContinue"]);
     NSArray *entries = [store.series sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(AFSeries *a, AFSeries *b) {
         return Newest(a.addedAt,b.addedAt);
     }];
@@ -79,7 +94,7 @@ NSArray *TFHomeRows(AFStore *store, AFHistory *history, NSArray *order, NSArray 
             AFWatch *watch = [history progressFor:hash];
             NSInteger index = current>=0 && [watch resumeAt:current]>0 ? [history nextFile:hash after:current] : current;
             if (index<0) continue;
-            [next addObject:@{@"item":item,@"file":@(index),@"title":FileTitle(history,hash,index,entry.displayName),
+            [next addObject:@{@"item":item,@"file":@(index),@"title":TFVideoTitle(item.title,FileName(history,hash,index),NULL),
                 @"tag":@"Play episode",@"detail":entry.displayName}];
             continue;
         }
@@ -106,7 +121,7 @@ NSArray *TFHomeRows(AFStore *store, AFHistory *history, NSArray *order, NSArray 
     NSMutableArray *releases = [NSMutableArray array];
     for (AFItem *item in news)
         [releases addObject:@{@"item":item,@"title":TFFollowTitle(item),@"tag":@"New release",@"detail":item.sizeText ?: @""}];
-    NSDictionary *all = @{Continue:resume,Next:next,Recent:recent,Releases:releases,Favorites:favorites};
+    NSDictionary *all = @{Continue:visible,Next:next,Recent:recent,Releases:releases,Favorites:favorites};
     NSMutableArray *rows = [NSMutableArray array];
     for (NSString *name in TFHomeOrder(order)) {
         NSArray *cards = [all objectForKey:name];

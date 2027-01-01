@@ -1,6 +1,6 @@
 # TorrentFeed
 
-TorrentFeed 1.2.2 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
+TorrentFeed 1.2.3 is a standalone video search and streaming app for jailbroken iPads running iOS 9. It is based on [AniFeed 2.0.0](https://github.com/aloadir/AniFeed/tree/1ae5bc1df21ae40aaaec4756cbc36e0edcc607d3). Both apps can be installed together. TorrentFeed uses its own settings, history, saved searches and temporary video files.
 
 ## Stage 13 — Player controls
 
@@ -9,6 +9,16 @@ Tap the video to show or hide controls. The top bar shows Done, the filename, So
 The outer buttons move to the previous or next playable file in the torrent, including watched files. They are dimmed at the list boundaries. Automatic playback at the end still offers the next unwatched file. Controls hide after five seconds during playback. Subtitles move above the visible controls. A spinner indicates loading or buffering.
 
 Turn on **Settings → Stream → Use native player controls** to restore the iOS layout the next time the player opens. The playback log reports the chosen mode. Run all checks seek limits, file navigation and buffering logic. Touch interactions require a device check.
+
+## Stage 19 Search and episode shortcuts
+
+Tap the search field for recent searches. Type to filter the list locally, tap a suggestion to run it, or tap Done to return to results. Remove deletes one entry. Clear all asks for confirmation. Only submitted queries are saved. Repeating a query moves it to the front. Dots and underscores in typed titles become spaces, with exceptions for decimal points, quoted text and URLs. New search from title keeps the original release text.
+
+Filter includes release year (1888–2100), season and episode. These filters work on provider result titles. Suggestions recognize equivalent episode markers such as S01E02, 1x02 and Season 1 Episode 2. Display cleanup applies to Home, Following and History. Original release titles in Search and manually assigned names stay intact.
+
+Continue watching combines recognizable versions of an episode and uses the latest unfinished release with its own file and position. Uncertain matches stay separate. Long-press a card to resume or remove it from the row. Playing it again restores the shortcut. Removing a card keeps the original progress and History.
+
+Future backup format should include the user preference TFRecentSearches as an array of up to 25 query strings, newest first. An absent key means empty history. TFHiddenContinue maps episode or file identifiers to the dismissed playback date. No queries are included in exported source diagnostics.
 
 ## Stage 18 Home
 
@@ -84,7 +94,7 @@ Double-tap the left or right half of the video to seek back or forward ten secon
 
 ## Saved torrents and searches
 
-Install 1.2.2 over 1.2.1 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
+Install 1.2.3 over 1.2.2 to keep your settings, saved searches and history. Each new follow remembers the sources selected when it was saved. If you previously chose only Nyaa, switch to All sources to try the new providers.
 
 Tap a release in Search to **Add to Following**, **Copy magnet link**, or start a **New search from title** with the full release text. Expand a group first to choose a release. **Follow this search** saves a refreshable query. Its Sources picker applies to that query only. Existing Nyaa restrictions can be cleared in the editor.
 
@@ -182,7 +192,7 @@ BitTorrent shares pieces while downloading. Only use material you have permissio
 Open the built .deb in Filza and choose Install. Respring if the icon does not appear.
 
 1. Check that TorrentFeed has its own teal icon and that AniFeed still opens.
-2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.2 in Settings.
+2. Open each tab in both orientations. Confirm the six tabs listed above and version 1.2.3 in Settings.
 3. Run Source diagnostics and export the report. Check that changing themes keeps Settings selected.
 4. Save a search, restart the app and check Following. Confirm AniFeed's saved searches are unchanged.
 5. Play an authorized H.264 video and resume it from History. Confirm the Stream badge and buttons open the correct tab.

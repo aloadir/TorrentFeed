@@ -73,12 +73,12 @@ NSString *TFSearchCategory(void) {
     [_dead setOn:NO animated:YES]; [self marks]; [self save];
 }
 - (NSArray *)fields {
-    return @[@"resolution",@"codec",@"type",@"scope",@"language",@"dual",@"compatible",@"season",@"episode",@"min",@"max",@"seeders"];
+    return @[@"resolution",@"codec",@"type",@"scope",@"language",@"dual",@"compatible",@"season",@"episode",@"year",@"min",@"max",@"seeders"];
 }
 - (NSString *)label:(NSString *)key {
     return @{@"resolution":@"Resolution",@"codec":@"Video codec",@"type":@"Content", @"scope":@"Separate episodes/seasons",
         @"language":@"Language tag",@"dual":@"Dual audio only",@"compatible":@"iPad 2 compatibility",
-        @"season":@"Season",@"episode":@"Episode",@"min":@"Minimum size",@"max":@"Maximum size",
+        @"season":@"Season",@"episode":@"Episode",@"year":@"Release year",@"min":@"Minimum size",@"max":@"Maximum size",
         @"seeders":@"Minimum seeders"}[key];
 }
 - (NSArray *)choices:(NSString *)key {
@@ -98,6 +98,7 @@ NSString *TFSearchCategory(void) {
     BOOL size = [key isEqual:@"min"] || [key isEqual:@"max"];
     NSInteger low = [key isEqual:@"season"] || [key isEqual:@"episode"] ? 0 : 1;
     NSInteger high = size ? 10000000 : 999999;
+    if ([key isEqual:@"year"]) { low = 1888; high = 2100; }
     if ([key isEqual:@"min"] && _f.advanced[@"max"]) high = [_f.advanced[@"max"] integerValue];
     if ([key isEqual:@"max"] && _f.advanced[@"min"]) low = [_f.advanced[@"min"] integerValue];
     NSString *note = [NSString stringWithFormat:@"Whole number from %ld to %ld%@. Leave blank for Any.",

@@ -307,11 +307,13 @@ static NSArray *TFPatterns(NSDictionary *options) {
         if (body) [patterns addObject:[NSString stringWithFormat:@"(?<![a-z0-9])(?:%@)(?![a-z0-9])",body]];
     }
     NSNumber *season = [options objectForKey:@"season"], *episode = [options objectForKey:@"episode"];
+    NSNumber *year = [options objectForKey:@"year"];
+    if (year) [patterns addObject:[NSString stringWithFormat:@"(?<![a-z0-9])%ld(?![a-z0-9])",(long)year.integerValue]];
     if (season) [patterns addObject:[NSString stringWithFormat:
-        @"(?<![a-z0-9])(?:(?:s|season|temporada)[ ._-]*0*%ld(?![0-9])|0*%ldx[0-9])",
+        @"(?<![a-z0-9])(?:(?:s|season|temporada|saison|staffel|stagione)[ ._-]*0*%ld(?![0-9])|0*%ldx[0-9])",
         (long)season.integerValue,(long)season.integerValue]];
     if (episode) [patterns addObject:[NSString stringWithFormat:
-        @"(?:(?<![a-z])(?:e|ep|episode|episódio|episodio)[ ._-]*|(?<![a-z0-9])[0-9]{1,2}x| - )0*%ld(?![0-9p])",
+        @"(?:(?<![a-z])(?:e|ep|[ée]pisode|episódio|episodio|folge|capítulo|capitulo)[ ._-]*|(?<![a-z0-9])[0-9]{1,2}x| - )0*%ld(?![0-9p])",
         (long)episode.integerValue]];
     if ([options objectForKey:@"compatible"])
         [patterns addObject:@"(?i)^(?!.*(?:hevc|(?<![a-z0-9])(?:[xh][. _-]?265|av0?1|4k|8k|vp9|hi10p?|(?:10|12)[ ._-]?bits?|(?:1440|2160|4320)p|3840x2160)(?![a-z0-9]))).*"];
@@ -350,8 +352,8 @@ static NSTextCheckingResult *GroupMatch(NSString *title, NSString *pattern);
 // Only explicit markers qualify. A partial range does not establish a full season.
 static NSString *TFReleaseScope(NSString *raw) {
     NSString *t = [[raw stringByReplacingOccurrencesOfString:@"." withString:@" "] stringByReplacingOccurrencesOfString:@"_" withString:@" "];
-    NSTextCheckingResult *season = GroupMatch(t,@"\\b(?:s|seasons?|temporadas?|saisons?)\\s*\\d{1,2}(?!\\d)(?=\\b|e)");
-    NSTextCheckingResult *episode = GroupMatch(t,@"(?:\\b(?:s\\d{1,2}\\s*)?(?:e|ep|episode|epis[óo]dio)\\s*[- ]?\\s*\\d{1,4}|\\b\\d{1,2}x\\d{1,3}|\\s-\\s+\\d{1,3})(?:v\\d+)?(?=\\b|e\\d)");
+    NSTextCheckingResult *season = GroupMatch(t,@"\\b(?:s|seasons?|temporadas?|saisons?|staffel|stagione)\\s*\\d{1,2}(?!\\d)(?=\\b|e)");
+    NSTextCheckingResult *episode = GroupMatch(t,@"(?:\\b(?:s\\d{1,2}\\s*)?(?:e|ep|[ée]pisode|epis[óo]dio|folge|cap[íi]tulo)\\s*[- ]?\\s*\\d{1,4}|\\b\\d{1,2}x\\d{1,3}|\\s-\\s+\\d{1,3})(?:v\\d+)?(?=\\b|e\\d)");
     if (episode) {
         NSString *tail = [t substringFromIndex:NSMaxRange(episode.range)];
         if (GroupMatch(tail,@"^\\s*(?:e\\d+|(?:[-+~,&]|to)\\s*(?:s\\d{1,2})?(?:e|ep|episode)?\\s*\\d{1,3}\\b|(?:s\\d{1,2})?e(?:p|pisode)?\\s*\\d+)"))
@@ -359,7 +361,7 @@ static NSString *TFReleaseScope(NSString *raw) {
         return @"Episodes";
     }
     if (GroupMatch(t,@"\\b(?:episodes|eps)\\s*\\d+")) return nil;
-    return season || GroupMatch(t,@"\\b(?:complete season|season pack|temporada completa)\\b") ? @"Seasons" : nil;
+    return season || GroupMatch(t,@"\\b(?:complete season|season pack|temporada completa|saison compl[èe]te|staffel komplett)\\b") ? @"Seasons" : nil;
 }
 
 static BOOL TFMatchesAdvanced(AFItem *item, NSDictionary *options, NSArray *patterns) {
@@ -552,19 +554,98 @@ static NSString *Identify(AFItem *i, TFReleaseGroup *g) {
     return family;
 }
 
-NSString *TFSearchDisplayName(NSString *name) {
-    if (!name.length) return @"Saved search";
-    if (!GroupMatch(name,@"\\b(?:480p|720p|1080p|2160p|web[ .-]?(dl|rip)|blu[ .-]?ray|[hx]26[45]|hevc|saison)\\b")) return name;
-    AFItem *item = [AFItem new];
-    item.title = GroupClean(name,@"\\bsaison\\s*(?=\\d)",@"Season ");
-    return TFFollowTitle(item);
+NSString *TFCleanQuery(NSString *text) {
+    NSString *q = text ?: @"";
+    if (![q containsString:@"\""] && ![q containsString:@"://"])
+        q = GroupClean(q,@"_+|(?<!\\d)\\.+|\\.+(?!\\d)",@" ");
+    return [AFWords(q) componentsJoinedByString:@" "];
 }
 
-NSString *TFFollowTitle(AFItem *item) {
-    TFReleaseGroup *group = [TFReleaseGroup new];
-    Identify(item,group);
-    return group.label.length ? group.label : item.title;
+static NSString *Aliases(NSString *s) {
+    s = GroupClean(s,@"\\b(?:saison|staffel|stagione|temporada)\\s*(?=\\d)",@"Season ");
+    s = GroupClean(s,@"\\b(?:[ée]pisode|epis[óo]dio|folge|cap[íi]tulo)\\s*(?=\\d)",@"Episode ");
+    return GroupClean(s,@"\\b(\\d{1,2})x(\\d{1,3})\\b",@"S$1E$2");
 }
+static NSString *QueryKey(NSString *s) {
+    s = Aliases(TFCleanQuery(s).lowercaseString);
+    s = GroupClean(s,@"\\b(?:s|season)\\s*0*(\\d{1,2})(?=\\b|e)",@"s$1 ");
+    s = GroupClean(s,@"\\b(?:e|ep|episode)\\s*0*(\\d+)\\b",@"e$1");
+    return [AFWords(s.lowercaseString) componentsJoinedByString:@" "];
+}
+NSArray *TFRecentMatches(NSArray *history, NSString *input) {
+    NSString *key = QueryKey(input);
+    NSArray *words = AFWords(key);
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSString *q in history) {
+        if (![q isKindOfClass:NSString.class] || !q.length) continue;
+        NSString *candidate = words.count ? QueryKey(q) : @"";
+        BOOL ok = YES;
+        for (NSString *word in words) {
+            if ([candidate rangeOfString:word options:NSDiacriticInsensitiveSearch].location==NSNotFound &&
+                [q rangeOfString:word options:NSDiacriticInsensitiveSearch|NSCaseInsensitiveSearch].location==NSNotFound) { ok=NO; break; }
+        }
+        if (ok) [rows addObject:q];
+        if (rows.count==25) break;
+    }
+    return rows;
+}
+NSArray *TFRecordQuery(NSArray *history, NSString *input) {
+    NSString *key = QueryKey(input);
+    if (!key.length) return history ?: @[];
+    NSMutableArray *result = [NSMutableArray arrayWithObject:input];
+    for (NSString *old in history) {
+        if ([old isKindOfClass:NSString.class] && old.length && ![QueryKey(old) isEqual:key]) [result addObject:old];
+        if (result.count==25) break;
+    }
+    return result;
+}
+
+// Work on a copy. Search releases, follow queries and the history records stay verbatim.
+static TFReleaseGroup *DisplayGroup(NSString *raw) {
+    AFItem *item = [AFItem new];
+    NSString *s = Aliases(TFCleanQuery(raw));
+    s = GroupClean(s,@"(^|\\s)E(\\d{1,3})\\b",@"$1Episode $2");
+    item.title = s;
+    TFReleaseGroup *g = [TFReleaseGroup new];
+    Identify(item,g);
+    if (g.episode>=0 && ![TFReleaseScope(s) isEqual:@"Episodes"]) {
+        g.episode = -1;
+        g.label = raw;
+    }
+    if ([g.key hasPrefix:@"single/"]) g.label = raw;
+    return g;
+}
+NSString *TFVideoTitle(NSString *parent, NSString *filename, NSString **episodeKey) {
+    TFReleaseGroup *g = DisplayGroup(parent);
+    NSString *stem = filename.lastPathComponent.stringByDeletingPathExtension;
+    if (stem.length) {
+        NSString *name = Aliases(TFCleanQuery(stem));
+        if (g.seriesTitle.length && GroupMatch(name,@"^(?:s\\d{1,2}\\s*e|season\\s*\\d+|e(?:p|pisode)?\\s*\\d+|\\d{1,3}$)")) {
+            if (GroupMatch(name,@"^\\d{1,3}$")) name = [@"Episode " stringByAppendingString:name];
+            name = [NSString stringWithFormat:@"%@ %@",g.seriesTitle,name];
+        }
+        // Some season packs number files as "Show 09 - Episode name".
+        if (g.season>=0 && g.seriesTitle.length) {
+            NSString *stripped = GroupClean(name,@"^(?:\\[[^\\]]+\\]\\s*)+",@"");
+            NSTextCheckingResult *number = GroupMatch(stripped,@"^(.+?)\\s+(\\d{1,3})(?:v\\d+)?(?:\\s+-\\s+|$)");
+            if (number && [QueryKey(GroupPart(stripped,number,1)) isEqual:QueryKey(g.seriesTitle)])
+                name = [NSString stringWithFormat:@"%@ Episode %@",g.seriesTitle,GroupPart(stripped,number,2)];
+        }
+        TFReleaseGroup *file = DisplayGroup(name);
+        if (file.episode>=0 && file.season<0 && g.season>=0 && g.seriesTitle.length)
+            file = DisplayGroup([NSString stringWithFormat:@"%@ S%ldE%ld",g.seriesTitle,(long)g.season,(long)file.episode]);
+        if (file.episode>=0 || (g.episode<0 && g.season<0 && file.season>=0)) g = file;
+    }
+    if (episodeKey) *episodeKey = g.episode>=0 ? g.key : nil;
+    return g.label.length ? g.label : parent;
+}
+NSString *TFSearchDisplayName(NSString *name) {
+    return name.length ? DisplayGroup(name).label : @"Saved search";
+}
+NSString *TFFollowTitle(AFItem *item) {
+    return DisplayGroup(item.title).label ?: item.title;
+}
+
 BOOL TFFollowSeries(AFItem *item) {
     if (TFReleaseScope(item.title ?: @"")) return YES;
     if (GroupMatch(item.title ?: @"", @"(?<![a-z0-9])s[0-9]{1,2}e[0-9]{1,4}")) return YES;
@@ -699,4 +780,47 @@ NSString *TFGroupingReport(void) {
     return [NSString stringWithFormat:@"Release grouping %@ | %@/%@ local checks%@\n",
         failed.count ? @"FAIL" : @"PASS", @(checks.count-failed.count), @(checks.count),
         failed.count ? [NSString stringWithFormat:@" | failed %@",failed] : @""];
+}
+
+NSString *TFIntelligentReport(void) {
+    NSMutableArray *history = [NSMutableArray array];
+    for (int i=0;i<25;i++) [history addObject:[NSString stringWithFormat:@"Query %d",i]];
+    NSArray *recent = TFRecordQuery(history,@"Orbit.S01E02");
+    NSArray *again = TFRecordQuery(recent,@"Orbit Season 1 Episode 2");
+    AFItem *film = [AFItem new]; film.title = @"Orbit.2024.1080p";
+    AFItem *show = [AFItem new]; show.title = @"Orbit Saison 1 Épisode 2";
+    AFItemFilter *filter = [AFItemFilter new];
+    filter.advanced = @{@"year":@2024};
+    NSArray *years = AFFilterItems(@[film,show],filter,[NSDate date]);
+    filter.advanced = @{@"season":@1,@"episode":@2,@"scope":@"Episodes"};
+    NSArray *episodes = AFFilterItems(@[film,show],filter,[NSDate date]);
+    NSString *first = nil, *second = nil, *third = nil, *pack = nil;
+    NSString *title = TFVideoTitle(@"Orbit Season 1 Complete",@"S01E02.mkv",&first);
+    TFVideoTitle(@"Orbit 1x02 720p",nil,&second);
+    TFVideoTitle(@"Orbit S02E02",nil,&third);
+    TFVideoTitle(@"Orbit S01E02-E03",nil,&pack);
+    NSArray *tests = @[
+        @([TFCleanQuery(@"  Orbit.S01E02_  5.1 ") isEqual:@"Orbit S01E02 5.1"]),
+        @([TFCleanQuery(@"\"A.B\"") isEqual:@"\"A.B\""]),
+        @(recent.count==25 && ![recent containsObject:@"Query 24"]),
+        @(again.count==25 && ![again containsObject:@"Orbit.S01E02"] && [again containsObject:@"Query 23"]),
+        @(TFRecentMatches(again,@"").count==25),
+        @(TFRecentMatches(again,@"orbit 1x02").count==1),
+        @(TFRecentMatches(again,@"orb").count==1),
+        @(!TFRecentMatches(again,@"Moon").count),
+        @([years isEqual:@[film]]), @([episodes isEqual:@[show]]),
+        @([TFFollowTitle(film) isEqual:@"Orbit (2024)"]),
+        @([film.title isEqual:@"Orbit.2024.1080p"]),
+        @([TFSearchDisplayName(show.title) isEqual:@"Orbit · S01E02"]),
+        @([title isEqual:@"Orbit · S01E02"]), @([first isEqual:second]),
+        @(third && ![third isEqual:second]), @(!pack),
+        @([TFVideoTitle(@"Orbit Temporada 3",@"09.mkv",NULL) isEqual:@"Orbit · S03E09"]),
+        @([TFVideoTitle(@"Orbit Saison 3",@"[Group] Orbit 09 - Hello.mkv",NULL) isEqual:@"Orbit · S03E09"]),
+        @([TFSearchDisplayName(@"Orbit S01E02 E03") isEqual:@"Orbit S01E02 E03"]),
+        @([TFSearchDisplayName(@"Orbit Staffel 2 Folge 4") isEqual:@"Orbit · S02E04"])
+    ];
+    NSMutableArray *failed = [NSMutableArray array];
+    for (NSUInteger i=0;i<tests.count;i++) if (![[tests objectAtIndex:i] boolValue]) [failed addObject:@(i+1)];
+    return [NSString stringWithFormat:@"Intelligent search %@ | %@/%@ local checks%@\n",failed.count ? @"FAIL" : @"PASS",
+        @(tests.count-failed.count),@(tests.count),failed.count ? [failed description] : @""];
 }

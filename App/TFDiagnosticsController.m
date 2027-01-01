@@ -71,6 +71,7 @@
     if ([state isEqual:@"Finished"]) {
         [_log appendString:TFMergeReport(_raw)];
         [_log appendString:TFAdvancedReport()];
+        [_log appendString:TFIntelligentReport()];
         [_log appendString:TFGroupingReport()];
         [_log appendString:TFEpisodeReport()];
         [_log appendString:[AFHistory packReport]];

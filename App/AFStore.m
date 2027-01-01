@@ -408,8 +408,19 @@ NSString *const AFStoreChanged = @"AFStoreChanged";
     if (!TFHomeRows(store,history,nil,@[@"Recently added",@"Favorites",@"Next episodes",@"Continue watching"]).count) passed++;
     if ([[[store followingSections:@"original terms" favorites:NO sort:0] firstObject] objectForKey:@"entries"]) passed++;
     if (store.series.count==2 && reloaded.addedAt && reloaded.customName) passed++;
+    // Same episode, two releases with different file indexes and positions.
+    NSDate *later = [NSDate dateWithTimeIntervalSinceNow:60];
+    NSString *identity = nil;
+    NSString *label = TFVideoTitle(@"Example 1x01 1080p",nil,&identity);
+    if ([label isEqual:[resume objectForKey:@"title"]] && [identity isEqual:[resume objectForKey:@"identity"]]) passed++;
+    NSDictionary *alternate = @{@"identity":identity ?: @"?",@"date":later,@"file":@2,@"progress":@0.22,@"item":episode};
+    NSArray *pair = @[resume ?: @{},alternate];
+    NSArray *visible = resume ? TFVisibleResume(pair,nil) : nil;
+    if (visible.count==1 && visible.firstObject==alternate) passed++;
+    if (resume && !TFVisibleResume(pair,@{identity ?: @"?":later}).count) passed++;
+    if (resume && TFVisibleResume(pair,@{identity ?: @"?":[resume objectForKey:@"date"]}).firstObject==alternate) passed++;
     dispatch_sync(store->_io, ^{});
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
-    return [NSString stringWithFormat:@"Home %@ | %ld/15 local checks\n",passed==15 ? @"PASS" : @"FAIL",(long)passed];
+    return [NSString stringWithFormat:@"Home %@ | %ld/19 local checks\n",passed==19 ? @"PASS" : @"FAIL",(long)passed];
 }
 @end

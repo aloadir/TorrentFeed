@@ -19,6 +19,7 @@ int main(){@autoreleasepool{
  testStageSix();
  testStageSeven();
  testAdvancedFilters();
+ NSString *smart=TFIntelligentReport();printf("%s",smart.UTF8String);OK([smart hasPrefix:@"Intelligent search PASS"]);
  NSString *playerReport=TFPlayerReport();printf("%s",playerReport.UTF8String);OK([playerReport hasPrefix:@"Player controls PASS"]);
  testGroupedAlternatives();
  NSString *groupReport = TFGroupingReport(); printf("%s",groupReport.UTF8String); OK([groupReport hasPrefix:@"Release grouping PASS"]);
